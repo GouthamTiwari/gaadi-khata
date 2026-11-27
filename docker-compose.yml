@@ -1,0 +1,34 @@
+# Start: docker compose up --build   then open http://localhost:3000
+# Works with no .env file. Copy .env.example to .env only for the optional AI mode.
+name: gaadi-khata
+
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      # Long form so a missing .env is not an error.
+      - path: .env
+        required: false
+    environment:
+      # Pin the database folder to the volume, even if a .env sets DATA_DIR.
+      DATA_DIR: /app/data
+    volumes:
+      - gaadi-data:/app/data
+    healthcheck:
+      # Slim images have no curl, so use Node's built-in fetch.
+      # /api/health opens an in-memory SQLite db, proving the native module loads.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  gaadi-data:

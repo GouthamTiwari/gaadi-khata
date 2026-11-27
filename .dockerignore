@@ -1,0 +1,25 @@
+# Never send these into the Docker build context.
+
+# Windows/macOS node_modules and local builds must not reach the Linux image;
+# the builder stage runs its own npm ci and next build.
+node_modules
+.next
+
+# Secrets: next build copies a .env it finds into the standalone output.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Local SQLite database and audio clips (they live in the Docker volume).
+data
+*.sqlite
+*.sqlite-*
+
+# Not needed to build the app.
+.git
+coverage
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
