@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Lang } from "@/lib/types";
+import type { UnderstandResult } from "@/lib/ai";
+import { formatInr } from "@/lib/money";
+import { reply } from "@/lib/parser/questions";
+import type { Lang, ParsedEntry } from "@/lib/types";
 import {
   AUDIO_NOT_SAVED,
   DEFAULT_LANG,
@@ -13,6 +16,7 @@ import {
   type VoiceCaptureHandle,
   type VoiceCaptureResult,
 } from "@/lib/speech/stt";
+import { EntryCardList } from "@/components/driver/EntryCard";
 import LangChip from "@/components/driver/LangChip";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
 import TypeInstead from "@/components/driver/TypeInstead";
@@ -42,7 +46,7 @@ export const SAMPLE_HEADER: DriverHeader = {
   sample: true,
 };
 
-/** The last utterance shown on screen. Task 06 turns this into entry cards. */
+/** The last utterance shown on screen ("You said"). */
 interface LastHeard {
   text: string;
   via: InputVia;
@@ -55,6 +59,15 @@ interface Notice {
   /** For `noisy`: what the recogniser thought it heard. */
   heard?: string;
 }
+
+/**
+ * What /api/understand made of the last utterance. Tasks 07/08 drive read-back,
+ * confirm and questions from `result`; nothing is saved at this stage.
+ */
+type Understanding =
+  | { status: "loading" }
+  | { status: "done"; result: UnderstandResult }
+  | { status: "error" };
 
 interface DriverScreenProps {
   header?: DriverHeader;
@@ -79,12 +92,22 @@ export default function DriverScreen({ header = SAMPLE_HEADER, initialLang = DEF
   // null = follow the default (open when voice is blocked); true/false = the driver's choice.
   const [typingChoice, setTypingChoice] = useState<boolean | null>(null);
   const [lastHeard, setLastHeard] = useState<LastHeard | null>(null);
+  const [understanding, setUnderstanding] = useState<Understanding | null>(null);
+  // null until /api/config answers; false shows the "AI key not set" banner.
+  const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
 
   // Mutable session bits that must not trigger renders. One stable object, so the
   // unmount cleanup below sees the latest values.
-  const session = useRef<{ capture: VoiceCaptureHandle | null; audioUrl: string | null }>({
+  // `understand` is the in-flight /api/understand request. It is aborted when a newer
+  // utterance arrives, so an old answer never replaces a new one.
+  const session = useRef<{
+    capture: VoiceCaptureHandle | null;
+    audioUrl: string | null;
+    understand: AbortController | null;
+  }>({
     capture: null,
     audioUrl: null,
+    understand: null,
   });
 
   useEffect(() => {
@@ -92,18 +115,50 @@ export default function DriverScreen({ header = SAMPLE_HEADER, initialLang = DEF
     return () => {
       current.capture?.abort();
       current.capture = null;
+      current.understand?.abort();
       if (current.audioUrl) URL.revokeObjectURL(current.audioUrl);
     };
   }, []);
 
-  // ---- the seam -------------------------------------------------------------
-  // For now it only shows the text. Task 06 sends it to /api/understand and shows cards.
-  const onTranscript = useCallback<TranscriptHandler>((text, audio, via = "typed") => {
-    const s = session.current;
-    if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
-    s.audioUrl = audio ? URL.createObjectURL(audio) : null;
-    setLastHeard({ text, via, audioUrl: s.audioUrl, audioBytes: audio?.size ?? 0 });
+  // Optional AI mode: the server only says yes or no, never sends a key.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/config", { signal: controller.signal, cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { aiEnabled?: unknown } | null) => {
+        if (typeof data?.aiEnabled === "boolean") setAiEnabled(data.aiEnabled);
+      })
+      .catch(() => {
+        // Unknown is fine: the parser works either way, there is just no banner.
+      });
+    return () => controller.abort();
   }, []);
+
+  // ---- the seam -------------------------------------------------------------
+  // Every finished utterance: show what was heard, then ask /api/understand for cards.
+  // The clip stays here (Task 07 sends it with the confirmed entries).
+  const onTranscript = useCallback<TranscriptHandler>(
+    (text, audio, via = "typed") => {
+      const s = session.current;
+      if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
+      s.audioUrl = audio ? URL.createObjectURL(audio) : null;
+      setLastHeard({ text, via, audioUrl: s.audioUrl, audioBytes: audio?.size ?? 0 });
+
+      s.understand?.abort();
+      const controller = new AbortController();
+      s.understand = controller;
+      setUnderstanding({ status: "loading" });
+      requestUnderstanding(text, lang, controller.signal)
+        .then((result) => setUnderstanding({ status: "done", result }))
+        .catch(() => {
+          if (!controller.signal.aborted) setUnderstanding({ status: "error" });
+        })
+        .finally(() => {
+          if (s.understand === controller) s.understand = null;
+        });
+    },
+    [lang],
+  );
   // ---------------------------------------------------------------------------
 
   const handleCaptureDone = useCallback(
@@ -167,6 +222,12 @@ export default function DriverScreen({ header = SAMPLE_HEADER, initialLang = DEF
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 pb-10 pt-4">
       <DriverHeaderCard header={header} />
 
+      {aiEnabled === false && (
+        <p className="rounded-xl border-2 border-blue-800 bg-blue-50 px-3 py-2 text-sm text-neutral-900">
+          AI key not set, using built-in parser / AI key nahi hai, built-in parser chal raha hai
+        </p>
+      )}
+
       <LangChip value={lang} onChange={setLang} disabled={busy} />
 
       <section aria-label="Speak a spend / खर्चा बोलिए" className="flex flex-col items-center gap-4 pt-2">
@@ -188,6 +249,7 @@ export default function DriverScreen({ header = SAMPLE_HEADER, initialLang = DEF
       <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
         {shownNotice && <NoticeBox notice={shownNotice} />}
         {lastHeard && <LastHeardCard heard={lastHeard} />}
+        {understanding && <UnderstandingPanel understanding={understanding} lang={lang} />}
       </div>
 
       {!lastHeard && !shownNotice && !busy && (
@@ -202,10 +264,16 @@ export default function DriverScreen({ header = SAMPLE_HEADER, initialLang = DEF
   );
 }
 
-// Until Task 03's formatInr is merged: Indian digit grouping, whole rupees, sign in front.
-function formatRupees(amount: number): string {
-  const digits = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Math.abs(amount));
-  return `${amount < 0 ? "−" : ""}₹${digits}`;
+/** POST the transcript. Rejects on network or HTTP errors (shown as a "try again" line). */
+async function requestUnderstanding(text: string, lang: Lang, signal: AbortSignal): Promise<UnderstandResult> {
+  const res = await fetch("/api/understand", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, lang }),
+    signal,
+  });
+  if (!res.ok) throw new Error(`understand failed: HTTP ${res.status}`);
+  return (await res.json()) as UnderstandResult;
 }
 
 function DriverHeaderCard({ header }: { header: DriverHeader }) {
@@ -232,7 +300,7 @@ function DriverHeaderCard({ header }: { header: DriverHeader }) {
         <div className="col-span-2">
           <dt className="text-sm text-neutral-300">Balance / बाकी</dt>
           <dd className={`text-3xl font-bold ${header.balanceInr < 0 ? "text-red-300" : "text-white"}`}>
-            {formatRupees(header.balanceInr)}
+            {formatInr(header.balanceInr)}
           </dd>
         </div>
       </dl>
@@ -298,6 +366,108 @@ function LastHeardCard({ heard }: { heard: LastHeard }) {
             {AUDIO_NOT_SAVED.en} / {AUDIO_NOT_SAVED.hi}
           </p>
         ))}
+    </section>
+  );
+}
+
+// ---- understanding result ----------------------------------------------------
+
+const FIELD_LABELS: Partial<Record<keyof ParsedEntry, string>> = {
+  amount_inr: "Amount / रकम",
+  category: "Category / किस चीज़ का",
+  payment_mode: "Paid by / भुगतान",
+  quantity: "Quantity / मात्रा",
+  place: "Place / जगह",
+};
+
+/**
+ * The line the app says back for this result (spoken from Task 07 on): the
+ * parser's question when there is one, else the fixed reply for the intent.
+ */
+function spokenLine(result: UnderstandResult, lang: Lang): { asking: boolean; text: string } | null {
+  if (result.question) return { asking: true, text: result.question };
+  switch (result.intent) {
+    case "empty":
+    case "unrecognised":
+    case "no_expense":
+      return { asking: false, text: reply(result.intent, lang) };
+    case "confirm_yes":
+    case "confirm_no":
+      // Nothing is waiting for a yes/no yet (read-back and confirm arrive in Task 07).
+      return {
+        asking: false,
+        text: lang === "te" ? "Ippudu confirm cheyyadaniki emi ledu" : "Abhi confirm karne ke liye kuch nahi hai",
+      };
+    default:
+      return null;
+  }
+}
+
+function correctionValue(correction: NonNullable<UnderstandResult["correction"]>): string {
+  return correction.field === "amount_inr" && typeof correction.value === "number"
+    ? formatInr(correction.value)
+    : String(correction.value);
+}
+
+function UnderstandingPanel({ understanding, lang }: { understanding: Understanding; lang: Lang }) {
+  if (understanding.status === "loading") {
+    return (
+      <p role="status" className="rounded-2xl bg-neutral-100 p-3 text-base text-neutral-900">
+        Understanding… / समझ रहे हैं…
+      </p>
+    );
+  }
+  if (understanding.status === "error") {
+    return (
+      <p role="alert" className="rounded-2xl border-2 border-red-700 bg-red-50 p-3 text-base text-neutral-900">
+        Could not check that right now, please try again / अभी समझ नहीं पाए, फिर से कोशिश करें
+      </p>
+    );
+  }
+
+  const { result } = understanding;
+  const line = spokenLine(result, lang);
+  return (
+    <section aria-label="What the app understood / ऐप ने क्या समझा" className="flex flex-col gap-3">
+      {result.entries.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-neutral-900">Check these / ये देखिए</h2>
+            <span className="text-sm text-neutral-700">Not saved yet / अभी सेव नहीं हुआ</span>
+          </div>
+          <EntryCardList entries={result.entries} confidence={result.confidence} />
+        </>
+      )}
+
+      {result.intent === "correction" && result.correction && (
+        <p className="rounded-2xl border-2 border-blue-800 bg-blue-50 p-3 text-base text-neutral-900">
+          Correction heard / सुधार सुना: {FIELD_LABELS[result.correction.field] ?? result.correction.field} →{" "}
+          <span className="font-bold">{correctionValue(result.correction)}</span>
+        </p>
+      )}
+
+      {line && (
+        <div
+          className={`rounded-2xl border-2 p-3 ${line.asking ? "border-amber-600 bg-amber-50" : "border-blue-800 bg-blue-50"}`}
+        >
+          <p className="text-sm font-semibold text-neutral-800">
+            {line.asking ? "App asks / ऐप पूछ रहा है" : "App says / ऐप कह रहा है"}
+          </p>
+          <p className="break-words text-lg font-bold text-neutral-900">{line.text}</p>
+          {result.options && result.options.length > 0 && (
+            <p className="mt-1 text-base text-neutral-900">
+              Options / विकल्प: {result.options.map((o) => formatInr(o)).join("  ·  ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      <p className="text-sm text-neutral-700">
+        {result.source === "ai"
+          ? "Understood by AI, checked by built-in parser / AI ने समझा, पार्सर ने जाँचा"
+          : "Understood by built-in parser / बिल्ट-इन पार्सर ने समझा"}
+        {result.aiNote && <span className="block">AI note / AI नोट: {result.aiNote}</span>}
+      </p>
     </section>
   );
 }
