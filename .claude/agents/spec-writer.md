@@ -1,7 +1,7 @@
 ---
 name: spec-writer
 description: Checks PROJECT_CONTEXT.md, verifies current library versions and browser speech APIs on the web, and finalises docs/TASKS.md for Gaadi Khata. Use once at the start, and when scope changes.
-model: fable
+model: opus
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
 ---
 

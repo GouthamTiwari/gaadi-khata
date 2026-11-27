@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reviews a builder branch against its task in docs/TASKS.md and PROJECT_CONTEXT.md. Replies APPROVED or FIXES. Use after every builder task, before any merge.
-model: fable
+model: opus
 tools: Read, Glob, Grep, Bash
 ---
 

@@ -38,11 +38,13 @@ Claude Code's own attribution is also switched off in `.claude/settings.json`. I
 ---
 
 ## Model roles (strict)
+Fable 5.2 was planned for spec and review; switched to Opus on 27 Nov 2026 (no Fable usage credits). The reviewer is always a separate agent from the builder.
+
 | Role | Agent | Model |
 |---|---|---|
-| Spec & task breakdown | `spec-writer` | Fable 5.2 |
+| Spec & task breakdown | `spec-writer` | Opus |
 | Implementation | `builder` | Opus |
-| Review of every change | `reviewer` | Fable 5.2 |
+| Review of every change | `reviewer` | Opus (a fresh agent that did not build the change) |
 The main session is the **orchestrator**: it plans, launches agents, reads changelogs, merges and pushes. It does not write feature code itself.
 
 ## Multi-agent workflow (strict, but sized for a 3-day hackathon)
