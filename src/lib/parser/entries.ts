@@ -1,0 +1,338 @@
+// Turns mentions into entries. The utterance is cut into segments at "aur",
+// "and" and commas; each segment is an entry, a bare amount, a bare category
+// or only modifiers (payment, place, quantity). Neighbouring pieces are then
+// joined: "diesel 80 litres, 7,600 cash" is one entry, "chai 60, khana 220"
+// is two, "dono cash" pays for both.
+import type { Category, FieldConfidence, ParsedEntry, PaymentMode, QuestionType } from "@/lib/types";
+import { nameProbe, type AmountMention, type Analysis, type QuantityMention } from "./analysis";
+import { findCounterparty, findPlace, type Found } from "./extract";
+import { SETS } from "./keywords";
+import { isCurrencyWord } from "./numbers";
+
+/** Something we must ask before an entry can be saved. */
+export interface Pending {
+  type: QuestionType;
+  category?: Category;
+  amount?: number;
+  options?: number[];
+}
+
+export interface Built {
+  entries: ParsedEntry[];
+  confidence: FieldConfidence[];
+  pending: Pending[];
+}
+
+interface CategoryPick {
+  value: Category;
+  pos: number;
+  confidence: number;
+}
+
+interface Segment {
+  index: number;
+  from: number;
+  to: number;
+  amounts: AmountMention[];
+  /** Two amounts joined by "ya" / "or". */
+  options: number[] | null;
+  categories: CategoryPick[];
+  payment: { value: PaymentMode; confidence: number } | null;
+  quantity: QuantityMention | null;
+  place: Found | null;
+  counterparty: Found | null;
+  personal: boolean;
+  /** "bheja", "sent": with a personal word, worth asking even before an amount. */
+  sending: boolean;
+  shareAll: boolean;
+}
+
+interface Draft {
+  seg: number;
+  pos: number;
+  entry: ParsedEntry;
+  conf: FieldConfidence;
+}
+
+type Kind = "entry" | "amount" | "category" | "modifier" | "handled";
+
+/** Which category a unit belongs with, when a segment holds several entries. */
+const UNIT_CATEGORY: Record<string, Category> = { litre: "diesel", tyre: "repair", plate: "food" };
+
+export function buildEntries(a: Analysis): Built {
+  const segments = splitSegments(a).map((range, index) => describeSegment(a, range, index));
+  const drafts: Draft[] = [];
+  const pending: Pending[] = [];
+  const kinds = segments.map((s) => classifyAndBuild(s, drafts, pending));
+  mergeAmountsWithCategories(segments, kinds, drafts, pending);
+  absorbBareCategories(segments, kinds, drafts, pending);
+  attachModifiers(segments, kinds, drafts, pending);
+  applySharedPayment(segments, drafts);
+  if (a.vehicle) {
+    for (const d of drafts) {
+      d.entry.vehicle = a.vehicle.text;
+      d.conf.vehicle = a.vehicle.confidence;
+    }
+  }
+  drafts.sort((x, y) => x.seg - y.seg || x.pos - y.pos);
+  return { entries: drafts.map((d) => d.entry), confidence: drafts.map((d) => d.conf), pending };
+}
+
+// ---------------------------------------------------------------------------
+// Segments
+// ---------------------------------------------------------------------------
+
+/** Token ranges between separators ("aur", "and", commas), ignoring ones inside numbers. */
+function splitSegments(a: Analysis): Array<[number, number]> {
+  const inNumber = (i: number) => a.spans.some((s) => i > s.start && i < s.end);
+  const ranges: Array<[number, number]> = [];
+  let start = 0;
+  a.tokens.forEach((t, i) => {
+    const isSep = t.kind === "sep" || (t.kind === "word" && SETS.separators.has(t.key));
+    if (!isSep || inNumber(i)) return;
+    if (i > start) ranges.push([start, i]);
+    start = i + 1;
+  });
+  if (start < a.tokens.length) ranges.push([start, a.tokens.length]);
+  return ranges;
+}
+
+function describeSegment(a: Analysis, [from, to]: [number, number], index: number): Segment {
+  const within = (i: number) => i >= from && i < to;
+  const all = a.amounts.filter((m) => within(m.span.start));
+  const strong = all.filter((m) => m.strong);
+  const amounts = strong.length ? strong : all;
+  const payHit = a.payments.find((p) => within(p.start));
+  const counterparty = findCounterparty(a.tokens, from, to, nameProbe(a));
+  const place = findPlace(a.tokens, from, to, nameProbe(a, new Set(counterparty?.used ?? [])));
+  const payment = payHit ? { value: payHit.value, confidence: 0.95 } : null;
+  let categories = pickCategories(a, within);
+  if (!categories.length && payment?.value === "fastag") {
+    categories = [{ value: "toll", pos: payHit!.start, confidence: 0.6 }]; // FASTag only pays tolls
+  }
+  return {
+    index, from, to, amounts, options: alternatives(a, amounts), categories, payment,
+    quantity: a.quantities.find((q) => within(q.span.start)) ?? null,
+    place, counterparty,
+    personal: a.personal.some((p) => within(p.start)),
+    sending: a.tokens.slice(from, to).some((t) => t.kind === "word" && SETS.send.has(t.key)),
+    shareAll: a.tokens.slice(from, to).some((t) => t.kind === "word" && SETS.share.has(t.key)),
+  };
+}
+
+/**
+ * Strong category words win over hints. Repeats of one category merge
+ * ("tyre puncture") unless an amount sits between them ("chai 20 khana 150").
+ */
+function pickCategories(a: Analysis, within: (i: number) => boolean): CategoryPick[] {
+  const hits = a.categories.filter((h) => within(h.start));
+  const strong = hits.filter((h) => !h.weak);
+  const chosen = strong.length ? strong : hits;
+  const amountBetween = (x: number, y: number) => a.amounts.some((m) => m.span.start > x && m.span.start < y);
+  const picks: CategoryPick[] = [];
+  for (const h of chosen) {
+    const same = picks.find((p) => p.value === h.value);
+    if (same && !amountBetween(same.pos, h.start)) continue;
+    picks.push({ value: h.value, pos: h.start, confidence: h.weak || h.fuzzy ? 0.6 : 0.95 });
+  }
+  return picks;
+}
+
+/** "12000 ya 12500" → [12000, 12500]; "12 ya 13 hazaar" → [12000, 13000]. */
+function alternatives(a: Analysis, amounts: AmountMention[]): number[] | null {
+  for (let k = 0; k + 1 < amounts.length; k++) {
+    const [x, y] = [amounts[k], amounts[k + 1]];
+    const between = a.tokens.slice(x.span.end, y.span.start).filter((t) => t.kind !== "sep" && !isCurrencyWord(t));
+    if (between.length !== 1 || !SETS.alternatives.has(between[0].key)) continue;
+    const first = x.span.scale === 1 && y.span.scale > 1 && x.value < 1000 ? x.value * y.span.scale : x.value;
+    return [first, y.value];
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Building
+// ---------------------------------------------------------------------------
+
+function classifyAndBuild(s: Segment, drafts: Draft[], pending: Pending[]): Kind {
+  if (s.options) {
+    pending.push({ type: "two_amounts", options: s.options, category: s.categories[0]?.value });
+    return "handled";
+  }
+  if (s.personal && !s.categories.length && (s.amounts.length || s.sending)) {
+    pending.push({ type: "personal_or_trip", amount: s.amounts[0]?.value });
+    return "handled";
+  }
+  if (s.amounts.length && s.categories.length) {
+    pairWithin(s, [s], s.categories, s.amounts, drafts, pending);
+    return "entry";
+  }
+  if (s.amounts.length) return "amount";
+  if (s.categories.length) return "category";
+  return "modifier";
+}
+
+/**
+ * Pairs amounts with categories. Equal counts zip in order ("chai 20 khana
+ * 150"); one amount with several categories takes the nearest (amber); one
+ * category with several plain amounts is ambiguous, so we ask.
+ */
+function pairWithin(
+  home: Segment, sources: Segment[], cats: CategoryPick[], amounts: AmountMention[], drafts: Draft[], pending: Pending[],
+): void {
+  if (cats.length === 1 && amounts.length > 1) {
+    pending.push({ type: "two_amounts", options: amounts.slice(0, 2).map((m) => m.value), category: cats[0].value });
+    return;
+  }
+  if (amounts.length === 1 && cats.length > 1) {
+    const nearest = [...cats].sort((x, y) => distance(x, amounts[0]) - distance(y, amounts[0]))[0];
+    drafts.push(makeDraft(home, sources, { ...nearest, confidence: 0.6 }, amounts[0]));
+    return;
+  }
+  const n = Math.min(cats.length, amounts.length);
+  for (let k = 0; k < n; k++) drafts.push(makeDraft(home, sources, cats[k], amounts[k]));
+  for (const c of cats.slice(n)) pending.push({ type: "missing_amount", category: c.value });
+  for (const m of amounts.slice(n)) pending.push({ type: "missing_category", amount: m.value });
+}
+
+function distance(c: CategoryPick, m: AmountMention): number {
+  return Math.abs(c.pos - m.span.start);
+}
+
+function makeDraft(home: Segment, sources: Segment[], cat: CategoryPick, amount: AmountMention): Draft {
+  const pick = <T>(f: (s: Segment) => T | null) => sources.map(f).find((v) => v !== null) ?? null;
+  const entry: ParsedEntry = {
+    category: cat.value, amount_inr: amount.value, quantity: null, unit: null, place: null, vehicle: null,
+    payment_mode: "unknown", counterparty: null,
+  };
+  const conf: FieldConfidence = { category: cat.confidence, amount_inr: amount.confidence };
+  const payment = pick((s) => s.payment);
+  if (payment) setPayment({ entry, conf }, payment.value, payment.confidence);
+  const quantity = pick((s) => s.quantity);
+  if (quantity && fitsUnit(quantity, cat.value, home)) setQuantity({ entry, conf }, quantity);
+  setFound({ entry, conf }, "place", pick((s) => s.place));
+  setFound({ entry, conf }, "counterparty", pick((s) => s.counterparty));
+  return { seg: home.index, pos: amount.span.start, entry, conf };
+}
+
+/** With several entries in one segment, litres go to diesel, tyres to repair. */
+function fitsUnit(q: QuantityMention, category: Category, home: Segment): boolean {
+  if (home.categories.length <= 1) return true;
+  const owner = UNIT_CATEGORY[q.unit];
+  const ownerPresent = home.categories.some((c) => c.value === owner);
+  return ownerPresent ? owner === category : category === home.categories[0].value;
+}
+
+type Target = Pick<Draft, "entry" | "conf">;
+
+function setPayment(d: Target, value: PaymentMode, confidence: number): void {
+  d.entry.payment_mode = value;
+  d.conf.payment_mode = confidence;
+}
+
+function setQuantity(d: Target, q: QuantityMention): void {
+  d.entry.quantity = q.value;
+  d.entry.unit = q.unit;
+  d.conf.quantity = 0.9;
+  d.conf.unit = 0.9;
+}
+
+function setFound(d: Target, field: "place" | "counterparty", f: Found | null): void {
+  if (!f || d.entry[field] !== null) return;
+  d.entry[field] = f.text;
+  d.conf[field] = f.confidence;
+}
+
+// ---------------------------------------------------------------------------
+// Joining neighbouring segments
+// ---------------------------------------------------------------------------
+
+/** Nearest segment index before (then after) s whose kind passes, skipping modifier-only ones. */
+function neighbour(kinds: Kind[], s: number, wanted: (k: number) => boolean): number | null {
+  for (const step of [-1, 1]) {
+    for (let k = s + step; k >= 0 && k < kinds.length; k += step) {
+      if (wanted(k)) return k;
+      if (kinds[k] !== "modifier") break;
+    }
+  }
+  return null;
+}
+
+/** "diesel 80 litres, 7,600 cash": a bare amount takes the bare category beside it. */
+function mergeAmountsWithCategories(segments: Segment[], kinds: Kind[], drafts: Draft[], pending: Pending[]): void {
+  segments.forEach((s, idx) => {
+    if (kinds[idx] !== "amount") return;
+    const c = neighbour(kinds, idx, (k) => kinds[k] === "category");
+    if (c === null) {
+      if (s.personal) pending.push({ type: "personal_or_trip", amount: s.amounts[0].value });
+      else pending.push({ type: "missing_category", amount: s.amounts[0].value });
+      kinds[idx] = "handled";
+      return;
+    }
+    const cats = segments[c].categories.map((p) => ({ ...p, confidence: Math.min(p.confidence, 0.85) }));
+    pairWithin(s, [s, segments[c]], cats, s.amounts, drafts, pending);
+    kinds[idx] = "entry";
+    kinds[c] = "handled";
+  });
+}
+
+/** "puncture aur tyre repair": a repeated category joins its entry; a new one lacks an amount. */
+function absorbBareCategories(segments: Segment[], kinds: Kind[], drafts: Draft[], pending: Pending[]): void {
+  segments.forEach((s, idx) => {
+    if (kinds[idx] !== "category") return;
+    kinds[idx] = "handled";
+    const values = s.categories.map((c) => c.value);
+    const owner = nearestDraft(drafts, idx, (d) => values.includes(d.entry.category) && isAdjacent(kinds, d.seg, idx));
+    if (owner) {
+      fillFrom(owner, s);
+      return;
+    }
+    for (const v of values) pending.push({ type: "missing_amount", category: v });
+  });
+}
+
+function isAdjacent(kinds: Kind[], a: number, b: number): boolean {
+  const [lo, hi] = a < b ? [a, b] : [b, a];
+  for (let k = lo + 1; k < hi; k++) if (kinds[k] !== "modifier") return false;
+  return true;
+}
+
+/** Payment, place, quantity or counterparty said in a piece of their own. */
+function attachModifiers(segments: Segment[], kinds: Kind[], drafts: Draft[], pending: Pending[]): void {
+  segments.forEach((s, idx) => {
+    if (kinds[idx] !== "modifier") return;
+    if (!drafts.length) {
+      if (s.payment && !pending.length) pending.push({ type: "missing_amount" });
+      return;
+    }
+    const trailing = !drafts.some((d) => d.seg > idx);
+    if (s.payment && (trailing || s.shareAll)) {
+      for (const d of drafts) {
+        if (s.shareAll || d.entry.payment_mode === "unknown") setPayment(d, s.payment.value, 0.85);
+      }
+    }
+    const owner = nearestDraft(drafts, idx, () => true);
+    if (owner) fillFrom(owner, s);
+  });
+}
+
+/** "dono cash" inside an entry's own segment still pays for every entry. */
+function applySharedPayment(segments: Segment[], drafts: Draft[]): void {
+  const shared = segments.find((s) => s.shareAll && s.payment);
+  if (!shared?.payment) return;
+  for (const d of drafts) setPayment(d, shared.payment.value, Math.min(d.conf.payment_mode ?? 0.9, 0.9));
+}
+
+function nearestDraft(drafts: Draft[], idx: number, ok: (d: Draft) => boolean): Draft | null {
+  const before = drafts.filter((d) => d.seg < idx && ok(d)).sort((x, y) => y.seg - x.seg)[0];
+  const after = drafts.filter((d) => d.seg > idx && ok(d)).sort((x, y) => x.seg - y.seg)[0];
+  return before ?? after ?? null;
+}
+
+/** Fills only empty fields: what a segment said about itself always wins. */
+function fillFrom(d: Draft, s: Segment): void {
+  if (s.payment && d.entry.payment_mode === "unknown") setPayment(d, s.payment.value, s.payment.confidence);
+  if (s.quantity && d.entry.quantity === null) setQuantity(d, s.quantity);
+  setFound(d, "place", s.place);
+  setFound(d, "counterparty", s.counterparty);
+}

@@ -1,0 +1,47 @@
+# Task 04: Rule parser
+Agent: builder (Opus) | Branch: task/04-rule-parser | Date: 2026-11-27
+
+## What changed
+- `src/lib/parser/index.ts`: `parse(transcript, lang = 'hi'): ParseResult`. Order: empty → dialogue intents (yes/no, cancel, correction, no-expense) → entries → clarify / expense / unrecognised. Clarify picks the most urgent question (personal > two amounts > missing amount > missing category). Re-exports the number-to-words and question helpers for Task 07/08.
+- `src/lib/parser/numbers.ts`: number grammar `[fraction] count multiplier … count` over tokens. Tables: Hindi 1–99 (every number, 1–4 romanised spellings each), Telugu 1–19 + tens (21–99 as tens + unit), English 1–19 + tens; multipliers sau/hundred/vanda(lu)/nooru, hazaar/thousand/veyyi/velu/vela, lakh/laksha, crore/koti, `k`; fractions saadhe/sava/paune (+½, +¼, −¼) and dedh/dhai. Handles digits with Indian or western commas, `11.4k`, `1.2 lakh`, `11 hazaar 400`, `₹620`, `500/-`. Words that are also everyday words (`do`, `ek`, `saath`, `tera`, `oka`, `padi`…) only count next to a multiplier, unit, currency word or number ("kar do" is not 2). Also `amountToHindiWords` (12500 → "saadhe baarah hazaar") and `amountToTeluguWords` (12500 → "pannendu vela aidu vandalu") for read-back.
+- `src/lib/parser/keywords.ts`: category, hint, payment, unit, personal, yes/no, cancel, when, place-marker and stopword tables (Hindi, Telugu, English, misspellings like dijal/disel/deisel/panchar, plus a few Devanagari/Telugu-script spellings) and a `Lexicon` matcher: longest phrase first ("credit card" → card, not credit), then a one-edit typo match for long lowercase unknown words (amber confidence).
+- `src/lib/parser/intents.ts`: confirm yes/no (whole reply must be yes/no words plus politeness, so "hmm aaa ha" stays noise), cancel with target `{category, amount_inr, when}` + a spoken confirmation question, correction (`A nahi B`, leading "nahi/kaadu" or closing "tha" around one value: amount, category, payment, quantity or place), no-expense.
+- `src/lib/parser/questions.ts`: spoken questions in romanised Hindi, romanised Telugu when `lang = 'te'` ("Kitne paise diye?", "Baarah hazaar ya saadhe baarah hazaar?", "Ye trip ka kharcha hai ya personal?", cancel confirm), category labels, and the fixed replies for empty / noise / no expense from PROJECT_CONTEXT §4.
+- **Extra files (same folder, to keep functions small; not in the task's file list):**
+  - `src/lib/parser/tokens.ts`: tokeniser + `phoneticKey` (collapses "gyaarah/gyarah/gyara", "hazaar/hajar", "phone/fone" to one key). Splits "1500,1200" but keeps "1,50,000".
+  - `src/lib/parser/script.ts`: Devanagari and Telugu script → Latin, with simple Hindi schwa deletion. Reason: Chrome's `hi-IN` / `te-IN` recognisers usually return native script ("डीज़ल 11,400 यूपीआई से"), and every table is romanised. Without this, the real voice path would mostly come back "unrecognised".
+  - `src/lib/parser/analysis.ts`: one pass that finds all mentions (money vs quantity vs "5 baje"/"500 km", keywords, which tokens are already explained).
+  - `src/lib/parser/extract.ts`: vehicle plate (state-code-checked Indian pattern, spaces/dashes optional, plus "truck 4521"), place (word before cross / ke paas / daggara; capitalised word before se / pe / lo / mein; after at / near; else a capitalised non-initial word), counterparty ("Indian Oil pump", "Raipur wale seth", "mechanic ko", "Ramesh ko", "Sharma ji", "to Ramesh", "Balaji Motors").
+  - `src/lib/parser/entries.ts`: splits at aur / and / commas, then joins neighbours (bare amount + bare category; repeated category absorbed; payment / place / quantity pieces attached; "dono"/"both" or a trailing payment applies to all).
+- `tests/numbers.test.ts`, `tests/parser.test.ts`: see Tests.
+- Contract note: `ParseResult.target` (documented for cancel) is also filled on clarify results (`{category}` for missing amount, `{amount_inr}` for missing category / personal) so Task 08 can fill the answer into the right entry. No change to `src/lib/types.ts`.
+
+## How to verify
+- `npm test` → `Tests 230 passed (230)` (after round 2); with a normal terminal (default reporter) the log line `Soft-field match rate: 100.0% (123/123)` is printed. (Inside an AI agent, Vitest 5 switches to its "minimal" reporter and hides logs; `npx vitest run --reporter=default` shows it.)
+- `npm run lint` → no output; `npm run typecheck` → no errors.
+- Quick check in a test or REPL: `parse("Nagpur cross kiya, 120 litre diesel bhara 11,400 diya UPI se")` → one diesel entry, 11400, 120 litre, Nagpur, upi.
+
+## Tests
+- `tests/parser.test.ts` (131 tests): one `it()` per seed case (58) checking intent, entry count, category, amount_inr, quantity, unit, payment_mode, question_type, options, correction, cancel target, a non-empty question on every clarify, and Ajv validation of `entries` against `seed/schema.json`. Soft-field rate test (asserts ≥ 0.80, prints the rate). 34 extra expense utterances (spelling variants, Telugu, Devanagari and Telugu script, plates, short "truck 7788", counterparty patterns, multi-entry with "dono"/trailing payment, "5 baje" not money, plate units), 8 extra clarify tests (incl. "12 ya 13 hazaar" → [12000, 13000], "diesel 120 11400" never guessed, Telugu questions), 24 extra dialogue intents (yes/no in three scripts, six correction fields, cancel with when, no-expense in Hindi/Telugu/English) plus the cancel confirmation question, confidence tests (amber for typos, FASTag-only toll and bare places), and a table-hygiene test (no category/payment word is also a stopword; it caught "patta" = "pata").
+- `tests/numbers.test.ts` (73 tests): `1,50,000`, `11.4k`, `1.2 lakh`, `gyarah hazaar chaar sau`, `saadhe baarah hazaar`, `dedh lakh`, `paune do sau`, `veyyi`, 37/68/99 spot checks, **every Hindi 1–99 spelling** with "rupaye" and with "hazaar", all Telugu and English table words, Devanagari words and digits, ambiguous words, no key clashes between tables, and a round trip: 2,005 amounts → Hindi words → number and → Telugu words → number all match.
+- Result (round 1): `Test Files 3 passed (3)`, `Tests 207 passed (207)`. After round 2: `Tests 230 passed (230)` (parser.test.ts 154, numbers 73, smoke 3). Soft-field match rate **100.0% (123/123)**. All 58 blocking cases pass; no `.skip`, seed files untouched.
+
+## Out of scope / follow-ups
+Known weaknesses (honest list):
+- Place and names from native script come out transliterated ("नागपुर" → "Nagpur" works, "విజయవాడ" → "Vijayavada"); there is no capital-letter signal in Devanagari/Telugu, so only marker-based places ("ke paas", "cross", "daggara") are found there.
+- Lowercase typed input: places are only found before strong markers (cross / ke paas / daggara); "kamareddy mein" lowercase is missed (capitalised works).
+- Schwa deletion is a heuristic; unusual Devanagari words may transliterate oddly. Only matters for matching words that are not in the tables.
+- One amount with two different categories in one piece ("chai pani 50 Nirmal toll plaza pe") takes the nearest category with confidence 0.6 (amber) rather than asking.
+- "diesel aur toll 1000" asks the diesel amount (treats them as two spends) rather than one combined spend.
+- Corrections change one field only; "nahi, toll 500 tha" is read as an amount correction.
+- Bare "cancel" (no category, amount or day) returns `confirm_no` (discard the current read-back), not a cancel of a saved entry. Task 08 should know this.
+- "kal" is always read as yesterday (in Hindi it can also mean tomorrow).
+- Fuzzy typo matching is limited to one edit, same first letter, 5+ letters, lowercase; shorter typos ("tol" is listed, but e.g. "tll") are missed.
+- Telugu number coverage: 1–19, tens, hundreds/thousands/lakhs/crores; colloquial forms like "nannuru" (400) or "ainuru" (500) are not in the table.
+- Questions are romanised Telugu, not Telugu script; a Telugu TTS voice may read them poorly. Task 07 can decide whether to add Telugu script.
+- Note for TECH_NOTES / Task 05: Chrome `hi-IN` output is usually Devanagari, which is why `script.ts` exists. Worth checking by hand on day 1 that the transcripts look as expected.
+
+## Review log
+- Round 1: FIXES (2 items: 'ke saath'/digit-cue numbers, native-script UPI names)
+- Round 2: `numbers.ts`: an ambiguous count word ("saath", "bara", "tera", "padi", "do", "ek"...) no longer counts as a number just because digits follow (the grammar never joins a count word with following digits), and "saath" right after ke/ki/ka is always the postposition "with". "seth ke saath do hazaar advance" → 2000, "mechanic ke saath 500 repair" → one entry 500, "bara 500 ka toll" → 500; "saath hazaar" (60000) and "saath rupaye" (60) still work. `keywords.ts`: UPI app names in Devanagari and Telugu script (फ़ोन पे, गूगल पे, पेटीएम, ऑनलाइन, ఫోన్ పే, గూగుల్ పే, ఆన్‌లైన్...) plus their transliterations (gugal pe, fon pe, petiem, onlain); native-script loanwords मैकेनिक, रिपेयरिंग, बैटरी, టైర్, మెకానిక్ (repair), आरटीओ (police_rto), फ्रेट (freight_received), టీ (food). `script.ts`: strips zero-width joiners inside Telugu words. `index.ts`: `parse()` coerces non-string input (null/undefined → empty, others → String()) so it never throws. 23 new tests (9 number-cue cases, 13 native-script cases, 1 non-string input). Lint, typecheck and `npm test` pass: 230 tests, all 58 seed cases green, soft rate 100.0% (123/123).
+- Reviewer round 2: APPROVED (reviewer, Opus). 75 novel utterances: intent 75/75, amount 62/62, category 62/62, payment 24/24.
