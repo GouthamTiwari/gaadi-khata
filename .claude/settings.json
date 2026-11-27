@@ -1,0 +1,13 @@
+{
+  "includeCoAuthoredBy": false,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "env": {
+    "GIT_AUTHOR_NAME": "Goutham Tiwari",
+    "GIT_AUTHOR_EMAIL": "tiwgoutham@gmail.com",
+    "GIT_COMMITTER_NAME": "Goutham Tiwari",
+    "GIT_COMMITTER_EMAIL": "tiwgoutham@gmail.com"
+  }
+}

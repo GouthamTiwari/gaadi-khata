@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# node / next
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# data (local SQLite and audio clips live in the Docker volume or ./data)
+data/
+*.sqlite
+*.sqlite-*
+*.db
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

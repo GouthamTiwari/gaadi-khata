@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExtractionResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entries",
+    "needs_clarification",
+    "clarification_reason"
+  ],
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "amount_inr",
+          "quantity",
+          "unit",
+          "place",
+          "vehicle",
+          "payment_mode",
+          "counterparty"
+        ],
+        "properties": {
+          "category": {
+            "enum": [
+              "diesel",
+              "toll",
+              "driver_advance",
+              "loading_unloading",
+              "repair",
+              "food",
+              "police_rto",
+              "parking",
+              "freight_received",
+              "other"
+            ]
+          },
+          "amount_inr": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_mode": {
+            "enum": [
+              "cash",
+              "upi",
+              "card",
+              "fastag",
+              "bank_transfer",
+              "credit",
+              "unknown"
+            ]
+          },
+          "counterparty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "needs_clarification": {
+      "type": "boolean"
+    },
+    "clarification_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
