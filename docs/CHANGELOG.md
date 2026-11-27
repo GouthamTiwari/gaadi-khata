@@ -6,3 +6,4 @@ One line per merged task.
 - 2026-11-27 Task 03 domain + DB: SQLite schema, seed, repo queries, money helpers (52 tests). Review: APPROVED round 1.
 - 2026-11-27 Task 02 Docker: multi-stage image, compose with named volume and healthcheck, starts with no .env. Review: APPROVED round 1.
 - 2026-11-27 Task 05 driver screen + voice capture: mic, language chip, live transcript, typing fallback (53 tests). Review: APPROVED round 1.
+- 2026-11-27 Task 09 owner screen: truck cards, ledger, flags with bilingual reasons, 5 s polling (137 tests). Review: FIXES round 1 (Hindi wording), APPROVED round 2.
