@@ -9,3 +9,4 @@ One line per merged task.
 - 2026-11-27 Task 09 owner screen: truck cards, ledger, flags with bilingual reasons, 5 s polling (137 tests). Review: FIXES round 1 (Hindi wording), APPROVED round 2.
 - 2026-11-27 Task 04 rule parser: all 58 seed cases pass, soft fields 100%, 230 tests. Review: FIXES round 1 ('ke saath' as 60, native-script UPI), APPROVED round 2.
 - 2026-11-27 Task 06 understand API + entry cards: parser always, optional Bedrock cross-check, AI key not set banner (407 tests). Review: FIXES round 1 (AI on unrecognised text), APPROVED round 2.
+- 2026-11-29 Task 07 read-back + confirm: spoken read-back, haan/nahi or buttons, save with audio, owner sees it (478 tests). Review: FIXES round 1 (interim yes/no, stale review), APPROVED round 2.

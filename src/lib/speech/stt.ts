@@ -410,6 +410,8 @@ export interface VoiceCaptureOptions {
   onListening?: () => void;
   /** Live text as it changes. */
   onInterim?: (text: string) => void;
+  /** Every recognition result, split into settled (final) and still-guessed (interim) text. */
+  onHeard?: (heard: HeardText) => void;
   /** Called exactly once, always asynchronously. */
   onDone: (result: VoiceCaptureResult) => void;
 }
@@ -517,6 +519,7 @@ export function startVoiceCapture(
       rec.onresult = (event) => {
         heard = collectTranscript(event.results);
         options.onInterim?.(liveText(heard));
+        options.onHeard?.(heard);
       };
       rec.onerror = (event) => {
         // Keep the first error; Chrome often follows a real error with "aborted".

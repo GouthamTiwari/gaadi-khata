@@ -1,0 +1,119 @@
+import { checkClip, MAX_AUDIO_BYTES, removeClip, saveClip } from "@/lib/audio-store";
+import { validateExtraction } from "@/lib/ai/validate";
+import { formatInr } from "@/lib/money";
+import { audioUrlFor, errorResponse } from "@/lib/owner-data";
+import { getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
+
+// SQLite and the file system are Node-only.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** Same cap as /api/understand. */
+const MAX_TRANSCRIPT_CHARS = 2000;
+/** One utterance never holds more than a handful of spends. */
+const MAX_ENTRIES = 20;
+/** Room for the text fields on top of the biggest clip. */
+const MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024;
+
+function bad(status: number, error: string, message: string): Response {
+  return Response.json({ error, message }, { status });
+}
+
+function idField(form: FormData, name: string): number | null {
+  const raw = form.get(name);
+  if (typeof raw !== "string" || !/^\d{1,9}$/.test(raw.trim())) return null;
+  const n = Number(raw.trim());
+  return n > 0 ? n : null;
+}
+
+/**
+ * POST /api/entries (multipart/form-data), called only after the driver said
+ * "haan" or tapped ✓. Fields:
+ *   entries     JSON array of ParsedEntry (seed/schema.json entry shape)
+ *   transcript  what the driver said or typed
+ *   truckId, tripId
+ *   audio       optional voice clip (audio/*, at most 2 MB)
+ * Everything is checked BEFORE anything is written: every entry against the
+ * schema + whole rupees, the trip belongs to the truck and is open (409 if
+ * closed), and the clip's size and type. Then the clip is written and all
+ * entries are inserted in one transaction; if the insert fails the clip is removed.
+ * Returns 201 with the saved rows and the driver's new balance.
+ */
+export async function POST(request: Request): Promise<Response> {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
+    return bad(413, "too_large", `request is over ${MAX_BODY_BYTES} bytes`);
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return bad(400, "invalid_body", "send multipart/form-data with entries, transcript, truckId and tripId");
+  }
+
+  const truckId = idField(form, "truckId");
+  const tripId = idField(form, "tripId");
+  if (!truckId || !tripId) return bad(400, "invalid", "truckId and tripId must be positive whole numbers");
+
+  const transcript = form.get("transcript");
+  if (typeof transcript !== "string" || transcript.length > MAX_TRANSCRIPT_CHARS) {
+    return bad(400, "invalid", `transcript must be text of at most ${MAX_TRANSCRIPT_CHARS} characters`);
+  }
+
+  const rawEntries = form.get("entries");
+  if (typeof rawEntries !== "string") return bad(400, "no_entries", "entries (a JSON array) is required");
+  let entries: unknown;
+  try {
+    entries = JSON.parse(rawEntries);
+  } catch {
+    return bad(400, "invalid", "entries must be valid JSON");
+  }
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return bad(400, "no_entries", "at least one entry is required");
+  }
+  if (entries.length > MAX_ENTRIES) return bad(400, "invalid", `at most ${MAX_ENTRIES} entries per save`);
+  // Same schema the parser and the AI path are held to, plus whole rupees.
+  const checked = validateExtraction({ entries, needs_clarification: false, clarification_reason: null });
+  if (!checked.ok) return bad(400, "invalid", `entries do not match the schema: ${checked.error}`);
+
+  const audio = form.get("audio");
+  if (audio !== null && typeof audio === "string") return bad(400, "invalid", "audio must be a file");
+  let clipExt: string | null = null;
+  if (audio) {
+    const clip = checkClip(audio);
+    if (!clip.ok) return bad(clip.status, clip.error, clip.message);
+    clipExt = clip.ext;
+  }
+
+  try {
+    const trip = getTrip(tripId);
+    if (!trip) return bad(404, "not_found", `trip ${tripId} not found`);
+    if (trip.truck_id !== truckId) return bad(400, "invalid", "trip does not belong to this truck");
+    if (trip.status !== "open") return bad(409, "trip_closed", "this trip is closed; no new entries");
+
+    let audioPath: string | null = null;
+    if (audio && clipExt) audioPath = saveClip(new Uint8Array(await audio.arrayBuffer()), clipExt);
+    let saved;
+    try {
+      saved = insertConfirmedEntries(tripId, checked.value.entries, transcript, audioPath);
+    } catch (err) {
+      if (audioPath) removeClip(audioPath);
+      throw err;
+    }
+
+    const view = getDriverView(truckId);
+    const balanceInr = view?.balanceInr ?? null;
+    return Response.json(
+      {
+        entries: saved.map(({ audio_path, ...row }) => ({ ...row, audio_url: audioUrlFor({ id: row.id, audio_path }) })),
+        audioSaved: audioPath !== null,
+        balanceInr,
+        balanceText: balanceInr === null ? null : formatInr(balanceInr),
+      },
+      { status: 201 },
+    );
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
