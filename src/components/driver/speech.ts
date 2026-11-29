@@ -7,9 +7,10 @@
 import type { DialogueEvent, DialogueState } from "@/lib/dialogue";
 import type { AppLang } from "@/lib/langs";
 import { questionSpeech, readbackSpeech, reaskSpeech } from "@/lib/voice";
+import { fixedLineSpeech } from "@/lib/voice/lines";
 
 /** A hint about how the dialogue got to an idle line (the state alone cannot tell). */
-export type IdleReason = "discarded" | "no_expense" | null;
+export type IdleReason = "discarded" | "no_expense" | "noise" | "silence" | null;
 
 /**
  * Why the dialogue went idle, from the state before and the event:
@@ -17,6 +18,8 @@ export type IdleReason = "discarded" | "no_expense" | null;
  */
 export function idleReason(before: DialogueState, event: DialogueEvent): IdleReason {
   if (event.type === "utterance" && event.result.intent === "no_expense") return "no_expense";
+  if (event.type === "utterance" && event.result.intent === "unrecognised") return "noise";
+  if (event.type === "utterance" && event.result.intent === "empty") return "silence";
   if (before.phase !== "review") return null;
   if (event.type === "tap_no") return "discarded";
   if (event.type === "utterance" && event.result.intent === "confirm_no") return "discarded";
@@ -50,7 +53,7 @@ export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReas
         case "field":
           return questionSpeech("uncertain_field", lang, { field: ask.field, entry: ask.draft.entries[ask.index] });
         case "edit_saved":
-          return null; // "change the old entry to this?": only the dialogue words it
+          return fixedLineSpeech("editSaved", lang); // the old and new entries are shown as cards
       }
       return null;
     }
@@ -59,10 +62,13 @@ export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReas
       // Shown under the cards while saving (nothing is spoken here).
       return readbackSpeech(state.draft.entries, lang) || null;
     case "saved":
-      return state.kind === "saved" ? questionSpeech("saved", lang) : null;
+      if (state.kind === "saved") return questionSpeech("saved", lang);
+      return state.message.key ? fixedLineSpeech(state.message.key, lang) : null;
     case "idle":
       if (!state.message) return null;
-      return reason ? questionSpeech(reason, lang) : null;
+      if (reason) return questionSpeech(reason, lang);
+      // A fixed line ("Okay, not saved", "No such entry found"...): say it in the driver's own script.
+      return state.message.key ? fixedLineSpeech(state.message.key, lang) : null;
     default:
       return null;
   }

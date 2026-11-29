@@ -96,6 +96,8 @@ export interface Prompt {
   text: string;
   /** Telugu version when the spoken line is Hindi (no Telugu voice on this device). */
   teluguText?: string;
+  /** Which fixed line this is, so the screen can say it in the driver's own script (src/lib/voice/lines.ts). */
+  key?: DialogueLineKey;
 }
 
 export type CancelTarget = NonNullable<ParseResult["target"]>;
@@ -198,8 +200,11 @@ const LINES = {
   saved: { hi: "Save ho gaya.", te: "Save ayyindi." },
 } satisfies Record<string, Record<L, string>>;
 
-function line(key: keyof typeof LINES, ctx: DialogueContext): Prompt {
-  return bilingual(ctx, (l) => LINES[key][l]);
+/** Names of the fixed lines below; src/lib/voice/lines.ts has each one in all ten languages. */
+export type DialogueLineKey = keyof typeof LINES;
+
+function line(key: DialogueLineKey, ctx: DialogueContext): Prompt {
+  return { ...bilingual(ctx, (l) => LINES[key][l]), key };
 }
 
 /** Builds a prompt in the spoken language, plus Telugu text when Telugu is wanted but Hindi is spoken. */
