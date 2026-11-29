@@ -27,12 +27,12 @@ export default function TruckCard({ truck, onOpen }: TruckCardProps) {
       onClick={() => onOpen(truck.truck.id)}
       className="flex w-full min-w-0 flex-col gap-4 rounded-gk-card bg-gk-surface p-4 text-start shadow-gk-soft transition-transform duration-150 ease-gk-spring active:scale-[0.985]"
     >
-      <span className="flex w-full items-start gap-3">
+      <span className="flex w-full flex-wrap items-start gap-3">
         <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-[13px] bg-gk-raised text-gk-text">
           <Icon name="truck" size={24} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block break-words text-title2 font-semibold text-gk-text">
+        <span className="flex-1">
+          <span className="block whitespace-nowrap text-title2 font-semibold text-gk-text">
             <bdi>{truck.truck.plate}</bdi>
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-callout text-gk-subtle">
