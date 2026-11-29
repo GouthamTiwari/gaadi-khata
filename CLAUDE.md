@@ -82,6 +82,7 @@ The `Agent:` line is a workflow label, not an authorship statement.
 - **Money:** store amounts as integer rupees (or paise), never floats. Format Indian style (1,50,000).
 - **Parser is tested:** every case in `seed/parser_cases.jsonl` is a unit test, judged as `seed/README.md` says (blocking fields exact; soft fields ≥ 80%). A change that breaks a blocking field does not merge.
 - **Data:** all seed names, trucks and amounts are fictional. No real person's data. Audio clips stay local (in the volume), never sent anywhere unless an optional key-based feature is enabled and the README says so.
-- **Accessibility:** large tap targets (≥ 48 px), high contrast, every label in English + Hindi, works on a 360 px wide phone.
+- **Accessibility:** large tap targets (≥ 48 px), high contrast, every label in the user's chosen language only (10 languages, English fallback; changed by Goutham on 29 Nov, see `docs/V2_CONTRACT.md`), works on a 360 px wide phone.
+- **v2 scope (29 Nov):** `docs/V2_CONTRACT.md` adds owner/driver accounts with a fleet join code (username + 4-digit PIN, demo accounts with one-tap "Try the demo"), an Apple-style redesign in Goutham's palette, native-script voice in 10 languages and optional ElevenLabs voices. It wins over older text where they conflict.
 - **Commits:** conventional commits (`feat(parser): handle saadhe and dedh`). No attribution lines (Rule 0).
 - **Before every push:** `bash .githooks/audit-authors.sh` must print OK.

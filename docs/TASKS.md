@@ -156,3 +156,16 @@ Order: **11 → 12**; **13 ∥ 12**; **14 ∥ 13** after 11.
 4. **Audio clip on Android Chrome:** best effort only (mic conflict); entries save without audio there.
 5. **Live link (Task 14):** optional; skip if not done by Sun 9 pm.
 6. **Edge/Safari voice input:** not promised; Chrome is the supported voice browser, every other browser uses typing.
+
+---
+
+## v2 (Sun 29 Nov, Goutham's request): see `docs/V2_CONTRACT.md` for the full contract and file ownership
+Order: **16 ∥ 17 ∥ 19 ∥ 20** now; **18** after 16, 17 and 19; then **11** demo mode; README refresh; deck; deploy. Task 12's offline queue is cut (listed under limits); its polish is absorbed by 17 and 18.
+
+| # | Task | Acceptance (summary) |
+|---|---|---|
+| 16 | Accounts + fleet backend | owner sign-up with join code, driver join, username + PIN login (scrypt, lockout), signed cookie with a secret generated into the data volume (no key needed), remove driver (soft), add/assign trucks, start trip, every existing route scoped to the session; demo accounts + `/api/auth/demo`; all tests green incl. new auth/fleet/authorisation tests |
+| 17 | Design system + i18n + welcome/sign-in UI | palette tokens, Apple-style components, 10-language dictionaries, welcome → language → sign in / sign up / join with code, "Try the demo" buttons, RTL for Urdu, 360 px, ≥ 48 px |
+| 19 | Voice | native-script read-back/questions/summary speech for 10 languages, vehicle numbers digit by digit, best browser voice, optional ElevenLabs `/api/tts` with disk cache and fallback, "key not set" when off |
+| 20 | Parser: six more languages | bn, mr, ta, gu, ur, kn, ml: digits (incl. native digits), category/payment/unit keywords, yes/no/cancel words; all 58 seed cases still green; new tests per language |
+| 18 | Driver + owner redesign + fleet UI | driver: balance + one big mic + bottom sheet; owner: tabs Today / Ledger / Fleet / Settings, fleet management (join code, drivers with one-tap remove, trucks add/assign, start trip); only the chosen language shown |
