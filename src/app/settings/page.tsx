@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, Spinner } from "@/components/ui";
 import { homeFor } from "@/components/ui/account-checks";
+import OwnerTabs from "@/components/owner/OwnerTabs";
 import { api, type MeResponse } from "@/components/ui/api";
 import type { AppLang } from "@/lib/langs";
 import { useLang } from "@/lib/i18n/LangProvider";
@@ -42,7 +43,7 @@ export default function SettingsPage() {
 
   const back = me ? homeFor(me.user.role) : "/";
   return (
-    <Screen className="gap-6">
+    <Screen className={`gap-6 ${me?.user.role === "owner" ? "pb-[calc(env(safe-area-inset-bottom)+96px)]" : ""}`}>
       <NavBar
         title={t("settings.title")}
         leading={
@@ -89,6 +90,7 @@ export default function SettingsPage() {
           {t("settings.signOut")}
         </Button>
       )}
+      {me?.user.role === "owner" && <OwnerTabs />}
     </Screen>
   );
 }

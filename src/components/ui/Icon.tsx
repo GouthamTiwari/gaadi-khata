@@ -106,6 +106,63 @@ const PATHS = {
       <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
     </>
   ),
+  // Task 18: one icon per spend category, plus a few fleet actions.
+  fuel: (
+    <>
+      <path d="M5 20.5V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5v15M3.5 20.5h12M7.5 8h4" />
+      <path d="M14 10.5h1.5a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 0 3 0V9l-2.5-2.5" />
+    </>
+  ),
+  road: <path d="M8.5 3.5L4 20.5M15.5 3.5L20 20.5M12 4v2.5M12 10.5v3M12 17.5v3" />,
+  cash: (
+    <>
+      <rect x="2.5" y="6.5" width="19" height="11" rx="2.5" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M6 10v4M18 10v4" />
+    </>
+  ),
+  box: (
+    <>
+      <path d="M12 3l8 4v10l-8 4-8-4V7z" />
+      <path d="M4 7l8 4 8-4M12 11v10" />
+    </>
+  ),
+  wrench: (
+    <path d="M14.5 4.2a4.5 4.5 0 0 0-5.3 6L4 15.4a1.9 1.9 0 0 0 2.7 2.7l5.2-5.2a4.5 4.5 0 0 0 6-5.3l-2.6 2.6-2.4-.4-.4-2.4z" />
+  ),
+  food: <path d="M7 3.5v17M4.5 3.5V8a2.5 2.5 0 0 0 5 0V3.5M16.5 20.5V3.5c-2 1-3 3.4-3 6.5v3h3" />,
+  shield: (
+    <>
+      <path d="M12 3l7.5 3v5.5c0 4.4-3.1 8.1-7.5 9.5-4.4-1.4-7.5-5.1-7.5-9.5V6z" />
+      <path d="M8.8 12l2.3 2.3 4.3-4.6" />
+    </>
+  ),
+  parking: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+      <path d="M9.5 16.5v-9h3.2a2.6 2.6 0 0 1 0 5.2H9.5" />
+    </>
+  ),
+  receipt: (
+    <>
+      <path d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3z" />
+      <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
+    </>
+  ),
+  share: <path d="M12 15V3.5M8 7.5l4-4 4 4M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1" />,
+  home: (
+    <>
+      <path d="M3.5 11L12 4l8.5 7" />
+      <path d="M6 9.5v10h12v-10M10 19.5v-5h4v5" />
+    </>
+  ),
+  arrow: <path d="M4 12h15.5M14 6.5l5.5 5.5-5.5 5.5" />,
+  "person-remove": (
+    <>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20c.8-3.6 3.3-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.3M16 17.5h5.5" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
@@ -113,7 +170,7 @@ export type IconName = keyof typeof PATHS;
 export const ICON_NAMES = Object.keys(PATHS) as IconName[];
 
 /** Icons that point "forward" or "back" mirror in right-to-left languages (Urdu). */
-const MIRROR_IN_RTL: ReadonlySet<IconName> = new Set(["chevron", "chevron-back", "logout"]);
+const MIRROR_IN_RTL: ReadonlySet<IconName> = new Set(["chevron", "chevron-back", "logout", "arrow"]);
 
 export interface IconProps {
   name: IconName;

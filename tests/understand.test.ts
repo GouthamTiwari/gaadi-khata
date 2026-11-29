@@ -3,11 +3,15 @@
 // reset per test, so a key on the developer's machine can never cause a real call.
 
 import { createElement } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { GET as getConfig } from "@/app/api/config/route";
 import { MAX_TEXT_LENGTH, POST } from "@/app/api/understand/route";
-import EntryCard, { CATEGORY_DISPLAY, EntryCardList, PAYMENT_LABELS, isLowConfidence } from "@/components/driver/EntryCard";
+import EntryCard, { EntryCardList, isLowConfidence } from "@/components/driver/EntryCard";
+import { CATEGORY_ICON, categoryKey, paymentKey } from "@/components/driver/labels";
+import { t as translate } from "@/lib/i18n";
+import { LangProvider } from "@/lib/i18n/LangProvider";
 import { AI_ONLY_CONFIDENCE, aiEnabled, understand, type UnderstandResult } from "@/lib/ai";
 import { DEFAULT_MODEL_ID, DEFAULT_REGION, readBedrockConfig } from "@/lib/ai/bedrock";
 import { extractJson, extractionSchema, pickSchemaFields, validateExtraction } from "@/lib/ai/validate";
@@ -557,37 +561,41 @@ describe("validateExtraction / extractJson", () => {
 });
 
 describe("EntryCard", () => {
-  const render = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  // Rendered in English (the provider's language); every label comes from the dictionary.
+  const render = (el: Parameters<typeof renderToStaticMarkup>[0]) =>
+    renderToStaticMarkup(createElement(EnglishProvider, { initial: "en" }, el));
+  // children arrive as createElement's third argument (react/no-children-prop), so make them optional here.
+  const EnglishProvider = LangProvider as (props: { initial: "en"; children?: ReactNode }) => ReactNode;
 
-  it("has an icon and an English + Hindi label for every category and payment mode", () => {
+  it("has an icon and a translated label for every category and payment mode", () => {
     for (const c of CATEGORIES) {
-      expect(CATEGORY_DISPLAY[c].icon).toBeTruthy();
-      expect(CATEGORY_DISPLAY[c].label).toMatch(/[A-Za-z].* \/ .*[ऀ-ॿ]/);
+      expect(CATEGORY_ICON[c]).toBeTruthy();
+      expect(translate(categoryKey(c), "hi")).not.toBe(translate(categoryKey(c), "en"));
     }
-    for (const m of PAYMENT_MODES) expect(PAYMENT_LABELS[m]).toMatch(/[A-Za-z].* \/ .*[ऀ-ॿ]/);
+    for (const m of PAYMENT_MODES) expect(translate(paymentKey(m), "en")).toBeTruthy();
   });
 
   it("shows pc001 as one diesel card: ₹11,400, 120 litre, Nagpur, UPI", () => {
     const r = parse(PC001, "hi");
     const html = render(createElement(EntryCard, { entry: r.entries[0], confidence: r.confidence[0] }));
-    expect(html).toContain("⛽");
-    expect(html).toContain("Diesel / डीज़ल");
+    expect(html).toContain("Diesel");
     expect(html).toContain("₹11,400");
-    expect(html).toContain("120 litre / लीटर");
+    expect(html).toContain("120 litre");
     expect(html).toContain("Nagpur");
-    expect(html).toContain("UPI / यूपीआई");
-    expect(html).not.toContain("Check / जाँचें"); // all fields confident
+    expect(html).toContain("UPI");
+    expect(html).not.toContain("gk-check"); // all fields confident
+    expect(html).not.toMatch(/[ऀ-ॿ]/); // English only: no Hindi pair next to it
   });
 
-  it("marks a field below 0.7 amber with a text marker, not colour only", () => {
+  it("marks a field below 0.7 with a Check pill (icon + word), not colour only", () => {
     const html = render(
       createElement(EntryCard, {
         entry: PC001_ENTRY,
         confidence: { category: 0.95, amount_inr: 0.95, place: 0.6, payment_mode: 0.69 },
       }),
     );
-    expect(html.match(/Check \/ जाँचें/g)).toHaveLength(2);
-    expect(html).toContain("amber");
+    expect(html.match(/gk-check/g)).toHaveLength(2);
+    expect(html.match(/>Check</g)).toHaveLength(2);
     expect(isLowConfidence(0.7)).toBe(false);
     expect(isLowConfidence(0.69)).toBe(true);
     expect(isLowConfidence(undefined)).toBe(false);
@@ -599,6 +607,6 @@ describe("EntryCard", () => {
     expect(html.match(/<article/g)).toHaveLength(2);
     expect(html).toContain("₹1,500");
     expect(html).toContain("₹1,200");
-    expect(html).toContain("Entry 2 of 2");
+    expect(html).toContain("2/2");
   });
 });

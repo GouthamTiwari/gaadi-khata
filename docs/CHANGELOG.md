@@ -16,3 +16,4 @@ One line per merged task.
 - 2026-11-29 Task 16 accounts + fleet: join code, PIN sign-in, session-scoped routes, demo accounts (548 tests). Review: orchestrator, APPROVED.
 - 2026-11-29 Task 17 design system + i18n + sign-in: palette, UI kit, 10 languages, welcome/demo flow. Review: orchestrator, APPROVED.
 - 2026-11-29 Task 19 voice: native-script speech in 10 languages, digit-by-digit plates, optional ElevenLabs with cache (593 tests). Review: orchestrator, APPROVED.
+- 2026-11-29 Task 18 redesign: Apple-style driver and owner screens, fleet management, voice wired (605 tests). Review: orchestrator, APPROVED.

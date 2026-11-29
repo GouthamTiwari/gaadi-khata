@@ -5,25 +5,26 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { UnderstandResult } from "@/lib/ai";
 import { formatInr } from "@/lib/money";
 import { finalReplyText, replyText } from "@/lib/confirm-flow";
+import { EmptyState, Icon, Screen, Spinner, Button, useSession } from "@/components/ui";
+import { useLang } from "@/lib/i18n/LangProvider";
+import DriverSheet, { type InputVia, type LastHeard, type Outcome, type Understanding } from "./DriverSheet";
+import { NOTICE_KEY, cancelErrorKey, coreLang, message, saveErrorKey } from "./labels";
 import {
   INITIAL_STATE,
   isBusy,
   isWaitingForDriver,
   step,
-  type Ask,
+
   type DialogueContext,
   type DialogueEvent,
   type DialogueState,
   type Effect,
-  type Prompt,
   type SavedEntry,
 } from "@/lib/dialogue";
 import { parse } from "@/lib/parser";
-import { buildReadback, readbackLang } from "@/lib/readback";
-import type { FieldConfidence, Lang, ParsedEntry } from "@/lib/types";
+import { readbackLang } from "@/lib/readback";
+import type { Lang, ParsedEntry } from "@/lib/types";
 import {
-  AUDIO_NOT_SAVED,
-  DEFAULT_LANG,
   VOICE_NOTICES,
   browserVoiceEnv,
   detectVoiceSupport,
@@ -33,25 +34,16 @@ import {
   type VoiceCaptureHandle,
   type VoiceCaptureResult,
 } from "@/lib/speech/stt";
-import {
-  NO_TTS_NOTE,
-  TELUGU_FALLBACK_NOTE,
-  cancelSpeech,
-  loadVoices,
-  planVoice,
-  playChime,
-  speak,
-  ttsSupported,
-  type VoicePlan,
-} from "@/lib/speech/tts";
-import ChoiceChips from "@/components/driver/ChoiceChips";
-import ConfirmBar, { type ConfirmStep } from "@/components/driver/ConfirmBar";
-import { EntryCardList } from "@/components/driver/EntryCard";
-import LangChip from "@/components/driver/LangChip";
+import { cancelSpeech, loadVoices, planVoice, playChime, ttsSupported, type VoicePlan } from "@/lib/speech/tts";
+import { speakNatural } from "@/lib/speech/natural";
+import { questionSpeech } from "@/lib/voice";
+import type { AppLang } from "@/lib/langs";
+import { idleReason, spokenLine } from "./speech";
+import { type ConfirmStep } from "@/components/driver/ConfirmBar";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
 import TypeInstead from "@/components/driver/TypeInstead";
 
-export type InputVia = "voice" | "typed";
+export type { InputVia };
 
 /**
  * The one seam for driver input: every finished utterance (spoken, typed, and later the
@@ -59,13 +51,6 @@ export type InputVia = "voice" | "typed";
  * for display; a spoken note can arrive without a clip (Android, tiny clip).
  */
 export type TranscriptHandler = (text: string, audio: Blob | null, via?: InputVia) => void;
-
-/** One truck in the picker (from /api/trucks). */
-interface TruckOption {
-  id: number;
-  plate: string;
-  driverName: string | null;
-}
 
 /** GET /api/driver/<truckId>. */
 interface DriverInfo {
@@ -76,10 +61,6 @@ interface DriverInfo {
   balanceText: string | null;
 }
 
-/** The seed's first truck (Raju, Telugu) is the default driver. */
-const DEFAULT_PLATE = "TS08 UA 4521";
-const TRUCK_STORAGE_KEY = "gaadi-khata.driver.truckId";
-
 /** Same cap as the server (src/lib/audio-store.ts); a bigger clip is left out, the entry still saves. */
 const MAX_CLIP_BYTES = 2 * 1024 * 1024;
 
@@ -88,13 +69,10 @@ const CONFIRM_LISTEN_MS = 7000;
 /** After a settled answer, wait this long for more words ("sari ... kaadu") before stopping. */
 const CONFIRM_SETTLE_MS = 700;
 
-/** The last utterance shown on screen ("You said"). */
-interface LastHeard {
-  text: string;
-  via: InputVia;
-  audioUrl: string | null;
-  audioBytes: number;
-}
+/** How long the "Saved" moment (or the app's last line) stays before the sheet slides away. */
+const SHEET_LINGER_MS = 4000;
+/** While there is no truck or no open trip, look again this often (the owner may fix it now). */
+const EMPTY_RECHECK_MS = 10_000;
 
 interface Notice {
   kind: NoticeKind;
@@ -102,24 +80,8 @@ interface Notice {
   heard?: string;
 }
 
-/** What /api/understand made of the last utterance. Nothing is saved at this stage. */
-type Understanding =
-  | { status: "loading" }
-  | { status: "done"; result: UnderstandResult }
-  | { status: "error" };
-
-/** What happened to the last save; shown until the next utterance. */
-type Outcome =
-  | { kind: "saved"; count: number; balanceText: string | null; audioSaved: boolean; hadAudio: boolean; note?: string }
-  | { kind: "discarded" };
-
 /** "spend" = a new voice note (clip kept); "confirm" = an answer to the app's question (no clip). */
 type CapturePurpose = "spend" | "confirm";
-
-interface DriverScreenProps {
-  /** Language before the driver's own language is known (and if the DB has none). */
-  initialLang?: Lang;
-}
 
 // Voice support never changes while the page is open, so there is nothing to subscribe to.
 // useSyncExternalStore gives "unknown" during server render and the real answer after
@@ -127,23 +89,6 @@ interface DriverScreenProps {
 const subscribeNever = () => () => {};
 const readVoiceSupport = () => detectVoiceSupport();
 const serverVoiceSupport = () => "unknown" as const;
-
-function readSavedTruckId(): number | null {
-  try {
-    const raw = window.localStorage.getItem(TRUCK_STORAGE_KEY);
-    return raw && /^\d+$/.test(raw) ? Number(raw) : null;
-  } catch {
-    return null; // private mode or blocked storage
-  }
-}
-
-function saveTruckId(id: number): void {
-  try {
-    window.localStorage.setItem(TRUCK_STORAGE_KEY, String(id));
-  } catch {
-    // Not remembered; the default truck is used next time.
-  }
-}
 
 function clipToSend(audio: Blob | null): Blob | null {
   if (!audio || audio.size === 0 || audio.size > MAX_CLIP_BYTES) return null;
@@ -154,18 +99,6 @@ function clipFileName(type: string): string {
   if (type.includes("mp4")) return "clip.m4a";
   if (type.includes("ogg")) return "clip.ogg";
   return "clip.webm";
-}
-
-function saveErrorText(status: number, message: string | undefined): string {
-  if (status === 409) return "Trip is closed, cannot save / ट्रिप बंद है, सेव नहीं हो सकता";
-  if (status === 0) return "No network, not saved. Tap ✓ to try again / नेटवर्क नहीं, ✓ दबाकर फिर कोशिश करें";
-  return `Could not save${message ? ` (${message})` : ""}. Tap ✓ to try again / सेव नहीं हुआ, ✓ दबाकर फिर कोशिश करें`;
-}
-
-function cancelErrorText(status: number): string {
-  if (status === 409) return "Trip is closed, cannot cancel / ट्रिप बंद है, कैंसिल नहीं हो सकता";
-  if (status === 404) return "That entry was not found / वह एंट्री नहीं मिली";
-  return "Could not cancel, please try again / कैंसिल नहीं हुआ, फिर से कोशिश करें";
 }
 
 /**
@@ -179,20 +112,20 @@ function answerSettled(heard: HeardText, lang: Lang): boolean {
   return intent !== "unrecognised" && intent !== "empty";
 }
 
-export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScreenProps) {
+export default function DriverScreen() {
   const support = useSyncExternalStore(subscribeNever, readVoiceSupport, serverVoiceSupport);
   const voiceBlocked = support === "unsupported" || support === "insecure";
 
   // ---- who is driving --------------------------------------------------------
-  const [trucks, setTrucks] = useState<TruckOption[] | null>(null);
-  const [truckId, setTruckId] = useState<number | null>(null);
+  // The signed-in driver's truck and open trip come from GET /api/me (no picker).
+  const { me, status: sessionStatus, reload: reloadMe } = useSession("driver");
+  const truckId = me?.truck?.id ?? null;
   const [info, setInfo] = useState<DriverInfo | null>(null);
   const [infoError, setInfoError] = useState(false);
 
-  // null = follow the driver's language from the DB; set once the driver taps a chip.
-  const [langChoice, setLangChoice] = useState<Lang | null>(null);
-  const driverLang: Lang | null = info?.driver ? (info.driver.lang === "te" ? "te" : "hi") : null;
-  const lang: Lang = langChoice ?? driverLang ?? initialLang;
+  // One language everywhere: the one the user chose (Settings changes it).
+  const { lang: appLang, t } = useLang();
+  const lang: Lang = coreLang(appLang);
 
   const [mic, setMic] = useState<MicState>("idle");
   const [live, setLive] = useState("");
@@ -208,6 +141,8 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   const [dlg, setDlgState] = useState<DialogueState>(INITIAL_STATE);
   const [uiStep, setUiStep] = useState<ConfirmStep>("waiting");
   const [voicePlan, setVoicePlan] = useState<VoicePlan | null>(null);
+  // The app's current line in the driver's language (null = the dialogue's own words).
+  const [spoken, setSpoken] = useState<string | null>(null);
 
   // Mutable session bits that must not trigger renders. One stable object, so the
   // unmount cleanup and async callbacks always see the latest values.
@@ -230,7 +165,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     /** Bumped for every spoken line; "listen afterwards" only for the newest one. */
     sayToken: number;
     /** Voice plan per language (voices load once). undefined = not looked up yet. */
-    plans: Partial<Record<Lang, VoicePlan | null>>;
+    plans: Partial<Record<AppLang, VoicePlan | null>>;
   }>({
     capture: null,
     captureSeq: 0,
@@ -274,31 +209,6 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     return () => controller.abort();
   }, []);
 
-  // The truck list for the picker; then the remembered truck, else TS08 UA 4521.
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/trucks", { signal: controller.signal, cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data: { trucks?: Array<{ truck: { id: number; plate: string }; driver: { name: string } | null }> }) => {
-        const list: TruckOption[] = (data.trucks ?? []).map((t) => ({
-          id: t.truck.id,
-          plate: t.truck.plate,
-          driverName: t.driver?.name ?? null,
-        }));
-        setTrucks(list);
-        const saved = readSavedTruckId();
-        const pick = list.find((t) => t.id === saved) ?? list.find((t) => t.plate === DEFAULT_PLATE) ?? list[0];
-        if (pick) {
-          session.current.truckId = pick.id;
-          setTruckId(pick.id);
-        } else setInfoError(true);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setInfoError(true);
-      });
-    return () => controller.abort();
-  }, []);
-
   const loadInfo = useCallback((id: number, signal?: AbortSignal) => {
     return fetch(`/api/driver/${id}`, { signal, cache: "no-store" })
       .then((res) => (res.ok ? (res.json() as Promise<DriverInfo>) : Promise.reject(new Error(`HTTP ${res.status}`))))
@@ -315,16 +225,34 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   }, []);
 
   useEffect(() => {
+    session.current.truckId = truckId;
     if (truckId === null) return;
     const controller = new AbortController();
     void loadInfo(truckId, controller.signal);
     return () => controller.abort();
   }, [truckId, loadInfo]);
 
+  // No truck or no open trip yet: look again now and then, so the screen comes
+  // alive as soon as the owner assigns a truck or starts a trip.
+  const waitingForOwner = sessionStatus === "ready" && (!me?.truck || !me?.trip);
+  useEffect(() => {
+    if (!waitingForOwner) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) void reloadMe();
+    }, EMPTY_RECHECK_MS);
+    return () => clearInterval(timer);
+  }, [waitingForOwner, reloadMe]);
+
+  // The trip on /api/me changed (started or settled): refresh the balance header.
+  const meTripId = me?.trip?.id ?? null;
+  useEffect(() => {
+    if (truckId !== null && meTripId !== null) void loadInfo(truckId);
+  }, [meTripId, truckId, loadInfo]);
+
   // ---- voice plan (which language the app can speak here) ---------------------
 
   /** Looks up (once per language) which voice reads back; null when the browser cannot speak. */
-  const planFor = useCallback(async (l: Lang): Promise<VoicePlan | null> => {
+  const planFor = useCallback(async (l: AppLang): Promise<VoicePlan | null> => {
     const plans = session.current.plans;
     if (plans[l] !== undefined) return plans[l] ?? null;
     const plan = ttsSupported() ? planVoice(await loadVoices(), l) : null;
@@ -335,7 +263,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   /** The dialogue's view of the world right now. */
   const contextNow = useCallback((): DialogueContext => {
     const s = session.current;
-    const plan = s.plans[lang] ?? null;
+    const plan = s.plans[appLang] ?? null;
     const trip = s.info?.trip ?? null;
     return {
       lang,
@@ -344,7 +272,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       tripOpen: s.info ? trip?.status === "open" : true,
       tripId: trip?.id ?? null,
     };
-  }, [lang]);
+  }, [appLang, lang]);
 
   // ---- listening ------------------------------------------------------------
 
@@ -372,11 +300,11 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   const handlers = useRef<{
     spend: (result: VoiceCaptureResult) => void;
     confirm: (result: VoiceCaptureResult) => void;
-    effects: (effects: Effect[], state: DialogueState) => void;
+    effects: (effects: Effect[], state: DialogueState, line: string | null) => void;
   }>({ spend: () => {}, confirm: () => {}, effects: () => {} });
 
   const beginCapture = useCallback(
-    (purpose: CapturePurpose, captureLang: Lang) => {
+    (purpose: CapturePurpose, captureLang: AppLang) => {
       const s = session.current;
       if (s.capture) return false;
       cancelSpeech();
@@ -404,7 +332,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
             // Stop early only on a SETTLED answer with nothing still being guessed, and
             // only after a short pause: an interim "sari" may still become "sari kaadu".
             clearTimeout(s.settleTimer);
-            if (answerSettled(heard, captureLang)) {
+            if (answerSettled(heard, coreLang(captureLang))) {
               s.settleTimer = setTimeout(() => s.capture?.stop(), CONFIRM_SETTLE_MS);
             }
           },
@@ -427,12 +355,16 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   const dispatch = useCallback(
     (event: DialogueEvent) => {
       const s = session.current;
-      const { state, effects } = step(s.dlg, event, contextNow());
+      const before = s.dlg;
+      const { state, effects } = step(before, event, contextNow());
+      // The line in the driver's own language and script (Task 19), shown and spoken.
+      const line = spokenLine(state, appLang, idleReason(before, event));
       s.dlg = state;
       setDlgState(state);
-      handlers.current.effects(effects, state);
+      setSpoken(line);
+      handlers.current.effects(effects, state, line);
     },
-    [contextNow],
+    [appLang, contextNow],
   );
 
   /** A tap (✓, ✗, a chip): stop talking and listening first, then answer. */
@@ -463,24 +395,22 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       return;
     }
     setUiStep("listening");
-    beginCapture("confirm", lang);
-  }, [beginCapture, lang, support, voiceBlocked]);
+    beginCapture("confirm", appLang);
+  }, [appLang, beginCapture, support, voiceBlocked]);
 
   /** Speak a line (it is already on screen); then, if asked, listen for the answer. */
   const sayThen = useCallback(
     async (text: string, listen: boolean) => {
       const s = session.current;
       const token = ++s.sayToken;
-      const plan = s.plans[lang] ?? null;
       if (listen) setUiStep("speaking");
-      if (plan) {
-        const res = await speak(text, plan.speakLang);
-        // Cancelled (a tap, the mic, a newer line): stop here.
-        if (res.outcome === "cancelled" || token !== s.sayToken) return;
-      }
+      // ElevenLabs when the server has it on, else the phone's voice (speakNatural falls back).
+      const res = await speakNatural(text, appLang);
+      // Cancelled (a tap, the mic, a newer line): stop here.
+      if (res.outcome === "cancelled" || token !== s.sayToken) return;
       if (listen) listenForAnswer();
     },
-    [lang, listenForAnswer],
+    [appLang, listenForAnswer],
   );
 
   const checkDuplicates = useCallback(
@@ -543,7 +473,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       const driver = s.info;
       setUiStep("saving");
       if (!driver?.trip) {
-        dispatch({ type: "save_failed", message: saveErrorText(-1, "truck not loaded") });
+        dispatch({ type: "save_failed", message: saveErrorKey(-1) });
         return;
       }
       const form = new FormData();
@@ -562,7 +492,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
         body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
       } catch {
-        if (op === s.opSeq) dispatch({ type: "save_failed", message: saveErrorText(status, body.message) });
+        if (op === s.opSeq) dispatch({ type: "save_failed", message: saveErrorKey(status) });
         return;
       }
 
@@ -571,10 +501,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       let note: string | undefined;
       if (e.replaces !== null) {
         const patched = await patchCancelled(e.replaces);
-        note =
-          patched === 200
-            ? "Old entry marked cancelled / पुरानी एंट्री कैंसिल हुई"
-            : "Old entry could not be cancelled, please cancel it / पुरानी एंट्री कैंसिल नहीं हुई";
+        note = patched === 200 ? "entry.oldCancelled" : "entry.oldNotCancelled";
         // The POST reply's balance still counts the old row; read the balance again after the cancel.
         await loadInfo(driver.truck.id);
         const fresh = s.info;
@@ -613,19 +540,19 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       if (status === 200) {
         if (s.info) void loadInfo(s.info.truck.id);
         dispatch({ type: "cancel_done" });
-      } else dispatch({ type: "cancel_failed", message: cancelErrorText(status) });
+      } else dispatch({ type: "cancel_failed", message: cancelErrorKey(status) });
     },
     [dispatch, loadInfo],
   );
 
   const runEffects = useCallback(
-    (effects: Effect[], state: DialogueState) => {
+    (effects: Effect[], state: DialogueState, line: string | null) => {
       let listens = false;
       for (const e of effects) {
         switch (e.type) {
           case "say":
             listens ||= e.listen;
-            void sayThen(e.text, e.listen);
+            void sayThen(line ?? message(t, e.text), e.listen);
             break;
           case "chime":
             playChime();
@@ -650,7 +577,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       // Waiting for an answer with nothing to say first: the buttons and chips wait.
       if (!listens && isWaitingForDriver(state)) setUiStep("waiting");
     },
-    [cancelSaved, checkDuplicates, lookupEntries, saveEntries, sayThen],
+    [cancelSaved, checkDuplicates, lookupEntries, saveEntries, sayThen, t],
   );
 
   const handleConfirmCapture = useCallback(
@@ -668,24 +595,10 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
         dispatch({ type: "silence" });
         return;
       }
-      if (VOICE_NOTICES[result.outcome].offerTyping) {
-        setNotice({ kind: result.outcome });
-        setTypingChoice(true);
-      }
+      // The sheet already offers ✓ / ✗, chips and a keyboard button, so only say why voice stopped.
+      if (VOICE_NOTICES[result.outcome].offerTyping) setNotice({ kind: result.outcome });
     },
     [answer, dispatch],
-  );
-
-  const chooseTruck = useCallback(
-    (id: number) => {
-      saveTruckId(id);
-      session.current.truckId = id;
-      session.current.info = null;
-      setInfo(null);
-      setTruckId(id);
-      dispatch({ type: "reset" });
-    },
-    [dispatch],
   );
 
   // ---- the seam -------------------------------------------------------------
@@ -710,7 +623,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       s.understand = controller;
       const utteranceLang = lang;
       setUnderstanding({ status: "loading" });
-      Promise.all([requestUnderstanding(text, utteranceLang, controller.signal), planFor(utteranceLang)])
+      Promise.all([requestUnderstanding(text, utteranceLang, controller.signal), planFor(appLang)])
         .then(([result, plan]) => {
           if (controller.signal.aborted) return;
           setVoicePlan(plan);
@@ -724,7 +637,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
           if (s.understand === controller) s.understand = null;
         });
     },
-    [answer, dispatch, lang, planFor],
+    [answer, appLang, dispatch, lang, planFor],
   );
   // ---------------------------------------------------------------------------
 
@@ -742,13 +655,11 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       setNotice({ kind: result.outcome, heard: result.transcript || undefined });
       // Silence and noise are also said out loud ("Kuch sunai nahi diya, phir se boliye").
       if (result.outcome === "empty" || result.outcome === "noisy") {
-        void planFor(lang).then((plan) => {
-          if (plan) void speak(VOICE_NOTICES[result.outcome as NoticeKind].say, plan.speakLang);
-        });
+        void speakNatural(questionSpeech(result.outcome === "empty" ? "silence" : "noise", appLang), appLang);
       }
       if (VOICE_NOTICES[result.outcome].offerTyping) setTypingChoice(true);
     },
-    [lang, onTranscript, planFor],
+    [appLang, onTranscript],
   );
 
   // The capture callbacks read these through a ref, so they always call the latest version.
@@ -771,11 +682,11 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       cancelSpeech();
       s.sayToken += 1;
       setUiStep("listening");
-      beginCapture("confirm", lang);
+      beginCapture("confirm", appLang);
       return;
     }
-    beginCapture("spend", lang);
-  }, [beginCapture, lang, support, voiceBlocked]);
+    beginCapture("spend", appLang);
+  }, [appLang, beginCapture, support, voiceBlocked]);
 
   const stopListening = useCallback(() => {
     const capture = session.current.capture;
@@ -800,8 +711,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     [answer, dropCapture, onTranscript],
   );
 
-  const shownNotice: Notice | null = notice ?? (voiceBlocked ? { kind: support } : null);
-  const typingOpen = typingChoice ?? voiceBlocked;
+  const typingOpen = typingChoice === true;
   const busy = mic !== "idle";
   const waiting = isWaitingForDriver(dlg);
   const working = isBusy(dlg);
@@ -809,74 +719,208 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   const understandingLoading = understanding?.status === "loading";
   const inDialogue = waiting || working;
 
+  /** Slide the sheet away once nothing waits for the driver (the X, Escape, or after a pause). */
+  const dismissSheet = useCallback(() => {
+    const s = session.current;
+    if (isWaitingForDriver(s.dlg) || isBusy(s.dlg) || s.understand) return;
+    setOutcome(null);
+    setLastHeard(null);
+    setUnderstanding(null);
+    dispatch({ type: "reset" });
+  }, [dispatch]);
+
+  const sheetOpen =
+    inDialogue ||
+    understanding !== null ||
+    outcome !== null ||
+    lastHeard !== null ||
+    dlg.phase === "saved" ||
+    (dlg.phase === "idle" && dlg.message !== null);
+  const lingering =
+    sheetOpen && !inDialogue && !busy && understanding?.status !== "loading" && understanding?.status !== "error";
+  useEffect(() => {
+    if (!lingering) return;
+    const timer = setTimeout(dismissSheet, SHEET_LINGER_MS);
+    return () => clearTimeout(timer);
+  }, [lingering, dismissSheet, outcome, dlg]);
+
+  const settingsLink = (
+    <Link
+      href="/settings"
+      aria-label={t("settings.title")}
+      className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-gk-surface text-gk-subtle transition-colors hover:text-gk-text"
+    >
+      <Icon name="gear" size={24} />
+    </Link>
+  );
+
+  // ---- before the mic: session, truck and trip ---------------------------------
+  if (sessionStatus !== "ready" || !me) {
+    return (
+      <Screen>
+        <div className="flex justify-end">{settingsLink}</div>
+        <div className="flex flex-1 items-center justify-center">
+          {sessionStatus === "error" ? (
+            <EmptyState
+              icon="warning"
+              title={t("err.loadFailed")}
+              action={
+                <Button variant="secondary" onClick={() => void reloadMe()}>
+                  {t("common.retry")}
+                </Button>
+              }
+            />
+          ) : (
+            <Spinner size={32} label={t("common.loading")} />
+          )}
+        </div>
+      </Screen>
+    );
+  }
+  if (!me.truck || !me.trip) {
+    return (
+      <Screen>
+        <header className="flex items-start justify-between gap-3 pt-2">
+          <h1 className="min-w-0 break-words text-large-title font-semibold">
+            {me.truck ? <bdi>{me.truck.plate}</bdi> : t("app.name")}
+          </h1>
+          {settingsLink}
+        </header>
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState
+            icon={me.truck ? "calendar" : "truck"}
+            title={t(me.truck ? "empty.noTrip" : "empty.noTruck")}
+            hint={t(me.truck ? "empty.noTripHint" : "empty.noTruckHint")}
+          />
+        </div>
+      </Screen>
+    );
+  }
+
+  const balance = info?.balanceInr ?? null;
+  const trip = info?.trip ?? null;
+  const tripClosed = trip?.status === "closed";
+  const hint =
+    mic === "starting"
+      ? t("mic.starting")
+      : mic === "listening"
+        ? live || t("mic.listening")
+        : mic === "finishing" || understandingLoading
+          ? t("mic.thinking")
+          : voiceBlocked
+            ? t(NOTICE_KEY[support as NoticeKind])
+            : t("mic.hold");
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 pb-10 pt-4">
-      <DriverHeaderCard
-        info={info}
-        error={infoError}
-        trucks={trucks}
-        truckId={truckId}
-        onChooseTruck={chooseTruck}
-        locked={busy || inDialogue}
-      />
+    <Screen className="overflow-x-hidden">
+      <header className="flex items-start justify-between gap-3 pt-2">
+        <div className="min-w-0">
+          <p className="text-callout text-gk-subtle">{me.user.name}</p>
+          <h1 className="break-words text-large-title font-semibold">
+            <bdi>{me.truck.plate}</bdi>
+          </h1>
+        </div>
+        {settingsLink}
+      </header>
 
-      {aiEnabled === false && (
-        <p className="rounded-xl border-2 border-blue-800 bg-blue-50 px-3 py-2 text-sm text-neutral-900">
-          AI key not set, using built-in parser / AI key nahi hai, built-in parser chal raha hai
+      <section aria-label={t("driver.balance")} className="mt-8 flex flex-col items-center text-center">
+        <p className="text-callout text-gk-subtle">{t("driver.balance")}</p>
+        <p
+          data-testid="driver-balance"
+          className={`mt-1 text-[clamp(2.75rem,15vw,4rem)] font-semibold leading-none tracking-tight tabular-nums transition-colors duration-300 ${
+            balance !== null && balance < 0 ? "text-gk-red" : "text-gk-text"
+          }`}
+        >
+          {balance === null ? (info ? "—" : "…") : formatInr(balance)}
         </p>
-      )}
-
-      <LangChip value={lang} onChange={setLangChoice} disabled={busy || inDialogue} />
-
-      <section aria-label="Speak a spend / खर्चा बोलिए" className="flex flex-col items-center gap-4 pt-2">
-        {/* Disabled while the last utterance is being understood or saved (startListening also refuses). */}
-        <fieldset disabled={understandingLoading || working} className="contents">
-          <MicButton state={mic} unavailable={voiceBlocked} onStart={startListening} onStop={stopListening} />
-        </fieldset>
-
-        {busy && (
-          <div className="w-full rounded-2xl border-2 border-red-700 bg-red-50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-red-800">
-              {answerListening ? "Hearing your answer / जवाब सुन रहे हैं" : "Hearing / सुन रहे हैं"}
-            </p>
-            {/* Live guesses change many times a second; not announced, the final text is. */}
-            <p aria-live="off" className="min-h-7 break-words text-lg text-neutral-900">
-              {live || "…"}
-            </p>
-          </div>
+        {trip && (
+          <p className="mt-3 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 text-callout text-gk-subtle">
+            <bdi>{trip.from_city}</bdi>
+            <Icon name="arrow" size={16} />
+            <bdi>{trip.to_city}</bdi>
+          </p>
+        )}
+        {tripClosed && (
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gk-raised px-3 py-1 text-caption text-gk-subtle">
+            <Icon name="lock" size={14} />
+            {t("empty.tripClosed")}
+          </p>
+        )}
+        {infoError && (
+          <p role="alert" className="mt-3 text-caption text-gk-yellow">
+            {t("err.staleData")}
+          </p>
         )}
       </section>
 
-      <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
-        {shownNotice && <NoticeBox notice={shownNotice} />}
-        {outcome && <OutcomeBox outcome={outcome} />}
-        {lastHeard && <LastHeardCard heard={lastHeard} />}
-        {understanding && <UnderstandingPanel understanding={understanding} />}
-        <DialoguePanel
-          dlg={dlg}
-          uiStep={uiStep}
-          plan={voicePlan}
-          lang={lang}
-          onYes={() => tap({ type: "tap_yes" })}
-          onNo={() => tap({ type: "tap_no" })}
-          onChip={(id) => tap({ type: "chip", id })}
+      <section aria-label={t("mic.label")} className="flex flex-1 flex-col items-center justify-center gap-4 py-6">
+        <MicButton
+          state={mic}
+          unavailable={voiceBlocked}
+          onStart={startListening}
+          onStop={stopListening}
+          label={t("mic.label")}
+          describedBy="mic-hint"
+          // Disabled while the last utterance is being understood or saved (startListening also refuses).
+          disabled={understandingLoading || working}
         />
-      </div>
-
-      {!lastHeard && !shownNotice && !busy && !outcome && (
-        <p className="rounded-2xl bg-neutral-100 p-3 text-base text-neutral-800">
-          Say it like a voice note / वॉइस नोट की तरह बोलिए:{" "}
-          <span className="font-semibold">“Nagpur cross kiya, 120 litre diesel bhara, 11,400 diya UPI se”</span>
+        <p
+          id="mic-hint"
+          aria-live="off"
+          className={`min-h-14 max-w-xs break-words text-center text-body ${mic === "listening" && live ? "text-gk-text" : "text-gk-subtle"}`}
+        >
+          {hint}
         </p>
-      )}
+        {notice && !busy && (
+          <p role="status" className="flex max-w-xs items-start gap-2 text-callout text-gk-yellow">
+            <Icon name="warning" size={18} className="mt-0.5" />
+            <span className="min-w-0 break-words">
+              {t(NOTICE_KEY[notice.kind])}
+              {notice.heard && <span className="block text-gk-subtle">“{notice.heard}”</span>}
+            </span>
+          </p>
+        )}
+      </section>
 
-      <TypeInstead
-        open={typingOpen}
-        onOpenChange={setTypingChoice}
-        onSubmit={handleTyped}
-        disabled={(busy && !answerListening) || understandingLoading || working}
+      <footer className="flex flex-col items-center gap-2">
+        <TypeInstead
+          open={typingOpen}
+          onOpenChange={setTypingChoice}
+          onSubmit={handleTyped}
+          disabled={(busy && !answerListening) || understandingLoading || working}
+          prominent={voiceBlocked}
+        />
+        {aiEnabled === false && (
+          <p className="flex items-center gap-1.5 text-caption text-gk-muted">
+            <Icon name="sparkle" size={14} />
+            {t("key.aiOff")}
+          </p>
+        )}
+      </footer>
+
+      <DriverSheet
+        open={sheetOpen}
+        closable={!inDialogue && !understandingLoading}
+        onClose={dismissSheet}
+        dlg={dlg}
+        uiStep={uiStep}
+        plan={voicePlan}
+        lang={lang}
+        appLang={appLang}
+        spoken={spoken}
+        lastHeard={lastHeard}
+        understanding={understanding}
+        outcome={outcome}
+        mic={mic}
+        voiceBlocked={voiceBlocked}
+        onYes={() => tap({ type: "tap_yes" })}
+        onNo={() => tap({ type: "tap_no" })}
+        onChip={(id) => tap({ type: "chip", id })}
+        onMicStart={startListening}
+        onMicStop={stopListening}
+        onType={() => setTypingChoice(true)}
       />
-    </main>
+    </Screen>
   );
 }
 
@@ -892,391 +936,3 @@ async function requestUnderstanding(text: string, lang: Lang, signal: AbortSigna
   return (await res.json()) as UnderstandResult;
 }
 
-interface HeaderProps {
-  info: DriverInfo | null;
-  error: boolean;
-  trucks: TruckOption[] | null;
-  truckId: number | null;
-  onChooseTruck: (id: number) => void;
-  /** No truck switching while listening or while cards wait for yes/no. */
-  locked: boolean;
-}
-
-function DriverHeaderCard({ info, error, trucks, truckId, onChooseTruck, locked }: HeaderProps) {
-  const balance = info?.balanceInr ?? null;
-  return (
-    <header className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold leading-tight">Gaadi Khata / गाड़ी खाता</h1>
-        <Link
-          href="/"
-          className="inline-flex min-h-12 items-center rounded-lg px-3 text-base font-semibold text-blue-800 underline underline-offset-4 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
-        >
-          Home / होम
-        </Link>
-      </div>
-
-      {trucks && trucks.length > 0 && (
-        <label className="flex flex-col gap-1 text-sm font-semibold text-neutral-800">
-          Choose truck / ट्रक चुनें
-          <select
-            value={truckId ?? ""}
-            onChange={(e) => onChooseTruck(Number(e.target.value))}
-            disabled={locked}
-            className="min-h-12 rounded-xl border-2 border-neutral-900 bg-white px-3 text-base font-semibold text-neutral-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 disabled:opacity-60"
-          >
-            {trucks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.plate}
-                {t.driverName ? ` · ${t.driverName}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl bg-neutral-900 p-4 text-white">
-        <div className="min-w-0">
-          <dt className="text-sm text-neutral-300">Truck / ट्रक</dt>
-          <dd className="break-words text-lg font-semibold">{info?.truck.plate ?? "…"}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-sm text-neutral-300">Driver / ड्राइवर</dt>
-          <dd className="break-words text-lg font-semibold">{info ? (info.driver?.name ?? "—") : "…"}</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-sm text-neutral-300">Balance / बाकी</dt>
-          <dd
-            data-testid="driver-balance"
-            className={`text-3xl font-bold ${balance !== null && balance < 0 ? "text-red-300" : "text-white"}`}
-          >
-            {balance === null ? (info ? "—" : "…") : formatInr(balance)}
-          </dd>
-        </div>
-      </dl>
-      {error && (
-        <p role="alert" className="text-sm text-red-800">
-          Could not load the truck, check the network / ट्रक की जानकारी नहीं मिली, नेटवर्क देखिए
-        </p>
-      )}
-      {info?.trip?.status === "closed" && (
-        <p className="rounded-lg bg-neutral-200 px-2 py-1 text-sm text-neutral-900">
-          Trip closed, new spends cannot be saved / ट्रिप बंद है, नया खर्चा सेव नहीं होगा
-        </p>
-      )}
-    </header>
-  );
-}
-
-const TONE_STYLES: Record<"info" | "warn" | "error", string> = {
-  info: "border-blue-800 bg-blue-50",
-  warn: "border-amber-600 bg-amber-50",
-  error: "border-red-700 bg-red-50",
-};
-
-function NoticeBox({ notice }: { notice: Notice }) {
-  const text = VOICE_NOTICES[notice.kind];
-  return (
-    <div role={text.tone === "error" ? "alert" : "status"} className={`rounded-2xl border-2 p-4 ${TONE_STYLES[text.tone]}`}>
-      {notice.kind === "noisy" && (
-        <span className="mb-2 inline-block rounded-full bg-amber-600 px-3 py-1 text-sm font-bold text-white">
-          Noisy / शोर
-        </span>
-      )}
-      <p className="text-lg font-bold text-neutral-900">{text.say}</p>
-      <p className="text-base text-neutral-900">{text.hi}</p>
-      <p className="text-base text-neutral-800">{text.en}</p>
-      {notice.heard && (
-        <p className="mt-2 break-words text-sm text-neutral-800">
-          Heard / सुना: “{notice.heard}”
-        </p>
-      )}
-      {text.hint && (
-        <p className="mt-2 text-sm text-neutral-800">
-          {text.hint.en} / {text.hint.hi}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function OutcomeBox({ outcome }: { outcome: Outcome }) {
-  if (outcome.kind === "discarded") {
-    return (
-      <p role="status" className="rounded-2xl border-2 border-neutral-900 bg-white p-4 text-lg font-bold text-neutral-900">
-        ✗ Not saved, mic is ready / सेव नहीं किया, माइक तैयार है
-      </p>
-    );
-  }
-  return (
-    <div role="status" className="rounded-2xl border-2 border-green-800 bg-green-50 p-4 text-neutral-900">
-      <p className="text-lg font-bold">
-        ✓ Saved / सेव हो गया{outcome.count > 1 ? ` (${outcome.count} entries / एंट्री)` : ""}
-      </p>
-      {outcome.balanceText && (
-        <p className="text-base">
-          New balance / नया बाकी: <span className="font-bold">{outcome.balanceText}</span>
-        </p>
-      )}
-      {outcome.hadAudio && !outcome.audioSaved && (
-        <p className="mt-1 text-sm text-neutral-800">
-          {AUDIO_NOT_SAVED.en} / {AUDIO_NOT_SAVED.hi}
-        </p>
-      )}
-      {outcome.note && <p className="mt-1 text-sm font-semibold text-neutral-900">{outcome.note}</p>}
-      <p className="mt-1 text-sm text-neutral-800">Mic is ready for the next spend / अगले खर्चे के लिए माइक तैयार है</p>
-    </div>
-  );
-}
-
-function LastHeardCard({ heard }: { heard: LastHeard }) {
-  return (
-    <section aria-label="You said / आपने कहा" className="rounded-2xl border-2 border-neutral-900 bg-white p-4">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-700">You said / आपने कहा</h2>
-        <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-semibold text-neutral-900">
-          {heard.via === "voice" ? "Voice / आवाज़" : "Typed / लिखा"}
-        </span>
-      </div>
-      <p className="break-words text-xl font-semibold text-neutral-900">{heard.text}</p>
-      {heard.via === "voice" &&
-        (heard.audioUrl ? (
-          <div className="mt-3 flex flex-col gap-1">
-            <span className="text-sm text-neutral-700">
-              Your clip / आपकी क्लिप ({Math.max(1, Math.round(heard.audioBytes / 1024))} KB)
-            </span>
-            <audio controls src={heard.audioUrl} className="h-12 w-full" />
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-neutral-700">
-            {AUDIO_NOT_SAVED.en} / {AUDIO_NOT_SAVED.hi}
-          </p>
-        ))}
-    </section>
-  );
-}
-
-// ---- understanding result ----------------------------------------------------
-
-function UnderstandingPanel({ understanding }: { understanding: Understanding }) {
-  if (understanding.status === "loading") {
-    return (
-      <p role="status" className="rounded-2xl bg-neutral-100 p-3 text-base text-neutral-900">
-        Understanding… / समझ रहे हैं…
-      </p>
-    );
-  }
-  if (understanding.status === "error") {
-    return (
-      <p role="alert" className="rounded-2xl border-2 border-red-700 bg-red-50 p-3 text-base text-neutral-900">
-        Could not check that right now, please try again / अभी समझ नहीं पाए, फिर से कोशिश करें
-      </p>
-    );
-  }
-  const { result } = understanding;
-  return (
-    <p className="text-sm text-neutral-700">
-      {result.source === "ai"
-        ? "Understood by AI, checked by built-in parser / AI ने समझा, पार्सर ने जाँचा"
-        : "Understood by built-in parser / बिल्ट-इन पार्सर ने समझा"}
-      {result.aiNote && <span className="block">AI note / AI नोट: {result.aiNote}</span>}
-    </p>
-  );
-}
-
-// ---- the dialogue on screen ----------------------------------------------------
-
-interface DialoguePanelProps {
-  dlg: DialogueState;
-  uiStep: ConfirmStep;
-  plan: VoicePlan | null;
-  lang: Lang;
-  onYes: () => void;
-  onNo: () => void;
-  onChip: (id: string) => void;
-}
-
-/** Every question and reply the app speaks is also shown here as text. */
-function DialoguePanel({ dlg, uiStep, plan, lang, onYes, onNo, onChip }: DialoguePanelProps) {
-  const teluguFallback = Boolean(plan?.teluguFallback);
-  const ttsMissing = plan === null;
-  switch (dlg.phase) {
-    case "review":
-    case "checking":
-    case "saving": {
-      const { draft } = dlg;
-      const prompt: Prompt =
-        dlg.phase === "review" ? dlg.prompt : { text: buildReadback(draft.entries, plan?.speakLang ?? readbackLang(lang)) };
-      const stepNow: ConfirmStep = dlg.phase !== "review" ? "saving" : dlg.error ? "error" : uiStep;
-      return (
-        <section aria-label="Check and confirm / जाँचिए और पक्का कीजिए" className="flex flex-col gap-3">
-          <DraftCards entries={draft.entries} confidence={draft.confidence} />
-          <ConfirmBar
-            text={prompt.text}
-            teluguText={prompt.teluguText ?? null}
-            step={stepNow}
-            teluguFallback={teluguFallback && Boolean(prompt.teluguText)}
-            ttsMissing={ttsMissing}
-            unclearReply={dlg.phase === "review" ? dlg.unclear : null}
-            error={dlg.phase === "review" ? dlg.error : null}
-            onYes={onYes}
-            onNo={onNo}
-          />
-        </section>
-      );
-    }
-    case "asking":
-      return (
-        <section aria-label="App asks / ऐप पूछ रहा है" className="flex flex-col gap-3">
-          <AskCards ask={dlg.ask} />
-          <QuestionBox
-            prompt={dlg.prompt}
-            ask={dlg.ask}
-            chips={dlg.chips}
-            step={uiStep}
-            unclear={dlg.unclear}
-            teluguFallback={teluguFallback}
-            ttsMissing={ttsMissing}
-            onChip={onChip}
-            onSkip={onNo}
-          />
-        </section>
-      );
-    case "looking":
-      return <StatusLine text="Looking at your saved entries… / आपकी सेव एंट्री देख रहे हैं…" />;
-    case "cancelling":
-      return <StatusLine text="Cancelling… / कैंसिल हो रहा है…" />;
-    case "saved":
-      // A save shows the green Saved box (with the balance); a cancel shows its line here.
-      return dlg.kind === "cancelled" ? <SaysBox prompt={dlg.message} /> : null;
-    case "idle":
-      return dlg.message ? <SaysBox prompt={dlg.message} /> : null;
-  }
-}
-
-function StatusLine({ text }: { text: string }) {
-  return (
-    <p role="status" className="rounded-2xl bg-neutral-100 p-3 text-base text-neutral-900">
-      {text}
-    </p>
-  );
-}
-
-function SaysBox({ prompt }: { prompt: Prompt }) {
-  return (
-    <div className="rounded-2xl border-2 border-blue-800 bg-blue-50 p-3" data-testid="app-says">
-      <p className="text-sm font-semibold text-neutral-800">App says / ऐप कह रहा है</p>
-      <p className="break-words text-lg font-bold text-neutral-900">{prompt.text}</p>
-      {prompt.teluguText && <p className="break-words text-base text-neutral-900">తెలుగు: {prompt.teluguText}</p>}
-    </div>
-  );
-}
-
-function DraftCards({ entries, confidence }: { entries: ParsedEntry[]; confidence: FieldConfidence[] }) {
-  if (!entries.length) return null;
-  return (
-    <>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold text-neutral-900">Check these / ये देखिए</h2>
-        <span className="text-sm text-neutral-700">Not saved yet / अभी सेव नहीं हुआ</span>
-      </div>
-      <EntryCardList entries={entries} confidence={confidence} />
-    </>
-  );
-}
-
-/** The cards a question is about: the unsaved draft, or the saved row to cancel / change. */
-function AskCards({ ask }: { ask: Ask }) {
-  switch (ask.kind) {
-    case "cancel":
-      return (
-        <>
-          <h2 className="text-lg font-bold text-neutral-900">Saved entry / सेव एंट्री</h2>
-          <EntryCardList entries={[ask.entry]} confidence={[{}]} />
-        </>
-      );
-    case "edit_saved":
-      return (
-        <>
-          <h2 className="text-lg font-bold text-neutral-900">Saved now / अभी सेव है</h2>
-          <EntryCardList entries={[ask.entry]} confidence={[{}]} />
-          <h2 className="text-lg font-bold text-neutral-900">Change to / बदलकर</h2>
-          <EntryCardList entries={[ask.fixed]} confidence={[{}]} />
-        </>
-      );
-    default:
-      return <DraftCards entries={ask.draft.entries} confidence={ask.draft.confidence} />;
-  }
-}
-
-const ASK_STEP_TEXT: Record<ConfirmStep, string> = {
-  speaking: "Asking… / पूछ रहे हैं…",
-  listening: "Listening for your answer… / जवाब सुन रहे हैं…",
-  waiting: "Tap an answer, press the mic, or type below / जवाब दबाइए, माइक दबाकर बोलिए या नीचे लिखिए",
-  saving: "Saving… / सेव हो रहा है…",
-  error: "Not saved / सेव नहीं हुआ",
-};
-
-interface QuestionBoxProps {
-  prompt: Prompt;
-  ask: Ask;
-  chips: Extract<DialogueState, { phase: "asking" }>["chips"];
-  step: ConfirmStep;
-  unclear: string | null;
-  teluguFallback: boolean;
-  ttsMissing: boolean;
-  onChip: (id: string) => void;
-  onSkip: () => void;
-}
-
-/** Yes/no questions carry their own ✓ / ✗ chips; the others get a separate "not now". */
-const HAS_OWN_NO = new Set<Ask["kind"]>(["duplicate", "cancel", "edit_saved", "field"]);
-
-function QuestionBox({ prompt, ask, chips, step: stepNow, unclear, teluguFallback, ttsMissing, onChip, onSkip }: QuestionBoxProps) {
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl border-2 border-amber-600 bg-amber-50 p-4">
-      <div>
-        <p className="text-sm font-semibold text-neutral-800">App asks / ऐप पूछ रहा है</p>
-        <p className="break-words text-xl font-bold text-neutral-900" data-testid="question-text">
-          {prompt.text}
-        </p>
-        {prompt.teluguText && (
-          <p className="mt-1 break-words text-base text-neutral-900">
-            <span className="font-semibold">Telugu / తెలుగు:</span> {prompt.teluguText}
-          </p>
-        )}
-      </div>
-      {teluguFallback && prompt.teluguText && (
-        <p className="rounded-lg bg-amber-100 px-2 py-1 text-sm text-neutral-900 ring-2 ring-amber-600">
-          {TELUGU_FALLBACK_NOTE.en} / {TELUGU_FALLBACK_NOTE.hi} / {TELUGU_FALLBACK_NOTE.te}
-        </p>
-      )}
-      {ttsMissing && (
-        <p className="rounded-lg bg-neutral-200 px-2 py-1 text-sm text-neutral-900">
-          {NO_TTS_NOTE.en} / {NO_TTS_NOTE.hi}
-        </p>
-      )}
-      <p role="status" className="flex items-center gap-2 text-base font-semibold text-neutral-900">
-        {stepNow === "listening" && (
-          <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full bg-red-700 motion-safe:animate-pulse" />
-        )}
-        {ASK_STEP_TEXT[stepNow]}
-      </p>
-      {unclear && (
-        <p className="break-words text-sm text-neutral-800">
-          Did not understand / समझ नहीं आया: “{unclear}”
-        </p>
-      )}
-      <ChoiceChips chips={chips} onPick={onChip} label={prompt.text} />
-      {!HAS_OWN_NO.has(ask.kind) && (
-        <button
-          type="button"
-          onClick={onSkip}
-          className="min-h-12 rounded-2xl border-2 border-red-800 bg-white px-3 text-base font-bold text-red-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 active:bg-red-50"
-        >
-          ✗ Not now, don&apos;t save / अभी नहीं, सेव मत करो
-        </button>
-      )}
-    </div>
-  );
-}

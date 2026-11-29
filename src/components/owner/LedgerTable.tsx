@@ -1,173 +1,144 @@
 "use client";
 
+// Owner "Ledger" tab: every entry as a clean row (category icon, amount, truck,
+// time, status, play). Tap a row for its details and why it was flagged.
+// Cancelled rows stay visible, struck through (audit trail).
+
 import { useEffect, useRef, useState } from "react";
+import { Chip, EmptyState, Icon, StatusPill } from "@/components/ui";
+import { CATEGORY_ICON, categoryKey, flagKey, paymentKey } from "@/components/driver/labels";
+import { useLang } from "@/lib/i18n/LangProvider";
+import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
 import type { OwnerEntry } from "@/lib/owner-data";
-import type { Category, PaymentMode } from "@/lib/types";
+import OwnerFrame from "./OwnerFrame";
+import { useOwner } from "./OwnerContext";
 
-export const CATEGORY_LABELS: Record<Category, string> = {
-  diesel: "Diesel / डीज़ल",
-  toll: "Toll / टोल",
-  driver_advance: "Advance / एडवांस",
-  loading_unloading: "Loading / लोडिंग",
-  repair: "Repair / मरम्मत",
-  food: "Food / खाना",
-  police_rto: "Police-RTO / पुलिस",
-  parking: "Parking / पार्किंग",
-  freight_received: "Freight / भाड़ा",
-  other: "Other / अन्य",
-};
-
-export const MODE_LABELS: Record<PaymentMode, string> = {
-  cash: "Cash / नकद",
-  upi: "UPI",
-  card: "Card / कार्ड",
-  fastag: "FASTag",
-  bank_transfer: "Bank / बैंक",
-  credit: "Credit / उधार",
-  unknown: "Not said / पता नहीं",
-};
-
-// Times are always shown in India time, whatever the viewer's laptop is set to.
-const timeFmt = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: true,
-});
-const dateFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
-
-function formatWhen(ms: number, nowMs: number): { time: string; date: string | null } {
-  const sameDay = dateFmt.format(ms) === dateFmt.format(nowMs);
-  return { time: timeFmt.format(ms), date: sameDay ? null : dateFmt.format(ms) };
-}
-
-interface LedgerTableProps {
-  entries: OwnerEntry[];
-  /** "Now" for deciding whether to show the date; passed in so render stays pure. */
-  nowMs: number;
-}
-
-/**
- * The ledger. Inside its own horizontally scrolling box, so on a 360 px phone
- * the table scrolls sideways while the page itself does not.
- * Cancelled rows stay visible with a "Cancelled / रद्द" status (audit trail).
- */
-export default function LedgerTable({ entries, nowMs }: LedgerTableProps) {
+export default function LedgerView() {
+  const { t } = useLang();
+  const { truckFilter, setTruckFilter } = useOwner();
   const audio = useAudioPlayer();
-
   return (
-    <div
-      role="region"
-      aria-label="Ledger, scrolls sideways / हिसाब, बगल में खिसकाएँ"
-      tabIndex={0}
-      className="w-full overflow-x-auto rounded-2xl border-2 border-neutral-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
-    >
-      <table className="w-full min-w-[60rem] border-collapse text-left text-base">
-        <caption className="sr-only">Ledger, newest first / हिसाब, नई एंट्री पहले</caption>
-        <thead className="bg-neutral-900 text-white">
-          <tr>
-            <Th>Time / समय</Th>
-            <Th>Truck / ट्रक</Th>
-            <Th>Driver / ड्राइवर</Th>
-            <Th>Category / किस्म</Th>
-            <Th className="text-right">Amount / रकम</Th>
-            <Th>Mode / तरीका</Th>
-            <Th>Audio / आवाज़</Th>
-            <Th>Status / स्थिति</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((e) => (
-            <LedgerRow key={e.id} entry={e} nowMs={nowMs} audio={audio} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <OwnerFrame title={t("tab.ledger")}>
+      {(feed) => {
+        const shown = feed.entries.filter((e) => truckFilter === null || e.truck_id === truckFilter);
+        return (
+          <>
+            {feed.trucks.length > 1 && (
+              <div role="group" aria-label={t("ledger.truck")} className="-mt-2 flex flex-wrap gap-2">
+                <Chip selected={truckFilter === null} onClick={() => setTruckFilter(null)}>
+                  {t("ledger.allTrucks")}
+                </Chip>
+                {feed.trucks.map((tr) => (
+                  <Chip key={tr.truck.id} selected={truckFilter === tr.truck.id} onClick={() => setTruckFilter(tr.truck.id)}>
+                    <bdi>{tr.truck.plate}</bdi>
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {shown.length === 0 ? (
+              <EmptyState icon="list" title={t("empty.noEntries")} hint={t("empty.noEntriesHint")} />
+            ) : (
+              <ul className="overflow-hidden rounded-gk-card bg-gk-surface">
+                {shown.map((e) => (
+                  <LedgerRow key={e.id} entry={e} nowMs={feed.serverTime} audio={audio} />
+                ))}
+              </ul>
+            )}
+          </>
+        );
+      }}
+    </OwnerFrame>
   );
 }
 
-function Th({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <th scope="col" className={`whitespace-nowrap px-3 py-3 text-sm font-semibold ${className}`}>
-      {children}
-    </th>
-  );
+function useWhen() {
+  const { lang } = useLang();
+  const locale = langInfo(lang).bcp47;
+  // Times are always India time, whatever the viewer's laptop is set to.
+  const time = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+  const day = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+  return (ms: number, nowMs: number) => (day.format(ms) === day.format(nowMs) ? time.format(ms) : `${day.format(ms)}, ${time.format(ms)}`);
 }
 
 function LedgerRow({ entry, nowMs, audio }: { entry: OwnerEntry; nowMs: number; audio: AudioPlayer }) {
+  const { t } = useLang();
+  const when = useWhen();
+  const [open, setOpen] = useState(false);
   const cancelled = entry.status === "cancelled";
   const flagged = !cancelled && entry.flags.length > 0;
-  const when = formatWhen(entry.created_at, nowMs);
-  const rowTone = cancelled ? "bg-neutral-100 text-neutral-600" : flagged ? "bg-red-50" : "bg-white";
   const details = [
-    entry.quantity !== null ? `${entry.quantity} ${entry.unit ?? ""}`.trim() : null,
+    t(categoryKey(entry.category)),
+    t(paymentKey(entry.payment_mode)),
+    entry.quantity !== null ? `${entry.quantity} ${entry.unit === "litre" ? t("unit.litre") : (entry.unit ?? "")}`.trim() : null,
     entry.place,
+    entry.driver_name,
   ].filter(Boolean);
 
   return (
-    <tr className={`border-t border-neutral-300 align-top ${rowTone}`}>
-      <td className="whitespace-nowrap px-3 py-3">
-        {when.time}
-        {when.date && <span className="block text-sm text-neutral-700">{when.date}</span>}
-      </td>
-      <td className="whitespace-nowrap px-3 py-3 font-semibold">{entry.truck_plate}</td>
-      <td className="px-3 py-3">{entry.driver_name ?? "—"}</td>
-      <td className="px-3 py-3">
-        <span className="whitespace-nowrap">{CATEGORY_LABELS[entry.category]}</span>
-        {details.length > 0 && <span className="block text-sm text-neutral-700">{details.join(" · ")}</span>}
-      </td>
-      <td className={`whitespace-nowrap px-3 py-3 text-right font-bold ${cancelled ? "line-through" : ""}`}>
-        {formatInr(entry.amount_inr)}
-      </td>
-      <td className="whitespace-nowrap px-3 py-3">{MODE_LABELS[entry.payment_mode]}</td>
-      <td className="px-3 py-3">
-        {/* Hidden when there is no clip (seed rows, Android, tiny clips). */}
-        {entry.audio_url && <PlayButton entry={entry} audio={audio} />}
-      </td>
-      <td className="min-w-64 px-3 py-3">
-        <StatusCell entry={entry} cancelled={cancelled} flagged={flagged} />
-      </td>
-    </tr>
-  );
-}
-
-function StatusCell({ entry, cancelled, flagged }: { entry: OwnerEntry; cancelled: boolean; flagged: boolean }) {
-  if (cancelled) {
-    return (
-      <span className="inline-flex rounded-full bg-neutral-600 px-3 py-1 text-sm font-semibold text-white">
-        Cancelled / रद्द
-      </span>
-    );
-  }
-  if (!flagged) {
-    return (
-      <span className="inline-flex rounded-full bg-green-800 px-3 py-1 text-sm font-semibold text-white">
-        Confirmed / पक्का
-      </span>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="inline-flex w-fit rounded-full bg-red-700 px-3 py-1 text-sm font-bold text-white">
-        ⚑ Flagged / जाँचें
-      </span>
-      <ul className="flex flex-col gap-2">
-        {entry.flags.map((f) => (
-          <li key={f.rule} className="text-sm leading-snug text-red-900">
-            <span className="block font-semibold">{f.en}</span>
-            <span className="block" lang="hi">
-              {f.hi}
+    <li className="group border-b border-gk-muted/30 last:border-b-0">
+      <div className="flex items-center gap-3 ps-4 pe-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 text-start"
+        >
+          <span
+            className={`inline-flex size-10 shrink-0 items-center justify-center rounded-[12px] ${
+              flagged ? "bg-gk-red/15 text-gk-red" : "bg-gk-raised text-gk-text"
+            }`}
+          >
+            <Icon name={CATEGORY_ICON[entry.category] ?? "receipt"} size={22} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span
+              className={`block text-body font-semibold tabular-nums ${cancelled ? "text-gk-subtle line-through" : "text-gk-text"}`}
+            >
+              {formatInr(entry.amount_inr)}
             </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+            <span className="block truncate text-caption text-gk-subtle">
+              <bdi>{entry.truck_plate}</bdi> · {when(entry.created_at, nowMs)}
+            </span>
+          </span>
+          {cancelled ? (
+            <StatusPill tone="neutral">{t("status.cancelled")}</StatusPill>
+          ) : flagged ? (
+            <StatusPill tone="flag">{t("status.check")}</StatusPill>
+          ) : (
+            <StatusPill tone="saved" className="max-[380px]:hidden">
+              {t("status.saved")}
+            </StatusPill>
+          )}
+        </button>
+        {/* Hidden when there is no clip (seed rows, Android, tiny clips). */}
+        {entry.audio_url ? <PlayButton entry={entry} audio={audio} /> : <span aria-hidden className="size-12 shrink-0" />}
+      </div>
+      {open && (
+        <div className="flex flex-col gap-2 pb-4 pe-4 ps-[4.25rem] motion-safe:animate-gk-fade-in">
+          <p className="text-callout text-gk-subtle">{details.join(" · ")}</p>
+          {flagged && (
+            <ul className="flex flex-col gap-1.5">
+              {entry.flags.map((f) => {
+                const key = flagKey(f.rule);
+                return (
+                  <li key={f.rule} className="flex items-start gap-2 text-callout text-gk-red">
+                    <Icon name="flag" size={16} className="mt-0.5" />
+                    <span>{key ? t(key) : f.en}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {audio.failedId === entry.id && <p className="text-caption text-gk-yellow">{t("voice.playFailed")}</p>}
+        </div>
+      )}
+    </li>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Audio playback: one <audio> object for the whole table, so starting a clip
+// Audio playback: one <audio> object for the whole list, so starting a clip
 // stops the one already playing.
 // ---------------------------------------------------------------------------
 
@@ -212,21 +183,19 @@ function useAudioPlayer(): AudioPlayer {
 }
 
 function PlayButton({ entry, audio }: { entry: OwnerEntry; audio: AudioPlayer }) {
+  const { t } = useLang();
   const playing = audio.playingId === entry.id;
   return (
-    <div className="flex flex-col gap-1">
-      <button
-        type="button"
-        onClick={() => audio.toggle(entry)}
-        aria-pressed={playing}
-        aria-label={playing ? "Stop voice note / आवाज़ रोकें" : "Play driver's voice note / ड्राइवर की आवाज़ सुनें"}
-        className="inline-flex size-12 items-center justify-center rounded-full bg-neutral-900 text-xl text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 active:bg-neutral-700"
-      >
-        <span aria-hidden="true">{playing ? "■" : "▶"}</span>
-      </button>
-      {audio.failedId === entry.id && (
-        <span className="text-sm text-red-800">Clip not available / क्लिप नहीं मिली</span>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={() => audio.toggle(entry)}
+      aria-pressed={playing}
+      aria-label={playing ? t("ledger.stop") : t("ledger.play")}
+      className={`inline-flex size-12 shrink-0 items-center justify-center rounded-full transition-colors ${
+        playing ? "bg-gk-text text-gk-ink" : "bg-gk-raised text-gk-text"
+      }`}
+    >
+      <Icon name={playing ? "stop" : "play"} size={18} />
+    </button>
   );
 }

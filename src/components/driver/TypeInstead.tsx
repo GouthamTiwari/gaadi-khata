@@ -1,6 +1,11 @@
 "use client";
 
+// Typing fallback: browsers without voice, a blocked mic, noisy places, judges.
+// Voice stays the main path; this is a plain button that opens a sheet.
+
 import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Button, Sheet } from "@/components/ui";
+import { useLang } from "@/lib/i18n/LangProvider";
 
 interface TypeInsteadProps {
   open: boolean;
@@ -8,24 +13,30 @@ interface TypeInsteadProps {
   /** Called with trimmed, non-empty text. Same path as a spoken transcript. */
   onSubmit: (text: string) => void;
   disabled?: boolean;
+  /** Show the opener button (the sheet can also be opened from elsewhere). */
+  showButton?: boolean;
+  /** Make the opener the main action (voice does not work here). */
+  prominent?: boolean;
 }
 
-const EXAMPLE = "Nagpur cross kiya, 120 litre diesel bhara 11,400 diya UPI se";
-
-/**
- * Typing fallback: for browsers without voice, a blocked mic, noisy places, and judges.
- * Voice stays the main path; this is a small link that opens a box.
- */
-export default function TypeInstead({ open, onOpenChange, onSubmit, disabled = false }: TypeInsteadProps) {
+export default function TypeInstead({
+  open,
+  onOpenChange,
+  onSubmit,
+  disabled = false,
+  showButton = true,
+  prominent = false,
+}: TypeInsteadProps) {
+  const { t } = useLang();
   const [text, setText] = useState("");
   const fieldId = useId();
-  const panelId = useId();
 
   const send = () => {
     const value = text.trim();
     if (!value || disabled) return;
     onSubmit(value);
     setText("");
+    onOpenChange(false);
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -42,25 +53,23 @@ export default function TypeInstead({ open, onOpenChange, onSubmit, disabled = f
   };
 
   return (
-    <div className="flex flex-col items-stretch gap-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => onOpenChange(!open)}
-        className="mx-auto min-h-12 rounded-lg px-4 text-base font-semibold text-blue-800 underline underline-offset-4 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
-      >
-        {open ? "Hide typing / लिखना बंद करें" : "Type instead / लिखकर भेजें"}
-      </button>
-
-      {open && (
-        <form
-          id={panelId}
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-2 rounded-2xl border-2 border-neutral-300 bg-neutral-50 p-3"
+    <>
+      {showButton && (
+        <Button
+          variant={prominent ? "primary" : "plain"}
+          size="md"
+          icon="keyboard"
+          aria-haspopup="dialog"
+          onClick={() => onOpenChange(true)}
+          className={prominent ? "" : "text-gk-subtle"}
         >
-          <label htmlFor={fieldId} className="text-sm font-semibold text-neutral-900">
-            Type what you spent / खर्चा लिखिए
+          {t("type.instead")}
+        </Button>
+      )}
+      <Sheet open={open} onClose={() => onOpenChange(false)} title={t("type.instead")} closeLabel={t("common.close")}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <label htmlFor={fieldId} className="sr-only">
+            {t("type.placeholder")}
           </label>
           <textarea
             id={fieldId}
@@ -68,19 +77,15 @@ export default function TypeInstead({ open, onOpenChange, onSubmit, disabled = f
             onChange={(event) => setText(event.target.value)}
             onKeyDown={handleKeyDown}
             rows={3}
-            placeholder={EXAMPLE}
+            placeholder={t("type.placeholder")}
             autoComplete="off"
-            className="w-full resize-y rounded-lg border-2 border-neutral-500 bg-white p-3 text-lg text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
+            className="w-full resize-none rounded-[18px] bg-gk-raised p-4 text-title2 text-gk-text outline-none ring-2 ring-transparent placeholder:text-gk-subtle/70 focus:ring-gk-subtle"
           />
-          <button
-            type="submit"
-            disabled={disabled || !text.trim()}
-            className="min-h-12 rounded-xl bg-neutral-900 px-4 text-lg font-semibold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 active:bg-neutral-700 disabled:bg-neutral-400"
-          >
-            Send / भेजें
-          </button>
+          <Button type="submit" icon="arrow" fullWidth disabled={disabled || !text.trim()}>
+            {t("common.send")}
+          </Button>
         </form>
-      )}
-    </div>
+      </Sheet>
+    </>
   );
 }

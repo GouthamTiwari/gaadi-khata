@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { Icon } from "@/components/ui";
 import { pressOutcome } from "@/lib/speech/stt";
 
 export type MicState = "idle" | "starting" | "listening" | "finishing";
@@ -11,24 +12,32 @@ interface MicButtonProps {
   unavailable?: boolean;
   onStart: () => void;
   onStop: () => void;
+  /** Accessible name, in the user's language. */
+  label: string;
+  /** id of the one-line hint under the button. */
+  describedBy?: string;
+  /** "hero": the big centre button; "compact": the small one inside the sheet. */
+  size?: "hero" | "compact";
+  disabled?: boolean;
 }
 
-const CAPTIONS: Record<MicState, string> = {
-  idle: "Hold to talk, or tap to start / दबाकर बोलिए या एक बार दबाइए",
-  starting: "Opening mic… / माइक खुल रहा है…",
-  listening: "Listening: release or tap to stop / सुन रहे हैं: छोड़िए या दबाकर रोकिए",
-  finishing: "Getting your words… / शब्द समझ रहे हैं…",
-};
-
-const UNAVAILABLE_CAPTION = "Voice not available, type below / आवाज़ उपलब्ध नहीं, नीचे लिखिए";
-
 /**
- * One big mic (~96 px) with two ways to use it:
+ * The mic, with two ways to use it:
  * - hold-to-talk: press, speak, release (a press of >= HOLD_THRESHOLD_MS)
  * - tap-to-start / tap-to-stop: a short tap starts, the next tap stops
  * Keyboard and screen readers use the native button click (Space / Enter) as a toggle.
+ * While listening it pulses (off under reduced motion) and shows a stop square.
  */
-export default function MicButton({ state, unavailable = false, onStart, onStop }: MicButtonProps) {
+export default function MicButton({
+  state,
+  unavailable = false,
+  onStart,
+  onStop,
+  label,
+  describedBy,
+  size = "hero",
+  disabled = false,
+}: MicButtonProps) {
   // Set while a press that started listening is in progress; null otherwise.
   const pressStart = useRef<number | null>(null);
   const active = state === "starting" || state === "listening";
@@ -42,7 +51,7 @@ export default function MicButton({ state, unavailable = false, onStart, onStop 
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || state === "finishing") return;
+    if (event.button !== 0 || state === "finishing" || disabled) return;
     event.preventDefault(); // no text selection or focus-steal on long press
     try {
       // Keep receiving pointerup even if the finger slides off the button.
@@ -83,56 +92,50 @@ export default function MicButton({ state, unavailable = false, onStart, onStop 
     if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
   };
 
-  const caption = unavailable && state === "idle" ? UNAVAILABLE_CAPTION : CAPTIONS[state];
+  const hero = size === "hero";
+  const look = active
+    ? "bg-white text-gk-ink animate-gk-pulse"
+    : unavailable
+      ? "bg-gk-raised text-gk-subtle"
+      : "bg-gk-text text-gk-ink hover:bg-white";
 
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <button
-        type="button"
-        aria-pressed={active}
-        aria-label="Microphone / माइक"
-        aria-busy={state === "starting" || state === "finishing"}
-        aria-describedby="mic-caption"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onPointerLeave={handlePointerLeave}
-        onLostPointerCapture={handlePointerCancel}
-        onClick={handleClick}
-        onKeyDown={handleKeyDown}
-        onContextMenu={(event) => event.preventDefault()}
-        style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
-        className={[
-          "relative flex h-24 w-24 select-none items-center justify-center rounded-full shadow-lg",
-          "focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 focus-visible:ring-offset-2",
-          active
-            ? "bg-red-700 text-white"
-            : unavailable
-              ? "bg-neutral-400 text-white"
-              : "bg-neutral-900 text-white active:bg-neutral-700",
-          state === "finishing" ? "cursor-wait opacity-80" : "cursor-pointer",
-        ].join(" ")}
-      >
-        {active && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full ring-4 ring-red-300 motion-safe:animate-ping"
-          />
-        )}
-        <MicIcon />
-      </button>
-      <p id="mic-caption" className="max-w-xs text-center text-base font-medium text-neutral-900">
-        {caption}
-      </p>
-    </div>
+  const button = (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={label}
+      aria-busy={state === "starting" || state === "finishing"}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onPointerLeave={handlePointerLeave}
+      onLostPointerCapture={handlePointerCancel}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      onContextMenu={(event) => event.preventDefault()}
+      style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+      className={[
+        "relative flex shrink-0 select-none items-center justify-center rounded-full",
+        "transition-[transform,background-color] duration-200 ease-gk-spring active:scale-95 disabled:opacity-40",
+        hero ? "size-40 shadow-[0_20px_60px_rgb(0_0_0/0.55)]" : "size-14 shadow-gk-soft",
+        look,
+        state === "finishing" ? "cursor-wait opacity-80" : "cursor-pointer",
+        active && hero ? "scale-105" : "",
+      ].join(" ")}
+    >
+      <Icon name={active ? "stop" : "mic"} size={hero ? 64 : 26} strokeWidth={hero ? 1.6 : 2} />
+    </button>
   );
-}
 
-function MicIcon() {
+  if (!hero) return button;
+  // Two soft rings around the hero button, so it reads as the one thing to press.
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="relative h-11 w-11" fill="currentColor">
-      <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z" />
-      <path d="M18 11a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.91V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.09A6 6 0 0 0 18 11Z" />
-    </svg>
+    <div className="relative flex items-center justify-center p-7">
+      <span aria-hidden className="absolute inset-0 rounded-full bg-gk-surface/60" />
+      <span aria-hidden className="absolute inset-3.5 rounded-full bg-gk-surface ring-1 ring-white/5" />
+      {button}
+    </div>
   );
 }

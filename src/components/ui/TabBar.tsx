@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
+import { activeTab } from "./nav-logic";
 
 export interface TabItem {
   href: string;
@@ -15,6 +16,7 @@ export interface TabItem {
 
 export function TabBar({ items, label }: { items: readonly TabItem[]; label: string }) {
   const path = usePathname() ?? "";
+  const activeHref = activeTab(items, path);
   return (
     <nav
       aria-label={label}
@@ -22,7 +24,7 @@ export function TabBar({ items, label }: { items: readonly TabItem[]; label: str
     >
       <ul className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
-          const active = path === item.href || path.startsWith(`${item.href}/`);
+          const active = item.href === activeHref;
           return (
             <li key={item.href}>
               <Link

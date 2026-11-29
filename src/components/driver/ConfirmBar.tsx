@@ -1,20 +1,21 @@
 "use client";
 
-// The read-back + confirm step under the entry cards: shows exactly what the app
-// is saying, whether it is speaking or listening for "haan / nahi", and two big
-// buttons. Nothing is saved until ✓ (or a spoken yes) reaches DriverScreen.
-import { NO_TTS_NOTE, TELUGU_FALLBACK_NOTE } from "@/lib/speech/tts";
+// The read-back + confirm step under the entry cards: what the app is saying,
+// whether it is speaking or listening for yes / no, and two big buttons.
+// Nothing is saved until ✓ (or a spoken yes) reaches DriverScreen.
+
+import { Button, FieldError, Icon } from "@/components/ui";
+import { useLang } from "@/lib/i18n/LangProvider";
+import { message } from "./labels";
 
 export type ConfirmStep = "speaking" | "listening" | "waiting" | "saving" | "error";
 
 interface ConfirmBarProps {
-  /** The read-back sentence being spoken (in the language actually spoken). */
+  /** The read-back sentence (in the language actually spoken, or the driver's own when shown). */
   text: string;
-  /** The Telugu read-back, shown under a Hindi fallback so the driver still sees his language. */
-  teluguText?: string | null;
   step: ConfirmStep;
-  teluguFallback: boolean;
-  ttsMissing: boolean;
+  /** One small note about the voice (no Telugu voice, no voice at all). */
+  voiceNote?: string | null;
   /** The last reply that was not a clear yes or no. */
   unclearReply?: string | null;
   /** Shown when saving failed (cards stay, buttons retry). */
@@ -23,92 +24,67 @@ interface ConfirmBarProps {
   onNo: () => void;
 }
 
-const STEP_TEXT: Record<ConfirmStep, string> = {
-  speaking: "Reading back… / पढ़कर सुना रहे हैं…",
-  listening: "Listening for haan / nahi… / हाँ या नहीं सुन रहे हैं…",
-  waiting: "Tap ✓ or ✗, or press the mic and say haan / nahi / ✓ या ✗ दबाइए",
-  saving: "Saving… / सेव हो रहा है…",
-  error: "Not saved / सेव नहीं हुआ",
-};
-
-export default function ConfirmBar({
-  text,
-  teluguText,
-  step,
-  teluguFallback,
-  ttsMissing,
-  unclearReply,
-  error,
-  onYes,
-  onNo,
-}: ConfirmBarProps) {
+export default function ConfirmBar({ text, step, voiceNote, unclearReply, error, onYes, onNo }: ConfirmBarProps) {
+  const { t } = useLang();
   const saving = step === "saving";
   return (
-    <section
-      aria-label="Confirm / पक्का कीजिए"
-      className="flex flex-col gap-3 rounded-2xl border-2 border-green-800 bg-green-50 p-4"
-    >
-      <div>
-        <p className="text-sm font-semibold text-neutral-800">App says / ऐप कह रहा है</p>
-        <p className="break-words text-xl font-bold text-neutral-900" data-testid="readback-text">
-          {text}
-        </p>
-        {teluguText && teluguText !== text && (
-          <p className="mt-1 break-words text-base text-neutral-900">
-            <span className="font-semibold">Telugu / తెలుగు:</span> {teluguText}
-          </p>
-        )}
-      </div>
-
-      {teluguFallback && (
-        <p className="rounded-lg bg-amber-100 px-2 py-1 text-sm text-neutral-900 ring-2 ring-amber-600">
-          {TELUGU_FALLBACK_NOTE.en} / {TELUGU_FALLBACK_NOTE.hi} / {TELUGU_FALLBACK_NOTE.te}
-        </p>
-      )}
-      {ttsMissing && (
-        <p className="rounded-lg bg-neutral-200 px-2 py-1 text-sm text-neutral-900">
-          {NO_TTS_NOTE.en} / {NO_TTS_NOTE.hi}
-        </p>
-      )}
-
-      <p role="status" className="flex items-center gap-2 text-base font-semibold text-neutral-900">
-        {step === "listening" && (
-          <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full bg-red-700 motion-safe:animate-pulse" />
-        )}
-        {STEP_TEXT[step]}
-      </p>
-
-      {unclearReply && (
-        <p className="break-words text-sm text-neutral-800">
-          Not a clear haan / nahi / साफ़ हाँ या नहीं नहीं सुना: “{unclearReply}”
-        </p>
-      )}
+    <section aria-label={t("confirm.title")} className="flex flex-col gap-3">
+      <SpokenLine text={text} testId="readback-text" />
+      <StepLine step={step} />
+      {voiceNote && <p className="text-caption text-gk-subtle">{voiceNote}</p>}
+      {unclearReply && <p className="break-words text-callout text-gk-yellow">{t("ask.unclear", { text: unclearReply })}</p>}
       {error && (
-        <p role="alert" className="rounded-lg border-2 border-red-700 bg-red-50 px-2 py-1 text-base text-neutral-900">
-          {error}
-        </p>
+        <div role="alert">
+          <FieldError>{message(t, error)}</FieldError>
+        </div>
       )}
-
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={onYes}
-          disabled={saving}
-          className="flex min-h-16 flex-col items-center justify-center rounded-2xl bg-green-800 px-3 py-2 text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 active:bg-green-900 disabled:opacity-60"
-        >
-          <span className="text-2xl font-bold">✓ Haan</span>
-          <span className="text-sm">Yes, save / हाँ, सेव करें</span>
-        </button>
-        <button
-          type="button"
-          onClick={onNo}
-          disabled={saving}
-          className="flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 border-red-800 bg-white px-3 py-2 text-red-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 active:bg-red-50 disabled:opacity-60"
-        >
-          <span className="text-2xl font-bold">✗ Nahi</span>
-          <span className="text-sm">No, discard / नहीं, हटाएँ</span>
-        </button>
+      <div className="grid grid-cols-2 gap-3 pt-1">
+        <Button variant="secondary" size="lg" icon="xmark" onClick={onNo} disabled={saving}>
+          {t("confirm.no")}
+        </Button>
+        <Button size="lg" icon="check" onClick={onYes} loading={saving} loadingLabel={t("entry.saving")}>
+          {t("confirm.yes")}
+        </Button>
       </div>
     </section>
+  );
+}
+
+/** What the app says, with a small speaker so it reads as "spoken". */
+export function SpokenLine({ text, testId }: { text: string; testId?: string }) {
+  return (
+    <p className="flex items-start gap-2.5 break-words text-title2 font-semibold leading-snug text-gk-text" data-testid={testId}>
+      <Icon name="speaker" size={22} className="mt-1 text-gk-subtle" />
+      <span className="min-w-0">{text}</span>
+    </p>
+  );
+}
+
+/** Speaking / listening / waiting, one quiet line. Listening shows a pulsing dot. */
+export function StepLine({ step, waitingText }: { step: ConfirmStep; waitingText?: string | null }) {
+  const { t } = useLang();
+  const text =
+    step === "speaking"
+      ? t("confirm.reading")
+      : step === "listening"
+        ? t("confirm.listening")
+        : step === "saving"
+          ? t("entry.saving")
+          : step === "error"
+            ? t("entry.discarded")
+            : waitingText === undefined
+              ? t("confirm.sayYesNo")
+              : waitingText;
+  if (!text) return null;
+  return (
+    <p role="status" className="flex items-center gap-2 text-callout text-gk-subtle">
+      {step === "listening" && (
+        <span aria-hidden className="relative inline-flex size-2.5">
+          <span className="absolute inset-0 rounded-full bg-gk-text motion-safe:animate-ping" />
+          <span className="relative size-2.5 rounded-full bg-gk-text" />
+        </span>
+      )}
+      {text}
+    </p>
   );
 }

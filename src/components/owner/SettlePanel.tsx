@@ -1,24 +1,27 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
+import { Button, FieldError, Icon, TextField } from "@/components/ui";
+import { useLang } from "@/lib/i18n/LangProvider";
+import type { Translate } from "@/lib/i18n";
 import { formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
 import { computeSettlement, parseFreightInput, type Settlement } from "@/lib/settle";
 
 interface SettlePanelProps {
   truck: OwnerTruck;
-  /** Called after a close (or a "already closed" answer) so the screen reloads. */
+  /** Called after a close (or an "already closed" answer) so the screen reloads. */
   onSettled: () => void;
 }
 
 type Step = "form" | "confirm" | "saving";
 
 /**
- * Settle trip: the trip's numbers, a freight box (whole rupees), one tap to
- * settle with a confirm step. A closed trip shows its final numbers only.
+ * Settle trip: the trip's numbers, a freight box (whole rupees), and a confirm
+ * step before the trip is closed for good. A closed trip shows its final numbers only.
  */
 export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
-  const inputId = useId();
+  const { t } = useLang();
   const [freightText, setFreightText] = useState("");
   const [step, setStep] = useState<Step>("form");
   const [error, setError] = useState<string | null>(null);
@@ -31,9 +34,12 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
   if (trip.status === "closed" || justClosed?.tripId === trip.id) {
     const final = trip.status === "closed" ? computeSettlement(totals) : justClosed!.settlement;
     return (
-      <section aria-label="Final settlement / आख़िरी हिसाब" className="flex flex-col gap-2 rounded-xl border-2 border-neutral-500 bg-neutral-50 p-3">
-        <h3 className="text-lg font-bold">Closed / बंद · Final settlement / आख़िरी हिसाब</h3>
-        <Numbers s={final} />
+      <section aria-label={t("settle.closed")} className="flex flex-col gap-3">
+        <p className="flex items-center gap-2 text-body font-semibold text-gk-green">
+          <Icon name="check" size={20} strokeWidth={2.4} />
+          {t("settle.closed")}
+        </p>
+        <Numbers s={final} t={t} />
       </section>
     );
   }
@@ -58,133 +64,93 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
         return;
       }
       if (res.status === 409) {
-        setError("This trip is already closed. / यह ट्रिप पहले से बंद है।");
+        setError(t("settle.alreadyClosed"));
         onSettled();
       } else {
-        setError("Could not settle. Try again. / हिसाब बंद नहीं हुआ, फिर से कोशिश करें।");
+        setError(t("settle.failed"));
       }
     } catch {
-      setError("No connection. Try again. / कनेक्शन नहीं, फिर से कोशिश करें।");
+      setError(t("err.network"));
     }
     setStep("form");
   }
 
   return (
-    <section aria-label="Settle trip / ट्रिप का हिसाब" className="flex flex-col gap-3 rounded-xl border-2 border-neutral-900 p-3">
-      <h3 className="text-lg font-bold">Settle trip / ट्रिप का हिसाब</h3>
-      <Numbers s={preview} />
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor={inputId} className="text-base font-semibold">
-          Freight at close (₹) / बंद करते समय भाड़ा (₹)
-        </label>
-        <input
-          id={inputId}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="45000"
-          value={freightText}
-          disabled={step !== "form"}
-          onChange={(e) => {
-            setFreightText(e.target.value);
-            setError(null);
-          }}
-          aria-invalid={freight === null}
-          aria-describedby={freight === null ? `${inputId}-err` : undefined}
-          className="min-h-12 w-full rounded-xl border-2 border-neutral-900 px-3 text-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
-        />
-        {freight === null && (
-          <p id={`${inputId}-err`} className="text-sm font-semibold text-red-800">
-            Whole rupees only, e.g. 45000 / सिर्फ़ पूरे रुपये, जैसे 45000
-          </p>
-        )}
-      </div>
-
-      {step === "form" && (
-        <button
-          type="button"
-          disabled={freight === null}
-          onClick={() => setStep("confirm")}
-          className="min-h-12 rounded-xl bg-neutral-900 px-4 text-base font-bold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 disabled:opacity-50"
-        >
-          Settle trip / हिसाब बंद करें
-        </button>
-      )}
-
-      {step !== "form" && freight !== null && (
-        <div role="alertdialog" aria-label="Confirm settle / पक्का करें" className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3">
-          <p className="text-base font-semibold">
-            Close {truck.truck.plate} with freight {formatInr(freight)}? It cannot be changed after this. /{" "}
-            {formatInr(freight)} भाड़े के साथ ट्रिप बंद करें? इसके बाद बदलाव नहीं होगा।
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void settle()}
-              disabled={step === "saving"}
-              className="min-h-12 flex-1 rounded-xl bg-red-800 px-4 text-base font-bold text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 disabled:opacity-70"
-            >
-              {step === "saving" ? "Closing… / बंद हो रहा है…" : "Yes, close / हाँ, बंद करें"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep("form")}
-              disabled={step === "saving"}
-              className="min-h-12 flex-1 rounded-xl border-2 border-neutral-900 bg-white px-4 text-base font-semibold focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
-            >
-              Back / वापस
-            </button>
+    <section aria-label={t("settle.title")} className="flex flex-col gap-4">
+      <Numbers s={preview} t={t} />
+      <TextField
+        label={t("settle.freight")}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="45000"
+        dir="ltr"
+        value={freightText}
+        disabled={step !== "form"}
+        onChange={(e) => {
+          setFreightText(e.target.value);
+          setError(null);
+        }}
+        error={freight === null ? t("err.wholeRupees") : null}
+      />
+      {step === "form" ? (
+        <Button fullWidth icon="lock" disabled={freight === null} onClick={() => setStep("confirm")}>
+          {t("settle.title")}
+        </Button>
+      ) : (
+        freight !== null && (
+          <div role="alertdialog" aria-label={t("settle.title")} className="flex flex-col gap-3 rounded-[18px] bg-gk-raised/60 p-4">
+            <p className="text-body font-medium text-gk-text">
+              {t("settle.confirmQ", { plate: truck.truck.plate, amount: formatInr(freight) })}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => setStep("form")} disabled={step === "saving"}>
+                {t("common.back")}
+              </Button>
+              <Button variant="destructive" onClick={() => void settle()} loading={step === "saving"} loadingLabel={t("common.loading")}>
+                {t("settle.confirm")}
+              </Button>
+            </div>
           </div>
-        </div>
+        )
       )}
-
       {error && (
-        <p role="alert" className="text-base font-semibold text-red-800">
-          {error}
-        </p>
+        <div role="alert">
+          <FieldError>{error}</FieldError>
+        </div>
       )}
     </section>
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-      <dt className="text-sm text-neutral-800">{label}</dt>
-      <dd className={strong ? "text-lg font-bold" : "text-base font-semibold"}>{value}</dd>
-    </div>
-  );
-}
-
-function dueText(s: Settlement): string {
+function dueText(s: Settlement, t: Translate): string {
   const amount = formatInr(s.due.amountInr);
-  if (s.due.direction === "owner_to_driver") return `Owner pays driver ${amount} / मालिक ड्राइवर को ${amount} देगा`;
-  if (s.due.direction === "driver_to_owner") return `Driver returns ${amount} to owner / ड्राइवर मालिक को ${amount} लौटाएगा`;
-  return "Nothing due / कुछ बाकी नहीं";
+  if (s.due.direction === "owner_to_driver") return t("settle.ownerPays", { amount });
+  if (s.due.direction === "driver_to_owner") return t("settle.driverReturns", { amount });
+  return t("settle.nothingDue");
 }
 
-function Numbers({ s }: { s: Settlement }) {
-  const advanceLabel =
-    s.advanceTopUpsInr > 0
-      ? `Advance (incl. ${formatInr(s.advanceTopUpsInr)} top-up) / एडवांस`
-      : "Advance / एडवांस";
+function Numbers({ s, t }: { s: Settlement; t: Translate }) {
+  const rows: [string, number][] = [
+    [t("trip.advance"), s.totalAdvanceInr],
+    [t("settle.spends"), s.spendsInr],
+    [t("owner.cashWithDriver"), s.cashWithDriverInr],
+    [t("settle.freight"), s.freightReceivedInr],
+    [t("settle.earning"), s.tripEarningInr],
+  ];
   return (
-    <>
-      <dl className="flex flex-col gap-1">
-        <Row label={advanceLabel} value={formatInr(s.totalAdvanceInr)} />
-        <Row label="Spends / खर्चा" value={formatInr(s.spendsInr)} />
-        <Row label="Cash with driver / ड्राइवर के पास" value={formatInr(s.cashWithDriverInr)} />
-        <Row label="Freight received / मिला भाड़ा" value={formatInr(s.freightReceivedInr)} />
-        <Row label="Trip earning / ट्रिप की कमाई" value={formatInr(s.tripEarningInr)} />
+    <div className="flex flex-col gap-3">
+      <dl className="overflow-hidden rounded-[18px] bg-gk-raised/40">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-3 border-b border-gk-muted/30 px-4 py-2.5 last:border-b-0">
+            <dt className="text-callout text-gk-subtle">{label}</dt>
+            <dd className={`text-body font-semibold tabular-nums ${value < 0 ? "text-gk-red" : "text-gk-text"}`}>{formatInr(value)}</dd>
+          </div>
+        ))}
       </dl>
-      <p
-        className={`rounded-lg p-2 text-base font-bold ${
-          s.due.direction === "owner_to_driver" ? "bg-red-50 text-red-900" : "bg-green-50 text-green-900"
-        }`}
-      >
-        {dueText(s)}
+      <p className="flex items-center gap-2 text-title2 font-semibold text-gk-text">
+        <Icon name="rupee" size={22} className="text-gk-subtle" />
+        {dueText(s, t)}
       </p>
-    </>
+    </div>
   );
 }
