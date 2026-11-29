@@ -2,6 +2,7 @@
 // (never ./data) and a fresh shared connection: closeDb() drops the old one so
 // getDb() reopens under the new folder (see docs/changelogs/03-domain-db.md).
 
+import { signedIn } from "./support/session";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -56,13 +57,13 @@ function setCreatedAt(entryId: number, ms: number) {
 }
 
 async function trucksJson() {
-  const res = getTrucks();
+  const res = getTrucks(signedIn("ramesh", "http://localhost/api/trucks"));
   expect(res.status).toBe(200);
   return (await res.json()) as { trucks: OwnerTruck[]; serverTime: number };
 }
 
 async function entriesJson(query = "") {
-  const res = getEntries(new Request(`http://localhost/api/entries/list${query}`));
+  const res = getEntries(signedIn("ramesh", `http://localhost/api/entries/list${query}`));
   return { status: res.status, body: (await res.json()) as { entries: OwnerEntry[]; error?: string } };
 }
 

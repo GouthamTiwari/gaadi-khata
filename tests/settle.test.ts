@@ -1,6 +1,7 @@
 // Trip settlement: pure maths (settle.ts), closing through repo, and POST /api/settle.
 // DB tests use a temp DATA_DIR and closeDb() so ./data is never touched.
 
+import { signedIn } from "./support/session";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -120,7 +121,7 @@ function seedTripId(): number {
 
 async function settle(body: unknown) {
   const res = await postSettle(
-    new Request("http://localhost/api/settle", {
+    signedIn("ramesh", "http://localhost/api/settle", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: typeof body === "string" ? body : JSON.stringify(body),

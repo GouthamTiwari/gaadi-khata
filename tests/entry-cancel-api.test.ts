@@ -1,5 +1,6 @@
 // PATCH /api/entries/<id> (cancel only, never delete) and GET /api/entries/duplicate.
 // Temp DATA_DIR per test, like tests/entries-api.test.ts.
+import { signedIn } from "./support/session";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -35,7 +36,7 @@ function saveOne(text = "toll 850 fastag se kata") {
 
 function patch(id: string, body: unknown, raw = false) {
   return PATCH(
-    new Request(`http://localhost/api/entries/${id}`, {
+    signedIn("ramesh", `http://localhost/api/entries/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: raw ? (body as string) : JSON.stringify(body),
@@ -98,7 +99,7 @@ describe("PATCH /api/entries/[id]", () => {
 });
 
 describe("GET /api/entries/duplicate", () => {
-  const get = (q: string) => getDuplicate(new Request(`http://localhost/api/entries/duplicate?${q}`));
+  const get = (q: string) => getDuplicate(signedIn("ramesh", `http://localhost/api/entries/duplicate?${q}`));
 
   it("finds the same category + amount on this truck within 2 minutes only", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

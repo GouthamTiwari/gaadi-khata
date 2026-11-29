@@ -78,7 +78,9 @@ describe("seed", () => {
   it("loads 2 trucks, 2 drivers and 2 open trips with a 10,000 advance", () => {
     const trucks = listTrucks(db);
     expect(trucks).toHaveLength(2);
-    expect(count("drivers")).toBe(2);
+    // v2: drivers are users with role driver (the v1 drivers table stays empty).
+    expect(count("users")).toBe(3);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'driver'").get()).toEqual({ n: 2 });
     expect(count("owners")).toBe(1);
 
     const [a, b] = trucks;
@@ -169,7 +171,7 @@ describe("insertConfirmedEntries + balance", () => {
       transcript: PC001,
       audio_path: null,
     });
-    expect(saved[0].driver_id).toBe(getDriverView(1, db)?.driver?.id);
+    expect(saved[0].driver_user_id).toBe(getDriverView(1, db)?.driver?.id);
     expect(getDriverView(1, db)?.balanceInr).toBe(-1400);
     // The other truck is untouched.
     expect(getDriverView(2, db)?.balanceInr).toBe(10000);

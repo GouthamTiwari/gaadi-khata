@@ -14,6 +14,7 @@ import { closeDb, getDb } from "@/lib/db";
 import { parse } from "@/lib/parser";
 import { closeTrip, getDriverView, listEntries } from "@/lib/repo";
 import type { ParsedEntry } from "@/lib/types";
+import { signedIn } from "./support/session";
 
 let dir: string;
 let previousDataDir: string | undefined;
@@ -67,15 +68,17 @@ function form(opts: PostOptions = {}): FormData {
 }
 
 function post(body: FormData | string, headers: Record<string, string> = {}) {
-  return postEntries(new Request("http://localhost/api/entries", { method: "POST", body, headers }));
+  // Signed in as the driver of the posted truck (Raju drives 1, Suresh 2).
+  const as = body instanceof FormData && body.get("truckId") === "2" ? "suresh" : "raju";
+  return postEntries(signedIn(as, "http://localhost/api/entries", { method: "POST", body, headers }));
 }
 
 function audioGet(id: string) {
-  return getAudio(new Request(`http://localhost/api/audio/${id}`), { params: Promise.resolve({ id }) });
+  return getAudio(signedIn("ramesh", `http://localhost/api/audio/${id}`), { params: Promise.resolve({ id }) });
 }
 
 function driverGet(truckId: string) {
-  return getDriver(new Request(`http://localhost/api/driver/${truckId}`), { params: Promise.resolve({ truckId }) });
+  return getDriver(signedIn("ramesh", `http://localhost/api/driver/${truckId}`), { params: Promise.resolve({ truckId }) });
 }
 
 /** A small fake clip; the content does not matter to the server. */
@@ -151,7 +154,7 @@ describe("POST /api/entries: saving", () => {
     expect(path.isAbsolute(row.audio_path!)).toBe(false);
     expect(audioFiles()).toHaveLength(1);
 
-    const ledger = await (await getLedger(new Request("http://localhost/api/entries/list"))).json();
+    const ledger = await (await getLedger(signedIn("ramesh", "http://localhost/api/entries/list"))).json();
     expect(ledger.entries[0]).toMatchObject({ id, audio_url: `/api/audio/${id}`, amount_inr: 11400 });
 
     const audio = await audioGet(String(id));

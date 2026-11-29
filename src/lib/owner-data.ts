@@ -16,6 +16,7 @@ import {
   getTrip,
   getTruck,
   listEntries,
+  listFleetTrucks,
   listTrucks,
   RepoError,
   type LedgerEntry,
@@ -42,7 +43,10 @@ export interface OwnerTruck extends TruckSummary {
 }
 
 export interface EntriesQuery {
+  /** Only this fleet (owner routes always pass it). Unknown or other-fleet truckId → not_found. */
+  fleetId?: number;
   truckId?: number;
+  tripId?: number;
   since?: number;
   limit?: number;
 }
@@ -85,9 +89,16 @@ function toOwnerEntry(entry: LedgerEntry, flags: Flag[] | undefined): OwnerEntry
   };
 }
 
+/** Which trucks a card list covers: one fleet, one truck (a driver's own), or all. */
+export interface TruckScope {
+  fleetId?: number;
+  truckId?: number;
+}
+
 /** GET /api/trucks: one card per truck with today's spend, balance and flag count. */
-export function ownerTrucks(db: DB = getDb()): OwnerTruck[] {
-  const trucks = listTrucks(db);
+export function ownerTrucks(scope: TruckScope = {}, db: DB = getDb()): OwnerTruck[] {
+  let trucks = scope.fleetId !== undefined ? listFleetTrucks(scope.fleetId, db) : listTrucks(db);
+  if (scope.truckId !== undefined) trucks = trucks.filter((t) => t.truck.id === scope.truckId);
   const tripIds = trucks.flatMap((t) => (t.trip ? [t.trip.id] : []));
   const { flags, tripEntries } = flagsForTrips(tripIds, db);
   const counts = flaggedEntryCountByTruck(flags);
@@ -105,10 +116,16 @@ export function ownerTrucks(db: DB = getDb()): OwnerTruck[] {
  * never hidden), each with its flag reasons. Unknown truck → RepoError not_found.
  */
 export function ownerEntries(query: EntriesQuery = {}, db: DB = getDb()): OwnerEntry[] {
-  if (query.truckId !== undefined && !getTruck(query.truckId, db)) {
-    throw new RepoError("not_found", `truck ${query.truckId} not found`);
+  if (query.truckId !== undefined) {
+    const truck = getTruck(query.truckId, db);
+    if (!truck || (query.fleetId !== undefined && truck.fleet_id !== query.fleetId)) {
+      throw new RepoError("not_found", `truck ${query.truckId} not found`);
+    }
   }
-  const rows = listEntries({ truckId: query.truckId, since: query.since, limit: query.limit }, db);
+  const rows = listEntries(
+    { fleetId: query.fleetId, truckId: query.truckId, tripId: query.tripId, since: query.since, limit: query.limit },
+    db,
+  );
   const { flags } = flagsForTrips(
     rows.map((r) => r.trip_id),
     db,
@@ -142,6 +159,10 @@ const STATUS_BY_CODE: Record<RepoError["code"], number> = {
   invalid: 400,
   trip_closed: 409,
   already_closed: 409,
+  username_taken: 409,
+  plate_taken: 409,
+  trip_open: 409,
+  driver_removed: 409,
 };
 
 /** RepoError → its documented HTTP status (03 changelog); anything else → 500. */

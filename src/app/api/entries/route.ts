@@ -1,8 +1,9 @@
+import { requireUser } from "@/lib/auth/guard";
 import { checkClip, MAX_AUDIO_BYTES, removeClip, saveClip } from "@/lib/audio-store";
 import { validateExtraction } from "@/lib/ai/validate";
 import { formatInr } from "@/lib/money";
 import { audioUrlFor, errorResponse } from "@/lib/owner-data";
-import { getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
+import { assignedTruck, getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
 
 // SQLite and the file system are Node-only.
 export const runtime = "nodejs";
@@ -38,8 +39,15 @@ function idField(form: FormData, name: string): number | null {
  * closed), and the clip's size and type. Then the clip is written and all
  * entries are inserted in one transaction; if the insert fails the clip is removed.
  * Returns 201 with the saved rows and the driver's new balance.
+ *
+ * Session (Task 16): only a signed-in driver, and only for the truck the
+ * owner assigned to him: another truckId → 403 not_your_truck, even if it
+ * exists; no truck at all → 409 no_truck. Signed out → 401, owner → 403.
  */
 export async function POST(request: Request): Promise<Response> {
+  const me = requireUser(request, "driver");
+  if (!me.ok) return me.response;
+
   const length = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
     return bad(413, "too_large", `request is over ${MAX_BODY_BYTES} bytes`);
@@ -87,13 +95,20 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
+    // Read the clip first: from here to the insert nothing awaits, so the
+    // truck assignment checked below cannot change before the rows are written.
+    const clipBytes = audio && clipExt ? new Uint8Array(await audio.arrayBuffer()) : null;
+
+    const mine = assignedTruck(me.value.user.id);
+    if (!mine) return bad(409, "no_truck", "No truck is assigned to you. Ask your owner");
+    if (mine.id !== truckId) return bad(403, "not_your_truck", "You can only record for your own truck");
     const trip = getTrip(tripId);
     if (!trip) return bad(404, "not_found", `trip ${tripId} not found`);
     if (trip.truck_id !== truckId) return bad(400, "invalid", "trip does not belong to this truck");
     if (trip.status !== "open") return bad(409, "trip_closed", "this trip is closed; no new entries");
 
     let audioPath: string | null = null;
-    if (audio && clipExt) audioPath = saveClip(new Uint8Array(await audio.arrayBuffer()), clipExt);
+    if (clipBytes && clipExt) audioPath = saveClip(clipBytes, clipExt);
     let saved;
     try {
       saved = insertConfirmedEntries(tripId, checked.value.entries, transcript, audioPath);

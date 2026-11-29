@@ -1,6 +1,7 @@
 // "Aaj ka hisaab" text: pure builder (summary.ts) and GET /api/summary.
 // Route tests use a temp DATA_DIR and closeDb() so ./data is never touched.
 
+import { signedIn } from "./support/session";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -182,7 +183,7 @@ function spend(over: Pick<ParsedEntry, "category" | "amount_inr"> & Partial<Pars
 }
 
 async function summaryJson(query = "") {
-  const res = getSummary(new Request(`http://localhost/api/summary${query}`));
+  const res = getSummary(signedIn("ramesh", `http://localhost/api/summary${query}`));
   return {
     status: res.status,
     body: (await res.json()) as Summary & { error?: string; since: number; speechHindi?: string },

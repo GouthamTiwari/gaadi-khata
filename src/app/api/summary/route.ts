@@ -1,5 +1,6 @@
+import { requireUser } from "@/lib/auth/guard";
 import { errorResponse, ownerEntries } from "@/lib/owner-data";
-import { istDayStart, listTrucks } from "@/lib/repo";
+import { istDayStart, listFleetTrucks } from "@/lib/repo";
 import { buildSummary, parseSummaryLang } from "@/lib/summary";
 
 // SQLite is a native Node module, so this route must not run on the Edge runtime.
@@ -12,8 +13,12 @@ export const dynamic = "force-dynamic";
  * owner-data, which checks each entry against its whole trip (so a repeat
  * toll is still caught when the first one was yesterday).
  * → { lang, display, speech, wordCount, trucks, speechHindi (te only), since, serverTime }
+ * Owner only, and only his own fleet's trucks and entries.
  */
 export function GET(request: Request) {
+  const me = requireUser(request, "owner");
+  if (!me.ok) return me.response;
+  const fleetId = me.value.fleet.id;
   const lang = parseSummaryLang(new URL(request.url).searchParams.get("lang"));
   if (lang === null) {
     return Response.json({ error: "invalid", message: "lang must be hi or te" }, { status: 400 });
@@ -21,9 +26,9 @@ export function GET(request: Request) {
   try {
     const now = Date.now();
     const since = istDayStart(now);
-    const entries = ownerEntries({ since, limit: 2000 });
+    const entries = ownerEntries({ fleetId, since, limit: 2000 });
     const input = {
-      trucks: listTrucks().map((t) => ({ id: t.truck.id, plate: t.truck.plate })),
+      trucks: listFleetTrucks(fleetId).map((t) => ({ id: t.truck.id, plate: t.truck.plate })),
       entries,
       flaggedEntryIds: entries.filter((e) => e.status === "confirmed" && e.flags.length > 0).map((e) => e.id),
     };

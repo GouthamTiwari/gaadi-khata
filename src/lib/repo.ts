@@ -12,7 +12,10 @@
 //   freight_received entries never change the balance; they are trip income.
 
 import path from "node:path";
-import { getDb, insertSeed, type DB } from "@/lib/db";
+import { hashPin, type PinHash } from "@/lib/auth/pin";
+import { plateKey } from "@/lib/auth/validate";
+import { getDb, insertFleet, insertSeed, insertUser, uniqueJoinCode, type DB } from "@/lib/db";
+import type { AppLang } from "@/lib/langs";
 import {
   assertRupees,
   assertRupeesOrZero,
@@ -38,16 +41,57 @@ export type TripStatus = "open" | "closed";
 
 export interface Truck {
   id: number;
+  /** v1 owners row (kept because the column is NOT NULL); use fleet_id instead. */
   owner_id: number;
   plate: string;
   /** km per litre × 10 (35 = 3.5 km/l), kept integer to avoid float rounding. */
   mileage_kmpl_x10: number;
+  fleet_id: number | null;
+  /** The driver (users.id) assigned to this truck now, or null. */
+  driver_id: number | null;
 }
 
+/** The driver assigned to a truck, as the driver header and owner cards show him. */
 export interface Driver {
+  /** users.id */
   id: number;
   name: string;
-  lang: Lang;
+  lang: AppLang | Lang;
+  truck_id: number | null;
+}
+
+export type Role = "owner" | "driver";
+export type UserStatus = "active" | "removed";
+
+/** A users row. pin_hash / pin_salt never leave the server (see auth/views.ts). */
+export interface User extends PinHash {
+  id: number;
+  role: Role;
+  name: string;
+  username: string;
+  lang: AppLang;
+  status: UserStatus;
+  fleet_id: number;
+  created_at: number;
+  removed_at: number | null;
+}
+
+export interface Fleet {
+  id: number;
+  name: string;
+  join_code: string;
+  owner_user_id: number | null;
+  legacy_owner_id: number;
+  created_at: number;
+}
+
+/** A driver row for the owner's Fleet tab. */
+export interface FleetDriver {
+  id: number;
+  name: string;
+  username: string;
+  lang: AppLang;
+  status: UserStatus;
   truck_id: number | null;
 }
 
@@ -63,6 +107,8 @@ export interface Trip {
   status: TripStatus;
   opened_at: number;
   closed_at: number | null;
+  /** Driver (users.id) assigned when the trip started; null if none was. */
+  driver_id: number | null;
 }
 
 /** One ledger row. Same field names as ParsedEntry plus bookkeeping columns. */
@@ -70,7 +116,10 @@ export interface Entry extends ParsedEntry {
   id: number;
   trip_id: number;
   truck_id: number;
+  /** v1 only: points at the old `drivers` table. New rows leave it null. */
   driver_id: number | null;
+  /** Who recorded the entry (users.id). */
+  driver_user_id: number | null;
   transcript: string;
   status: EntryStatus;
   /** Clip path relative to DATA_DIR (e.g. "audio/12.webm"), or null if no clip. */
@@ -108,7 +157,15 @@ export interface TruckSummary extends DriverView {
   todaySpendInr: number;
 }
 
-export type RepoErrorCode = "not_found" | "invalid" | "trip_closed" | "already_closed";
+export type RepoErrorCode =
+  | "not_found"
+  | "invalid"
+  | "trip_closed"
+  | "already_closed"
+  | "username_taken"
+  | "plate_taken"
+  | "trip_open"
+  | "driver_removed";
 
 /** Thrown by write functions. Suggested HTTP mapping: not_found 404, invalid 400, others 409. */
 export class RepoError extends Error {
@@ -205,11 +262,15 @@ export function getEntry(entryId: number, db: DB = getDb()): Entry | null {
   return (db.prepare("SELECT * FROM entries WHERE id = ?").get(entryId) as Entry | undefined) ?? null;
 }
 
+/** The driver assigned to the truck now (trucks.driver_id → users), or null. */
 function driverForTruck(truckId: number, db: DB): Driver | null {
   return (
-    (db.prepare("SELECT * FROM drivers WHERE truck_id = ? ORDER BY id LIMIT 1").get(truckId) as
-      | Driver
-      | undefined) ?? null
+    (db
+      .prepare(
+        `SELECT u.id, u.name, u.lang, t.id AS truck_id
+         FROM trucks t JOIN users u ON u.id = t.driver_id WHERE t.id = ?`,
+      )
+      .get(truckId) as Driver | undefined) ?? null
   );
 }
 
@@ -269,17 +330,29 @@ export function spendSince(truckId: number, sinceMs: number, db: DB = getDb()): 
   return row.total;
 }
 
-/** One card per truck for the owner screen, in id order. */
-export function listTrucks(db: DB = getDb()): TruckSummary[] {
-  const ids = db.prepare("SELECT id FROM trucks ORDER BY id").all() as { id: number }[];
+function summaries(ids: readonly number[], db: DB): TruckSummary[] {
   const todayStart = istDayStart();
-  return ids.map(({ id }) => ({
+  return ids.map((id) => ({
     ...(getDriverView(id, db) as DriverView),
     todaySpendInr: spendSince(id, todayStart, db),
   }));
 }
 
+/** One card per truck (every fleet), in id order. Routes use listFleetTrucks. */
+export function listTrucks(db: DB = getDb()): TruckSummary[] {
+  const ids = db.prepare("SELECT id FROM trucks ORDER BY id").all() as { id: number }[];
+  return summaries(ids.map((r) => r.id), db);
+}
+
+/** One card per truck of one fleet, in id order. */
+export function listFleetTrucks(fleetId: number, db: DB = getDb()): TruckSummary[] {
+  const ids = db.prepare("SELECT id FROM trucks WHERE fleet_id = ? ORDER BY id").all(fleetId) as { id: number }[];
+  return summaries(ids.map((r) => r.id), db);
+}
+
 export interface ListEntriesFilter {
+  /** Only entries on this fleet's trucks. */
+  fleetId?: number;
   truckId?: number;
   tripId?: number;
   /** Only entries created at or after this time (epoch ms). */
@@ -293,6 +366,10 @@ export interface ListEntriesFilter {
 export function listEntries(filter: ListEntriesFilter = {}, db: DB = getDb()): LedgerEntry[] {
   const where: string[] = [];
   const args: (number | string)[] = [];
+  if (filter.fleetId !== undefined) {
+    where.push("t.fleet_id = ?");
+    args.push(filter.fleetId);
+  }
   if (filter.truckId !== undefined) {
     where.push("e.truck_id = ?");
     args.push(filter.truckId);
@@ -312,9 +389,10 @@ export function listEntries(filter: ListEntriesFilter = {}, db: DB = getDb()): L
   }
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 500), 1), 2000);
   const sql = `
-    SELECT e.*, t.plate AS truck_plate, d.name AS driver_name
+    SELECT e.*, t.plate AS truck_plate, COALESCE(u.name, d.name) AS driver_name
     FROM entries e
     JOIN trucks t ON t.id = e.truck_id
+    LEFT JOIN users u ON u.id = e.driver_user_id
     LEFT JOIN drivers d ON d.id = e.driver_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY e.created_at DESC, e.id DESC
@@ -374,9 +452,9 @@ export function insertConfirmedEntries(
   const clean = entries.map(validateEntry);
 
   const insert = db.prepare(
-    `INSERT INTO entries (trip_id, truck_id, driver_id, category, amount_inr, quantity, unit,
+    `INSERT INTO entries (trip_id, truck_id, driver_user_id, category, amount_inr, quantity, unit,
        place, vehicle, payment_mode, counterparty, transcript, status, audio_path, created_at)
-     VALUES (@trip_id, @truck_id, @driver_id, @category, @amount_inr, @quantity, @unit,
+     VALUES (@trip_id, @truck_id, @driver_user_id, @category, @amount_inr, @quantity, @unit,
        @place, @vehicle, @payment_mode, @counterparty, @transcript, 'confirmed', @audio_path, @created_at)`,
   );
 
@@ -384,7 +462,12 @@ export function insertConfirmedEntries(
     const trip = getTrip(tripId, db);
     if (!trip) throw new RepoError("not_found", `trip ${tripId} not found`);
     if (trip.status !== "open") throw new RepoError("trip_closed", `trip ${tripId} is closed`);
+    // The recorder is the truck's assigned driver: the route only lets that
+    // driver post here. A trip started with no driver remembers this one.
     const driver = driverForTruck(trip.truck_id, db);
+    if (driver && trip.driver_id === null) {
+      db.prepare("UPDATE trips SET driver_id = ? WHERE id = ?").run(driver.id, trip.id);
+    }
     const createdAt = Date.now();
     const ids = clean.map(
       (e) =>
@@ -392,7 +475,7 @@ export function insertConfirmedEntries(
           ...e,
           trip_id: trip.id,
           truck_id: trip.truck_id,
-          driver_id: driver?.id ?? null,
+          driver_user_id: driver?.id ?? null,
           transcript: transcript.trim(),
           audio_path: audioPath,
           created_at: createdAt,
@@ -446,7 +529,8 @@ export function closeTrip(tripId: number, freightInr: number, db: DB = getDb()):
 }
 
 /**
- * DEMO ONLY: wipes every table and re-inserts the seed (fresh ids from 1).
+ * DEMO ONLY: wipes every table (accounts and fleets too) and re-inserts the
+ * seed (fresh ids from 1).
  * This is the one place rows are deleted, used by the "Reset demo data"
  * button. Returns the audio paths that were referenced so the caller can
  * remove the clip files from DATA_DIR.
@@ -458,15 +542,246 @@ export function resetDemoData(db: DB = getDb()): { audioPaths: string[] } {
         audio_path: string;
       }[]
     ).map((r) => r.audio_path);
+    // Order matters: foreign keys are on, and fleets <-> users point at each other.
     db.exec(`
       DELETE FROM entries;
       DELETE FROM trips;
       DELETE FROM drivers;
       DELETE FROM trucks;
+      UPDATE fleets SET owner_user_id = NULL;
+      DELETE FROM users;
+      DELETE FROM fleets;
       DELETE FROM owners;
       DELETE FROM sqlite_sequence;
     `);
     insertSeed(db);
     return { audioPaths };
+  })();
+}
+
+// ---------------------------------------------------------------------------
+// Accounts and fleet (docs/V2_CONTRACT.md §3)
+// Users are never deleted: removing a driver sets status = 'removed' and
+// unassigns his truck; his ledger rows keep pointing at him.
+// ---------------------------------------------------------------------------
+
+export function getUser(userId: number, db: DB = getDb()): User | null {
+  return (db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as User | undefined) ?? null;
+}
+
+/** `username` must already be cleaned (lower case). */
+export function getUserByUsername(username: string, db: DB = getDb()): User | null {
+  return (db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User | undefined) ?? null;
+}
+
+export function getFleet(fleetId: number, db: DB = getDb()): Fleet | null {
+  return (db.prepare("SELECT * FROM fleets WHERE id = ?").get(fleetId) as Fleet | undefined) ?? null;
+}
+
+export function getFleetByJoinCode(joinCode: string, db: DB = getDb()): Fleet | null {
+  return (db.prepare("SELECT * FROM fleets WHERE join_code = ?").get(joinCode) as Fleet | undefined) ?? null;
+}
+
+/** Inputs are already cleaned by auth/validate.ts (the routes do that). */
+export interface NewAccount {
+  name: string;
+  username: string;
+  pin: string;
+  lang: AppLang;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (err as { code?: string })?.code === "SQLITE_CONSTRAINT_UNIQUE";
+}
+
+function assertUsernameFree(username: string, db: DB): void {
+  if (getUserByUsername(username, db)) throw new RepoError("username_taken", `username ${username} is taken`);
+}
+
+/** Owner sign-up: creates the fleet (with a fresh join code) and its owner in one transaction. */
+export function createOwnerAccount(
+  account: NewAccount & { fleetName: string },
+  db: DB = getDb(),
+): { user: User; fleet: Fleet } {
+  const pin = hashPin(account.pin); // slow on purpose, so done before the transaction
+  try {
+    return db.transaction(() => {
+      assertUsernameFree(account.username, db);
+      const now = Date.now();
+      const fleetId = insertFleet(db, account.fleetName, uniqueJoinCode(db), now);
+      const userId = insertUser(db, { role: "owner", ...account, fleetId, pin }, now);
+      db.prepare("UPDATE fleets SET owner_user_id = ? WHERE id = ?").run(userId, fleetId);
+      return { user: getUser(userId, db) as User, fleet: getFleet(fleetId, db) as Fleet };
+    })();
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new RepoError("username_taken", `username ${account.username} is taken`);
+    throw err;
+  }
+}
+
+/** Driver sign-up with a join code. Unknown code → not_found. */
+export function createDriverAccount(
+  account: NewAccount & { joinCode: string },
+  db: DB = getDb(),
+): { user: User; fleet: Fleet } {
+  const pin = hashPin(account.pin);
+  try {
+    return db.transaction(() => {
+      const fleet = getFleetByJoinCode(account.joinCode, db);
+      if (!fleet) throw new RepoError("not_found", "no fleet has this join code");
+      assertUsernameFree(account.username, db);
+      const userId = insertUser(db, { role: "driver", ...account, fleetId: fleet.id, pin });
+      return { user: getUser(userId, db) as User, fleet };
+    })();
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new RepoError("username_taken", `username ${account.username} is taken`);
+    throw err;
+  }
+}
+
+export function setUserLang(userId: number, lang: AppLang, db: DB = getDb()): User {
+  db.prepare("UPDATE users SET lang = ? WHERE id = ?").run(lang, userId);
+  const user = getUser(userId, db);
+  if (!user) throw new RepoError("not_found", `user ${userId} not found`);
+  return user;
+}
+
+/** The truck assigned to this driver, or null. */
+export function assignedTruck(userId: number, db: DB = getDb()): Truck | null {
+  return (db.prepare("SELECT * FROM trucks WHERE driver_id = ?").get(userId) as Truck | undefined) ?? null;
+}
+
+/** The truck's open trip, or null (a truck has at most one). */
+export function openTripOf(truckId: number, db: DB = getDb()): Trip | null {
+  return (
+    (db
+      .prepare("SELECT * FROM trips WHERE truck_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1")
+      .get(truckId) as Trip | undefined) ?? null
+  );
+}
+
+/** Drivers of a fleet, active first, then removed (kept so old ledger names make sense). */
+export function listFleetDrivers(fleetId: number, db: DB = getDb()): FleetDriver[] {
+  return db
+    .prepare(
+      `SELECT u.id, u.name, u.username, u.lang, u.status, t.id AS truck_id
+       FROM users u LEFT JOIN trucks t ON t.driver_id = u.id
+       WHERE u.fleet_id = ? AND u.role = 'driver'
+       ORDER BY (u.status = 'removed'), u.id`,
+    )
+    .all(fleetId) as FleetDriver[];
+}
+
+/** The fleet's truck rows, in id order (the card view with totals is listFleetTrucks). */
+export function listFleetTruckRows(fleetId: number, db: DB = getDb()): Truck[] {
+  return db.prepare("SELECT * FROM trucks WHERE fleet_id = ? ORDER BY id").all(fleetId) as Truck[];
+}
+
+/** A truck of this fleet, or not_found (also for another fleet's truck, so ids are not revealed). */
+function fleetTruck(fleetId: number, truckId: number, db: DB): Truck {
+  requireId(truckId, "truckId");
+  const truck = getTruck(truckId, db);
+  if (!truck || truck.fleet_id !== fleetId) throw new RepoError("not_found", `truck ${truckId} not found`);
+  return truck;
+}
+
+/** A driver of this fleet, or not_found. */
+function fleetDriverUser(fleetId: number, driverId: number, db: DB): User {
+  requireId(driverId, "driverId");
+  const user = getUser(driverId, db);
+  if (!user || user.fleet_id !== fleetId || user.role !== "driver") {
+    throw new RepoError("not_found", `driver ${driverId} not found`);
+  }
+  return user;
+}
+
+/** Adds a truck to the fleet. The plate must be new (spaces ignored, so "TS08UA4521" = "TS08 UA 4521"). */
+export function addTruck(fleetId: number, plate: string, mileageKmplX10: number, db: DB = getDb()): Truck {
+  if (!Number.isSafeInteger(mileageKmplX10) || mileageKmplX10 <= 0) {
+    throw new RepoError("invalid", "mileage must be a positive number");
+  }
+  try {
+    return db.transaction(() => {
+      const fleet = getFleet(fleetId, db);
+      if (!fleet) throw new RepoError("not_found", `fleet ${fleetId} not found`);
+      const same = db.prepare("SELECT id FROM trucks WHERE REPLACE(plate, ' ', '') = ?").get(plateKey(plate));
+      if (same) throw new RepoError("plate_taken", `truck ${plate} already exists`);
+      const id = db
+        .prepare("INSERT INTO trucks (owner_id, plate, mileage_kmpl_x10, fleet_id) VALUES (?, ?, ?, ?)")
+        .run(fleet.legacy_owner_id, plate, mileageKmplX10, fleetId).lastInsertRowid as number;
+      return getTruck(id, db) as Truck;
+    })();
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new RepoError("plate_taken", `truck ${plate} already exists`);
+    throw err;
+  }
+}
+
+/**
+ * Assigns a truck to an active driver of the same fleet, or unassigns it
+ * (driverId null). One driver per truck and one truck per driver: a driver
+ * who already had another truck is moved off it. An open trip stays with
+ * the truck; the new driver records on it from now on.
+ */
+export function assignTruck(fleetId: number, truckId: number, driverId: number | null, db: DB = getDb()): Truck {
+  return db.transaction(() => {
+    fleetTruck(fleetId, truckId, db);
+    if (driverId === null) {
+      db.prepare("UPDATE trucks SET driver_id = NULL WHERE id = ?").run(truckId);
+    } else {
+      const driver = fleetDriverUser(fleetId, driverId, db);
+      if (driver.status !== "active") throw new RepoError("driver_removed", `driver ${driverId} was removed`);
+      db.prepare("UPDATE trucks SET driver_id = NULL WHERE driver_id = ? AND id <> ?").run(driverId, truckId);
+      db.prepare("UPDATE trucks SET driver_id = ? WHERE id = ?").run(driverId, truckId);
+    }
+    return getTruck(truckId, db) as Truck;
+  })();
+}
+
+/**
+ * One-tap remove: the driver can no longer sign in and his truck is
+ * unassigned. The users row and every ledger row stay. Removing twice is a no-op.
+ */
+export function removeDriver(fleetId: number, driverId: number, db: DB = getDb()): FleetDriver {
+  return db.transaction(() => {
+    const driver = fleetDriverUser(fleetId, driverId, db);
+    if (driver.status === "active") {
+      db.prepare("UPDATE users SET status = 'removed', removed_at = ? WHERE id = ?").run(Date.now(), driverId);
+      db.prepare("UPDATE trucks SET driver_id = NULL WHERE driver_id = ?").run(driverId);
+    }
+    return listFleetDrivers(fleetId, db).find((d) => d.id === driverId) as FleetDriver;
+  })();
+}
+
+/** Inputs are cleaned by the route; repo re-checks the numbers. */
+export interface NewTrip {
+  truckId: number;
+  fromCity: string;
+  toCity: string;
+  distanceKm: number;
+  advanceInr: number;
+}
+
+/** Starts a trip on a fleet truck. A truck with an open trip → trip_open (settle it first). */
+export function startTrip(fleetId: number, input: NewTrip, db: DB = getDb()): Trip {
+  if (!Number.isSafeInteger(input.distanceKm) || input.distanceKm <= 0) {
+    throw new RepoError("invalid", "distanceKm must be a whole number above 0");
+  }
+  try {
+    assertRupeesOrZero(input.advanceInr, "advanceInr");
+  } catch (err) {
+    throw new RepoError("invalid", (err as Error).message);
+  }
+  return db.transaction(() => {
+    const truck = fleetTruck(fleetId, input.truckId, db);
+    if (openTripOf(truck.id, db)) throw new RepoError("trip_open", `truck ${truck.plate} already has an open trip`);
+    const id = db
+      .prepare(
+        `INSERT INTO trips (truck_id, from_city, to_city, distance_km, advance_inr, opened_at, driver_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(truck.id, input.fromCity, input.toCity, input.distanceKm, input.advanceInr, Date.now(), truck.driver_id)
+      .lastInsertRowid as number;
+    return getTrip(id, db) as Trip;
   })();
 }
