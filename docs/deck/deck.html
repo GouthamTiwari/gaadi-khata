@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gaadi Khata — pitch deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Nirmala UI", Arial, sans-serif;
+    color: #14213d;
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide {
+    width: 1280px; height: 720px;
+    padding: 64px 88px 56px;
+    position: relative;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .slide::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px;
+    background: #e76f00;
+  }
+  .kicker { font-size: 18px; letter-spacing: 2px; text-transform: uppercase; color: #8a5a00; margin: 0 0 10px; font-weight: 600; }
+  h1 { font-size: 52px; line-height: 1.1; margin: 0 0 28px; color: #14213d; }
+  h1.title { font-size: 88px; margin-bottom: 18px; }
+  .tagline { font-size: 34px; color: #e76f00; margin: 0 0 36px; font-weight: 600; }
+  ul { margin: 0; padding-left: 30px; }
+  li { font-size: 27px; line-height: 1.38; margin: 0 0 14px; }
+  li strong { color: #14213d; }
+  .footer { position: absolute; left: 88px; right: 88px; bottom: 26px; font-size: 16px; color: #5c677d; display: flex; justify-content: space-between; }
+  .quote { font-size: 30px; background: #fff4e6; border-left: 6px solid #e76f00; padding: 16px 22px; margin: 0 0 22px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .stat { font-size: 64px; font-weight: 700; color: #e76f00; line-height: 1; }
+  .statlabel { font-size: 22px; color: #33415c; margin-top: 6px; }
+  .small li { font-size: 24px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <p class="kicker">Build for Bharat · Livelihoods and small business</p>
+  <h1 class="title">Gaadi Khata <span style="font-size:56px">/ गाड़ी खाता</span></h1>
+  <p class="tagline">The trucker's khata that listens.</p>
+  <ul>
+    <li>Drivers speak their spends in Hindi, Telugu or Hinglish. The owner gets a ledger, flags and a spoken daily summary.</li>
+    <li>Built by Goutham Tiwari, Nizamabad, Telangana.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>1 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">The problem</p>
+  <h1>Every rupee is a voice note nobody can add up</h1>
+  <ul>
+    <li>India has about <strong>3.5 million truck operators</strong>; around <strong>75% own fewer than five trucks</strong> (Redseer, Dec 2024).</li>
+    <li>Drivers spend cash all day: diesel, tolls, loading, repairs, food, police and RTO stops.</li>
+    <li>They report it as WhatsApp voice notes and phone calls, which the owner cannot total, search or check.</li>
+    <li>Every trip ends in a messy settlement (hisaab). Padded diesel bills and double tolls go unnoticed, and trip profit is known weeks later.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>2 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Who it is for, and how many</p>
+  <h1>Small fleet owners and their drivers</h1>
+  <div class="two" style="margin-bottom:34px">
+    <div><div class="stat">~2.6 million</div><div class="statlabel">small operators owning 1 to 10 trucks (75% of ~3.5 million)</div></div>
+    <div><div class="stat">~12.5 million</div><div class="statlabel">trucks on Indian roads, each with a driver who spends cash daily</div></div>
+  </div>
+  <ul>
+    <li>Road carries about 66% of India's freight; the road freight market is about $153.9B in 2025 (Nexdigm).</li>
+    <li>First users: small fleets in Telangana and Andhra Pradesh, then along the routes they run.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>3 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">The solution: one core flow, working end to end</p>
+  <h1>Speak → confirm → ledger</h1>
+  <p class="quote">"Nagpur cross kiya, 120 litre diesel bhara, 11,400 diya UPI se."</p>
+  <ul>
+    <li>The app turns it into entries (category, amount, litres, place, payment), reads them back in the driver's language, and saves only after he says "haan".</li>
+    <li>Unclear? It asks back: "Baarah hazaar ya saadhe baarah hazaar?" with two tappable choices.</li>
+    <li>The owner sees live balances, plays the original voice note for any entry, gets flags, hears a spoken summary and settles a trip in one tap.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>4 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Why voice first</p>
+  <h1>Drivers already talk. They don't type.</h1>
+  <ul>
+    <li>The habit exists: drivers already send voice notes to the owner.</li>
+    <li>Spends happen at a pump or a toll booth, phone in one hand.</li>
+    <li>Typing Hindi or Telugu script is slow, and many drivers don't write comfortably.</li>
+    <li>Real speech mixes three languages in one sentence; forms can't.</li>
+    <li>The original voice note is the proof: disputes are settled by pressing play.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>5 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">How it handles the real world</p>
+  <h1>Never guesses. Asks.</h1>
+  <ul>
+    <li><strong>Noise or silence:</strong> asks again, keeps the mic ready, offers typing.</li>
+    <li><strong>Mixed languages and accents:</strong> Hindi, Telugu and English words in one sentence, in Latin or native script; no language menu needed for understanding.</li>
+    <li><strong>Missing or doubtful amounts:</strong> never guesses; asks, with two tappable options when there are two amounts.</li>
+    <li><strong>Corrections and cancels by voice:</strong> "nahi, 11,000 tha". Nothing is deleted, only marked cancelled.</li>
+    <li><strong>Duplicates and personal spends:</strong> asks before saving.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>6 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">What it depends on, and what if it gets costly or stops</p>
+  <h1>Runs at near-zero cost, with no paid service required</h1>
+  <ul class="small">
+    <li><strong>Speech-to-text:</strong> the browser's built-in speech recognition (free, no key; Chrome). If it is unavailable, the driver types, and a server speech model can be plugged in later.</li>
+    <li><strong>Understanding:</strong> our own rule parser for Indian number words and trucking terms (free, runs on our server). Optional AI (Amazon Bedrock, Nova Lite) only double-checks clear expense sentences; if it is costly, slow or down, the app falls back to the parser automatically.</li>
+    <li><strong>Voice read-back:</strong> the browser's built-in text-to-speech (free).</li>
+    <li><strong>Storage:</strong> SQLite inside our own container; no paid database. Voice clips stay on our server.</li>
+    <li><strong>Next:</strong> a small fine-tuned model for Hinglish and Telugu expense extraction that runs on a laptop CPU, removing paid AI entirely.</li>
+    <li><strong>Result:</strong> the core product keeps working if any paid service stops.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>7 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Proof it works</p>
+  <h1>Tested, open, runnable with one command</h1>
+  <ul>
+    <li><strong>Parser:</strong> all 58 of 58 hackathon test cases pass, covering number words (dedh lakh, saadhe gyarah hazaar, 11.4k), Telugu, corrections, cancels, silence and noise; plus 75 new sentences written by an independent reviewer: 75 of 75 intents and 62 of 62 amounts correct.</li>
+    <li><strong>Automated tests:</strong> {{TESTS}} tests pass, including the rule that nothing is saved without the driver's confirmation.</li>
+    <li><strong>Runs with no keys:</strong> <code>docker compose up</code> starts it on any machine.</li>
+    <li>Demo: {{VIDEO}}</li>
+    <li>Code: https://github.com/GouthamTiwari/gaadi-khata{{LIVE}}</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>8 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">Launch plan</p>
+  <h1>Pilot in Telangana, then along the routes</h1>
+  <ul class="small">
+    <li><strong>Week 1–2:</strong> pilot with 15 fleet owners in Nizamabad and Hyderabad, recruited through transport associations, truck-stand offices and fuel pumps.</li>
+    <li><strong>Measure:</strong> share of spends recorded by voice within an hour (target 80%), correct amounts (target 95%), settlement time (target under 10 minutes), daily summary use.</li>
+    <li><strong>Next:</strong> a WhatsApp number drivers already know how to use (send a voice note, get a reply), so there is no app to install.</li>
+    <li><strong>Grow</strong> along truck routes and through transport associations; free for 1 truck, a small monthly fee per truck after that.</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>9 / 10</span></div>
+</section>
+
+<section class="slide">
+  <p class="kicker">The ask</p>
+  <h1>Help us reach the first 15 fleets</h1>
+  <ul>
+    <li>Feedback from transporters and fleet owners.</li>
+    <li>Help reaching transport associations for the pilot.</li>
+    <li>Contact: Goutham Tiwari · tiwgoutham@gmail.com · gouthamtiwari.dev</li>
+  </ul>
+  <div class="footer"><span>Gaadi Khata</span><span>10 / 10</span></div>
+</section>
+
+</body>
+</html>
