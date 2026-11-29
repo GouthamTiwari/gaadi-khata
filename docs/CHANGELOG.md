@@ -12,3 +12,4 @@ One line per merged task.
 - 2026-11-29 Task 07 read-back + confirm: spoken read-back, haan/nahi or buttons, save with audio, owner sees it (478 tests). Review: FIXES round 1 (interim yes/no, stale review), APPROVED round 2.
 - 2026-11-29 Task 10 evening summary + settle trip: spoken Hindi/Telugu summary, settlement maths, one-tap close with confirm (506 tests). Review: APPROVED round 1.
 - 2026-11-29 Task 13 README: full judge-facing README with Mermaid architecture. Review: FIXES round 1 (Edge privacy, Safari, counterparty wording), APPROVED round 2.
+- 2026-11-29 Task 08 clarify + error paths: dialogue state machine for every section 4 row, cancel-only PATCH (503 tests). Review: APPROVED round 1.

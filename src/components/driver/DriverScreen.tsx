@@ -4,9 +4,22 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { UnderstandResult } from "@/lib/ai";
 import { formatInr } from "@/lib/money";
-import { canSaveReview, canStopEarly, decideReply, finalReplyText, replyText } from "@/lib/confirm-flow";
-import { reply } from "@/lib/parser/questions";
-import { buildReadback, buildReask, readbackLang, type ReadbackLang } from "@/lib/readback";
+import { finalReplyText, replyText } from "@/lib/confirm-flow";
+import {
+  INITIAL_STATE,
+  isBusy,
+  isWaitingForDriver,
+  step,
+  type Ask,
+  type DialogueContext,
+  type DialogueEvent,
+  type DialogueState,
+  type Effect,
+  type Prompt,
+  type SavedEntry,
+} from "@/lib/dialogue";
+import { parse } from "@/lib/parser";
+import { buildReadback, readbackLang } from "@/lib/readback";
 import type { FieldConfidence, Lang, ParsedEntry } from "@/lib/types";
 import {
   AUDIO_NOT_SAVED,
@@ -15,11 +28,23 @@ import {
   browserVoiceEnv,
   detectVoiceSupport,
   startVoiceCapture,
+  type HeardText,
   type NoticeKind,
   type VoiceCaptureHandle,
   type VoiceCaptureResult,
 } from "@/lib/speech/stt";
-import { cancelSpeech, loadVoices, planVoice, playChime, speak, ttsSupported } from "@/lib/speech/tts";
+import {
+  NO_TTS_NOTE,
+  TELUGU_FALLBACK_NOTE,
+  cancelSpeech,
+  loadVoices,
+  planVoice,
+  playChime,
+  speak,
+  ttsSupported,
+  type VoicePlan,
+} from "@/lib/speech/tts";
+import ChoiceChips from "@/components/driver/ChoiceChips";
 import ConfirmBar, { type ConfirmStep } from "@/components/driver/ConfirmBar";
 import { EntryCardList } from "@/components/driver/EntryCard";
 import LangChip from "@/components/driver/LangChip";
@@ -58,9 +83,9 @@ const TRUCK_STORAGE_KEY = "gaadi-khata.driver.truckId";
 /** Same cap as the server (src/lib/audio-store.ts); a bigger clip is left out, the entry still saves. */
 const MAX_CLIP_BYTES = 2 * 1024 * 1024;
 
-/** How long the automatic "haan / nahi" listening stays open after the read-back. */
+/** How long the automatic answer listening (haan / nahi, an amount, a choice) stays open. */
 const CONFIRM_LISTEN_MS = 7000;
-/** After a settled haan / nahi, wait this long for more words ("sari ... kaadu") before stopping. */
+/** After a settled answer, wait this long for more words ("sari ... kaadu") before stopping. */
 const CONFIRM_SETTLE_MS = 700;
 
 /** The last utterance shown on screen ("You said"). */
@@ -83,40 +108,12 @@ type Understanding =
   | { status: "done"; result: UnderstandResult }
   | { status: "error" };
 
-/**
- * Entries waiting for the driver's yes/no. Holds everything the save needs, so a
- * truck or language change mid-review cannot send them to the wrong place.
- */
-interface Review {
-  id: number;
-  entries: ParsedEntry[];
-  confidence: FieldConfidence[];
-  transcript: string;
-  audio: Blob | null;
-  /** The driver's chosen language (used to understand his yes/no). */
-  lang: Lang;
-  /** The language actually spoken (Hindi when Telugu has no voice here). */
-  speakLang: ReadbackLang;
-  truckId: number;
-  tripId: number;
-  /** The sentence on screen = the sentence being spoken. */
-  text: string;
-  /** The Telugu read-back, kept for the screen when Hindi is spoken instead. */
-  teluguText: string | null;
-  step: ConfirmStep;
-  /** How many times the app has asked (the re-ask happens once). */
-  asked: number;
-  teluguFallback: boolean;
-  ttsMissing: boolean;
-  unclear: string | null;
-  error: string | null;
-}
-
-/** What happened to the last review; shown until the next utterance. */
+/** What happened to the last save; shown until the next utterance. */
 type Outcome =
-  | { kind: "saved"; count: number; balanceText: string | null; audioSaved: boolean; hadAudio: boolean }
+  | { kind: "saved"; count: number; balanceText: string | null; audioSaved: boolean; hadAudio: boolean; note?: string }
   | { kind: "discarded" };
 
+/** "spend" = a new voice note (clip kept); "confirm" = an answer to the app's question (no clip). */
 type CapturePurpose = "spend" | "confirm";
 
 interface DriverScreenProps {
@@ -165,6 +162,23 @@ function saveErrorText(status: number, message: string | undefined): string {
   return `Could not save${message ? ` (${message})` : ""}. Tap ✓ to try again / सेव नहीं हुआ, ✓ दबाकर फिर कोशिश करें`;
 }
 
+function cancelErrorText(status: number): string {
+  if (status === 409) return "Trip is closed, cannot cancel / ट्रिप बंद है, कैंसिल नहीं हो सकता";
+  if (status === 404) return "That entry was not found / वह एंट्री नहीं मिली";
+  return "Could not cancel, please try again / कैंसिल नहीं हुआ, फिर से कोशिश करें";
+}
+
+/**
+ * May an answer capture stop early? On a settled answer the parser understands
+ * (haan / nahi, an amount, a category, a correction), with nothing still being
+ * guessed. "personal" / "trip" are not parser words, so those end on the cap.
+ */
+function answerSettled(heard: HeardText, lang: Lang): boolean {
+  if (heard.interimText.trim() !== "" || heard.finalText.trim() === "") return false;
+  const { intent } = parse(heard.finalText, lang);
+  return intent !== "unrecognised" && intent !== "empty";
+}
+
 export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScreenProps) {
   const support = useSyncExternalStore(subscribeNever, readVoiceSupport, serverVoiceSupport);
   const voiceBlocked = support === "unsupported" || support === "insecure";
@@ -189,8 +203,11 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   const [understanding, setUnderstanding] = useState<Understanding | null>(null);
   // null until /api/config answers; false shows the "AI key not set" banner.
   const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
-  const [review, setReviewState] = useState<Review | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The dialogue (src/lib/dialogue.ts) and what the screen is doing for it right now.
+  const [dlg, setDlgState] = useState<DialogueState>(INITIAL_STATE);
+  const [uiStep, setUiStep] = useState<ConfirmStep>("waiting");
+  const [voicePlan, setVoicePlan] = useState<VoicePlan | null>(null);
 
   // Mutable session bits that must not trigger renders. One stable object, so the
   // unmount cleanup and async callbacks always see the latest values.
@@ -201,14 +218,19 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     purpose: CapturePurpose;
     confirmTimer: ReturnType<typeof setTimeout> | undefined;
     settleTimer: ReturnType<typeof setTimeout> | undefined;
-    /** Everything heard so far in a confirm capture (settled + guessed words). */
+    /** Everything heard so far in an answer capture (settled + guessed words). */
     replyHeard: string;
     audioUrl: string | null;
     understand: AbortController | null;
-    review: Review | null;
-    reviewSeq: number;
     info: DriverInfo | null;
     truckId: number | null;
+    dlg: DialogueState;
+    /** Bumped for every effect that calls the server; a late answer of an older one is ignored. */
+    opSeq: number;
+    /** Bumped for every spoken line; "listen afterwards" only for the newest one. */
+    sayToken: number;
+    /** Voice plan per language (voices load once). undefined = not looked up yet. */
+    plans: Partial<Record<Lang, VoicePlan | null>>;
   }>({
     capture: null,
     captureSeq: 0,
@@ -218,27 +240,13 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     replyHeard: "",
     audioUrl: null,
     understand: null,
-    review: null,
-    reviewSeq: 0,
     info: null,
     truckId: null,
+    dlg: INITIAL_STATE,
+    opSeq: 0,
+    sayToken: 0,
+    plans: {},
   });
-
-  /** Review lives in a ref (for async callbacks) and in state (for rendering). */
-  const setReview = useCallback((next: Review | null) => {
-    session.current.review = next;
-    setReviewState(next);
-  }, []);
-  const patchReview = useCallback(
-    (id: number, patch: Partial<Review>) => {
-      const cur = session.current.review;
-      if (!cur || cur.id !== id) return null;
-      const next = { ...cur, ...patch };
-      setReview(next);
-      return next;
-    },
-    [setReview],
-  );
 
   useEffect(() => {
     const current = session.current;
@@ -313,13 +321,30 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     return () => controller.abort();
   }, [truckId, loadInfo]);
 
-  const chooseTruck = useCallback((id: number) => {
-    saveTruckId(id);
-    session.current.truckId = id;
-    session.current.info = null;
-    setInfo(null);
-    setTruckId(id);
+  // ---- voice plan (which language the app can speak here) ---------------------
+
+  /** Looks up (once per language) which voice reads back; null when the browser cannot speak. */
+  const planFor = useCallback(async (l: Lang): Promise<VoicePlan | null> => {
+    const plans = session.current.plans;
+    if (plans[l] !== undefined) return plans[l] ?? null;
+    const plan = ttsSupported() ? planVoice(await loadVoices(), l) : null;
+    plans[l] = plan;
+    return plan;
   }, []);
+
+  /** The dialogue's view of the world right now. */
+  const contextNow = useCallback((): DialogueContext => {
+    const s = session.current;
+    const plan = s.plans[lang] ?? null;
+    const trip = s.info?.trip ?? null;
+    return {
+      lang,
+      speakLang: plan ? plan.speakLang : readbackLang(lang),
+      // Unknown truck info: let the save itself report the problem.
+      tripOpen: s.info ? trip?.status === "open" : true,
+      tripId: trip?.id ?? null,
+    };
+  }, [lang]);
 
   // ---- listening ------------------------------------------------------------
 
@@ -343,11 +368,12 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     setLive("");
   }, []);
 
-  // Refs to functions defined below, so the capture callback always calls the latest.
+  // Refs to functions defined below, so callbacks always call the latest version.
   const handlers = useRef<{
     spend: (result: VoiceCaptureResult) => void;
     confirm: (result: VoiceCaptureResult) => void;
-  }>({ spend: () => {}, confirm: () => {} });
+    effects: (effects: Effect[], state: DialogueState) => void;
+  }>({ spend: () => {}, confirm: () => {}, effects: () => {} });
 
   const beginCapture = useCallback(
     (purpose: CapturePurpose, captureLang: Lang) => {
@@ -375,16 +401,16 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
           onHeard: (heard) => {
             if (purpose !== "confirm") return;
             s.replyHeard = replyText(heard);
-            // Stop early only on a SETTLED yes/no with nothing still being guessed, and
+            // Stop early only on a SETTLED answer with nothing still being guessed, and
             // only after a short pause: an interim "sari" may still become "sari kaadu".
             clearTimeout(s.settleTimer);
-            if (canStopEarly(heard, captureLang)) {
+            if (answerSettled(heard, captureLang)) {
               s.settleTimer = setTimeout(() => s.capture?.stop(), CONFIRM_SETTLE_MS);
             }
           },
           onDone,
         },
-        // The yes/no reply is not kept as a clip, so the recorder is skipped for it.
+        // An answer is not kept as a clip, so the recorder is skipped for it.
         purpose === "confirm" ? { ...browserVoiceEnv(), recorder: {} } : undefined,
       );
       if (purpose === "confirm") {
@@ -395,194 +421,285 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
     [],
   );
 
-  // ---- read-back and confirm --------------------------------------------------
+  // ---- the dialogue -----------------------------------------------------------
 
-  /** Listen once for haan / nahi (only if voice works here; the buttons always do). */
-  const listenForReply = useCallback(
-    (reviewId: number) => {
-      const r = session.current.review;
-      if (!r || r.id !== reviewId) return;
-      if (voiceBlocked || support === "unknown") {
-        patchReview(reviewId, { step: "waiting" });
-        return;
-      }
-      // A spend capture is already running (mic pressed while the read-back was being
-      // prepared): never claim to listen for haan / nahi; that utterance replaces these cards.
-      if (session.current.capture) {
-        patchReview(reviewId, { step: "waiting" });
-        return;
-      }
-      patchReview(reviewId, { step: "listening" });
-      beginCapture("confirm", r.lang);
-    },
-    [beginCapture, patchReview, support, voiceBlocked],
-  );
-
-  /** Speak `text`, then listen for the reply. */
-  const sayThenListen = useCallback(
-    async (reviewId: number, text: string, speakLang: ReadbackLang, ttsMissing: boolean) => {
-      if (!ttsMissing) {
-        const res = await speak(text, speakLang);
-        const cur = session.current.review;
-        // Cancelled (✓/✗ tapped, mic pressed, new review) or the review is gone: stop here.
-        if (res.outcome === "cancelled" || !cur || cur.id !== reviewId || cur.step !== "speaking") return;
-      }
-      listenForReply(reviewId);
-    },
-    [listenForReply],
-  );
-
-  const startReview = useCallback(
-    async (result: UnderstandResult, transcript: string, audio: Blob | null, reviewLang: Lang) => {
+  /** Feeds one event to the pure dialogue and runs what it asks for. */
+  const dispatch = useCallback(
+    (event: DialogueEvent) => {
       const s = session.current;
+      const { state, effects } = step(s.dlg, event, contextNow());
+      s.dlg = state;
+      setDlgState(state);
+      handlers.current.effects(effects, state);
+    },
+    [contextNow],
+  );
+
+  /** A tap (✓, ✗, a chip): stop talking and listening first, then answer. */
+  const tap = useCallback(
+    (event: DialogueEvent) => {
+      cancelSpeech();
+      dropCapture();
+      dispatch(event);
+    },
+    [dispatch, dropCapture],
+  );
+
+  /** A spoken or typed answer while the app waits: the parser reads it on this device. */
+  const answer = useCallback(
+    (text: string) => {
+      if (!isWaitingForDriver(session.current.dlg)) return;
+      dispatch({ type: "utterance", text, result: parse(text, lang) });
+    },
+    [dispatch, lang],
+  );
+
+  /** Listen once for the answer (only if voice works here; chips, buttons and typing always do). */
+  const listenForAnswer = useCallback(() => {
+    const s = session.current;
+    if (!isWaitingForDriver(s.dlg)) return;
+    if (voiceBlocked || support === "unknown" || s.capture) {
+      setUiStep("waiting");
+      return;
+    }
+    setUiStep("listening");
+    beginCapture("confirm", lang);
+  }, [beginCapture, lang, support, voiceBlocked]);
+
+  /** Speak a line (it is already on screen); then, if asked, listen for the answer. */
+  const sayThen = useCallback(
+    async (text: string, listen: boolean) => {
+      const s = session.current;
+      const token = ++s.sayToken;
+      const plan = s.plans[lang] ?? null;
+      if (listen) setUiStep("speaking");
+      if (plan) {
+        const res = await speak(text, plan.speakLang);
+        // Cancelled (a tap, the mic, a newer line): stop here.
+        if (res.outcome === "cancelled" || token !== s.sayToken) return;
+      }
+      if (listen) listenForAnswer();
+    },
+    [lang, listenForAnswer],
+  );
+
+  const checkDuplicates = useCallback(
+    async (entries: ParsedEntry[]) => {
+      const s = session.current;
+      const op = ++s.opSeq;
+      const truck = s.info?.truck.id;
+      const indexes: number[] = [];
+      if (truck) {
+        for (const [i, e] of entries.entries()) {
+          try {
+            const q = new URLSearchParams({ truckId: String(truck), category: e.category, amount: String(e.amount_inr) });
+            const res = await fetch(`/api/entries/duplicate?${q}`, { cache: "no-store" });
+            const data = (await res.json().catch(() => ({}))) as { duplicate?: unknown };
+            if (res.ok && data.duplicate) indexes.push(i);
+          } catch {
+            // No answer: treat as "not a duplicate"; the save itself will report a network problem.
+          }
+        }
+      }
+      if (op === s.opSeq) dispatch({ type: "duplicates_checked", indexes });
+    },
+    [dispatch],
+  );
+
+  const lookupEntries = useCallback(async () => {
+    const s = session.current;
+    const op = ++s.opSeq;
+    const truck = s.info?.truck.id;
+    try {
+      if (!truck) throw new Error("no truck");
+      const res = await fetch(`/api/entries/list?truckId=${truck}&limit=200`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { entries?: SavedEntry[]; serverTime?: number };
+      if (op === s.opSeq) dispatch({ type: "lookup_done", rows: data.entries ?? [], now: data.serverTime ?? Date.now() });
+    } catch {
+      if (op === s.opSeq) dispatch({ type: "lookup_failed" });
+    }
+  }, [dispatch]);
+
+  /** PATCH one row to cancelled. Returns the HTTP status (0 = no network). */
+  const patchCancelled = async (entryId: number): Promise<number> => {
+    try {
+      const res = await fetch(`/api/entries/${entryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      });
+      return res.status;
+    } catch {
+      return 0;
+    }
+  };
+
+  /** Runs a `save` effect: the driver already said yes to exactly these entries. */
+  const saveEntries = useCallback(
+    async (e: Extract<Effect, { type: "save" }>) => {
+      const s = session.current;
+      const op = ++s.opSeq;
       const driver = s.info;
-      if (!driver?.trip || driver.trip.status !== "open") {
-        setNotice(null);
-        setUnderstanding({ status: "done", result });
+      setUiStep("saving");
+      if (!driver?.trip) {
+        dispatch({ type: "save_failed", message: saveErrorText(-1, "truck not loaded") });
         return;
       }
-      const id = ++s.reviewSeq;
-      const wanted = readbackLang(reviewLang);
-      // Decide the spoken language first, so the screen shows exactly what is said.
-      const plan = ttsSupported() ? planVoice(await loadVoices(), reviewLang) : null;
-      if (s.reviewSeq !== id) return;
-      const speakLang: ReadbackLang = plan ? plan.speakLang : wanted;
-      const text = buildReadback(result.entries, speakLang);
-      const r: Review = {
-        id,
-        entries: result.entries,
-        confidence: result.confidence,
-        transcript,
-        audio,
-        lang: reviewLang,
-        speakLang,
-        truckId: driver.truck.id,
-        tripId: driver.trip.id,
-        text,
-        teluguText: wanted === "te" && speakLang !== "te" ? buildReadback(result.entries, "te") : null,
-        step: "speaking",
-        asked: 1,
-        teluguFallback: plan?.teluguFallback ?? false,
-        ttsMissing: !plan,
-        unclear: null,
-        error: null,
-      };
-      setReview(r);
-      void sayThenListen(id, text, speakLang, r.ttsMissing);
+      const form = new FormData();
+      form.append("entries", JSON.stringify(e.entries));
+      form.append("transcript", e.transcript);
+      form.append("truckId", String(driver.truck.id));
+      form.append("tripId", String(driver.trip.id));
+      const clip = clipToSend(e.audio);
+      if (clip) form.append("audio", clip, clipFileName(clip.type));
+
+      let status = 0;
+      let body: { balanceInr?: number | null; balanceText?: string | null; audioSaved?: boolean; message?: string } = {};
+      try {
+        const res = await fetch("/api/entries", { method: "POST", body: form });
+        status = res.status;
+        body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch {
+        if (op === s.opSeq) dispatch({ type: "save_failed", message: saveErrorText(status, body.message) });
+        return;
+      }
+
+      // A correction of a saved entry: the corrected copy is saved first, then the old row
+      // is marked cancelled. If that step fails nothing is lost; the driver is told.
+      let note: string | undefined;
+      if (e.replaces !== null) {
+        const patched = await patchCancelled(e.replaces);
+        note =
+          patched === 200
+            ? "Old entry marked cancelled / पुरानी एंट्री कैंसिल हुई"
+            : "Old entry could not be cancelled, please cancel it / पुरानी एंट्री कैंसिल नहीं हुई";
+        // The POST reply's balance still counts the old row; read the balance again after the cancel.
+        await loadInfo(driver.truck.id);
+        const fresh = s.info;
+        if (fresh && fresh.truck.id === driver.truck.id) {
+          body = { ...body, balanceInr: fresh.balanceInr, balanceText: fresh.balanceText };
+        }
+      }
+      setNotice(null);
+      setOutcome({
+        kind: "saved",
+        count: e.entries.length,
+        balanceText: body.balanceText ?? null,
+        audioSaved: Boolean(body.audioSaved),
+        hadAudio: e.audio !== null,
+        note,
+      });
+      // Show the new balance at once, then re-read the header from the server.
+      const current = s.info;
+      if (current && current.truck.id === driver.truck.id && typeof body.balanceInr === "number") {
+        const next = { ...current, balanceInr: body.balanceInr, balanceText: body.balanceText ?? null };
+        s.info = next;
+        setInfo(next);
+      }
+      void loadInfo(driver.truck.id);
+      if (op === s.opSeq) dispatch({ type: "save_done", count: e.entries.length });
     },
-    [sayThenListen, setReview],
+    [dispatch, loadInfo],
   );
 
-  /** Saves the review with this id, and only if it is still the one on screen. */
-  const confirm = useCallback(async (reviewId: number) => {
-    const r = session.current.review;
-    if (!r || !canSaveReview(r, reviewId)) return;
-    cancelSpeech();
-    dropCapture();
-    patchReview(r.id, { step: "saving", error: null });
+  const cancelSaved = useCallback(
+    async (entryId: number) => {
+      const s = session.current;
+      const op = ++s.opSeq;
+      const status = await patchCancelled(entryId);
+      if (op !== s.opSeq) return;
+      if (status === 200) {
+        if (s.info) void loadInfo(s.info.truck.id);
+        dispatch({ type: "cancel_done" });
+      } else dispatch({ type: "cancel_failed", message: cancelErrorText(status) });
+    },
+    [dispatch, loadInfo],
+  );
 
-    const form = new FormData();
-    form.append("entries", JSON.stringify(r.entries));
-    form.append("transcript", r.transcript);
-    form.append("truckId", String(r.truckId));
-    form.append("tripId", String(r.tripId));
-    const clip = clipToSend(r.audio);
-    if (clip) form.append("audio", clip, clipFileName(clip.type));
+  const runEffects = useCallback(
+    (effects: Effect[], state: DialogueState) => {
+      let listens = false;
+      for (const e of effects) {
+        switch (e.type) {
+          case "say":
+            listens ||= e.listen;
+            void sayThen(e.text, e.listen);
+            break;
+          case "chime":
+            playChime();
+            break;
+          case "offer_typing":
+            setTypingChoice(true);
+            break;
+          case "check_duplicates":
+            void checkDuplicates(e.entries);
+            break;
+          case "lookup_entries":
+            void lookupEntries();
+            break;
+          case "save":
+            void saveEntries(e);
+            break;
+          case "cancel_entry":
+            void cancelSaved(e.entryId);
+            break;
+        }
+      }
+      // Waiting for an answer with nothing to say first: the buttons and chips wait.
+      if (!listens && isWaitingForDriver(state)) setUiStep("waiting");
+    },
+    [cancelSaved, checkDuplicates, lookupEntries, saveEntries, sayThen],
+  );
 
-    let status = 0;
-    let body: { balanceInr?: number | null; balanceText?: string | null; audioSaved?: boolean; message?: string } = {};
-    try {
-      const res = await fetch("/api/entries", { method: "POST", body: form });
-      status = res.status;
-      body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    } catch {
-      patchReview(r.id, { step: "error", error: saveErrorText(status, body.message) });
-      return;
-    }
-
-    playChime();
-    setReview(null);
-    setUnderstanding(null);
-    setNotice(null);
-    setOutcome({
-      kind: "saved",
-      count: r.entries.length,
-      balanceText: body.balanceText ?? null,
-      audioSaved: Boolean(body.audioSaved),
-      hadAudio: r.audio !== null,
-    });
-    // Show the new balance at once, then re-read the header from the server.
-    const current = session.current.info;
-    if (current && current.truck.id === r.truckId && typeof body.balanceInr === "number") {
-      const next = { ...current, balanceInr: body.balanceInr, balanceText: body.balanceText ?? null };
-      session.current.info = next;
-      setInfo(next);
-    }
-    void loadInfo(r.truckId);
-  }, [dropCapture, loadInfo, patchReview, setReview]);
-
-  const discard = useCallback((reviewId: number) => {
-    const r = session.current.review;
-    if (!r || !canSaveReview(r, reviewId)) return;
-    cancelSpeech();
-    dropCapture();
-    setReview(null);
-    setUnderstanding(null);
-    setNotice(null);
-    setOutcome({ kind: "discarded" });
-  }, [dropCapture, setReview]);
-
-  /** A spoken or typed reply while the cards wait for yes/no. */
-  const handleReply = useCallback(
-    (text: string) => {
-      const r = session.current.review;
-      if (!r || r.step === "saving") return;
-      const intent = decideReply(text, r.lang);
-      if (intent === "yes") return void confirm(r.id);
-      if (intent === "no") return discard(r.id);
-      // Anything else (an expense, a correction, noise) is "not confirmed": keep the
-      // cards and ask once more. Corrections and new spends here are Task 08.
-      if (r.asked < 2) {
-        const again = buildReask(r.entries, r.speakLang);
-        patchReview(r.id, { asked: 2, unclear: text, step: "speaking", text: again });
-        void sayThenListen(r.id, again, r.speakLang, r.ttsMissing);
-      } else {
-        patchReview(r.id, { unclear: text, step: "waiting" });
+  const handleConfirmCapture = useCallback(
+    (result: VoiceCaptureResult) => {
+      if (!isWaitingForDriver(session.current.dlg)) return;
+      if (result.outcome === "ok" || (result.outcome === "noisy" && result.transcript)) {
+        // Judge the whole reply, including words still being guessed when listening stopped.
+        answer(finalReplyText(result.transcript, session.current.replyHeard));
+        return;
+      }
+      setUiStep("waiting");
+      if (result.outcome === "aborted") return;
+      if (result.outcome === "empty") {
+        // Silence: the dialogue re-asks once, then gives up to idle (never stuck asking).
+        dispatch({ type: "silence" });
+        return;
+      }
+      if (VOICE_NOTICES[result.outcome].offerTyping) {
+        setNotice({ kind: result.outcome });
+        setTypingChoice(true);
       }
     },
-    [confirm, discard, patchReview, sayThenListen],
+    [answer, dispatch],
   );
 
-  const handleConfirmCapture = useCallback((result: VoiceCaptureResult) => {
-    const r = session.current.review;
-    if (!r) return;
-    if (result.outcome === "ok" || (result.outcome === "noisy" && result.transcript)) {
-      // Judge the whole reply, including words still being guessed when listening stopped.
-      handleReply(finalReplyText(result.transcript, session.current.replyHeard));
-      return;
-    }
-    // Silence, a dropped session or a mic problem: the buttons still work.
-    if (r.step === "listening") patchReview(r.id, { step: "waiting" });
-    if (result.outcome !== "empty" && result.outcome !== "aborted" && VOICE_NOTICES[result.outcome].offerTyping) {
-      setNotice({ kind: result.outcome });
-    }
-  }, [handleReply, patchReview]);
+  const chooseTruck = useCallback(
+    (id: number) => {
+      saveTruckId(id);
+      session.current.truckId = id;
+      session.current.info = null;
+      setInfo(null);
+      setTruckId(id);
+      dispatch({ type: "reset" });
+    },
+    [dispatch],
+  );
 
   // ---- the seam -------------------------------------------------------------
-  // Every finished utterance: show what was heard, then ask /api/understand for cards.
-  // An expense with entries goes straight to read-back + confirm.
+  // Every finished new utterance: show what was heard, ask /api/understand, hand the
+  // result to the dialogue (read-back, a question, a cancel, a fixed reply...).
   const onTranscript = useCallback<TranscriptHandler>(
     (text, audio, via = "typed") => {
       const s = session.current;
-      // A new utterance replaces whatever cards were waiting: close that review first,
-      // so ✓ can never save cards that are no longer on screen.
-      if (s.review || s.reviewSeq) {
-        cancelSpeech();
-        if (s.capture && s.purpose === "confirm") dropCapture();
-        s.reviewSeq += 1;
-        setReview(null);
+      // While the app waits for an answer, any utterance is that answer.
+      if (isWaitingForDriver(s.dlg)) {
+        answer(text);
+        return;
       }
+      if (isBusy(s.dlg)) return;
       if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
       s.audioUrl = audio ? URL.createObjectURL(audio) : null;
       setLastHeard({ text, via, audioUrl: s.audioUrl, audioBytes: audio?.size ?? 0 });
@@ -593,12 +710,12 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
       s.understand = controller;
       const utteranceLang = lang;
       setUnderstanding({ status: "loading" });
-      requestUnderstanding(text, utteranceLang, controller.signal)
-        .then((result) => {
+      Promise.all([requestUnderstanding(text, utteranceLang, controller.signal), planFor(utteranceLang)])
+        .then(([result, plan]) => {
+          if (controller.signal.aborted) return;
+          setVoicePlan(plan);
           setUnderstanding({ status: "done", result });
-          if (result.intent === "expense" && result.entries.length > 0 && !result.needs_clarification) {
-            void startReview(result, text, audio, utteranceLang);
-          }
+          dispatch({ type: "utterance", text, result, audio });
         })
         .catch(() => {
           if (!controller.signal.aborted) setUnderstanding({ status: "error" });
@@ -607,49 +724,58 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
           if (s.understand === controller) s.understand = null;
         });
     },
-    [dropCapture, lang, setReview, startReview],
+    [answer, dispatch, lang, planFor],
   );
   // ---------------------------------------------------------------------------
 
-  const handleSpendCapture = useCallback((result: VoiceCaptureResult) => {
-    if (result.outcome === "ok") {
-      onTranscript(result.transcript, result.audio, "voice");
-      return;
-    }
-    if (result.outcome === "aborted") {
-      // Released during the first permission prompt: say the mic is now ready.
-      if (result.beforeStart) setNotice({ kind: "ready" });
-      return;
-    }
-    setNotice({ kind: result.outcome, heard: result.transcript || undefined });
-    if (VOICE_NOTICES[result.outcome].offerTyping) setTypingChoice(true);
-  }, [onTranscript]);
+  const handleSpendCapture = useCallback(
+    (result: VoiceCaptureResult) => {
+      if (result.outcome === "ok") {
+        onTranscript(result.transcript, result.audio, "voice");
+        return;
+      }
+      if (result.outcome === "aborted") {
+        // Released during the first permission prompt: say the mic is now ready.
+        if (result.beforeStart) setNotice({ kind: "ready" });
+        return;
+      }
+      setNotice({ kind: result.outcome, heard: result.transcript || undefined });
+      // Silence and noise are also said out loud ("Kuch sunai nahi diya, phir se boliye").
+      if (result.outcome === "empty" || result.outcome === "noisy") {
+        void planFor(lang).then((plan) => {
+          if (plan) void speak(VOICE_NOTICES[result.outcome as NoticeKind].say, plan.speakLang);
+        });
+      }
+      if (VOICE_NOTICES[result.outcome].offerTyping) setTypingChoice(true);
+    },
+    [lang, onTranscript, planFor],
+  );
 
-  // The capture callback reads these through a ref, so it always calls the latest version.
+  // The capture callbacks read these through a ref, so they always call the latest version.
   useEffect(() => {
-    handlers.current = { spend: handleSpendCapture, confirm: handleConfirmCapture };
-  }, [handleConfirmCapture, handleSpendCapture]);
+    handlers.current = { spend: handleSpendCapture, confirm: handleConfirmCapture, effects: runEffects };
+  }, [handleConfirmCapture, handleSpendCapture, runEffects]);
 
   const startListening = useCallback(() => {
-    // No new capture while the last utterance is still being understood.
-    if (session.current.capture || session.current.understand) return;
+    const s = session.current;
+    // No new capture while the last utterance is still being understood or saved.
+    if (s.capture || s.understand || isBusy(s.dlg)) return;
     if (voiceBlocked) {
       setNotice({ kind: support });
       setTypingChoice(true);
       return;
     }
     setNotice(null);
-    const r = session.current.review;
-    if (r) {
-      // While cards wait for yes/no, the mic listens for the reply.
-      if (r.step === "saving") return;
+    if (isWaitingForDriver(s.dlg)) {
+      // While the app waits for an answer, the mic listens for that answer.
       cancelSpeech();
-      patchReview(r.id, { step: "listening" });
-      beginCapture("confirm", r.lang);
+      s.sayToken += 1;
+      setUiStep("listening");
+      beginCapture("confirm", lang);
       return;
     }
     beginCapture("spend", lang);
-  }, [beginCapture, lang, patchReview, support, voiceBlocked]);
+  }, [beginCapture, lang, support, voiceBlocked]);
 
   const stopListening = useCallback(() => {
     const capture = session.current.capture;
@@ -662,22 +788,26 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
   const handleTyped = useCallback(
     (text: string) => {
       setNotice(null);
-      if (session.current.review) {
-        // Typed "haan" / "nahi" answers the read-back, like a spoken reply.
+      if (isWaitingForDriver(session.current.dlg)) {
+        // A typed answer, like a spoken one.
+        cancelSpeech();
         dropCapture();
-        handleReply(text);
+        answer(text);
         return;
       }
       onTranscript(text, null, "typed");
     },
-    [dropCapture, handleReply, onTranscript],
+    [answer, dropCapture, onTranscript],
   );
 
   const shownNotice: Notice | null = notice ?? (voiceBlocked ? { kind: support } : null);
   const typingOpen = typingChoice ?? voiceBlocked;
   const busy = mic !== "idle";
-  const confirmListening = busy && review?.step === "listening";
+  const waiting = isWaitingForDriver(dlg);
+  const working = isBusy(dlg);
+  const answerListening = busy && waiting && uiStep === "listening";
   const understandingLoading = understanding?.status === "loading";
+  const inDialogue = waiting || working;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 pb-10 pt-4">
@@ -687,7 +817,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
         trucks={trucks}
         truckId={truckId}
         onChooseTruck={chooseTruck}
-        locked={busy || review !== null}
+        locked={busy || inDialogue}
       />
 
       {aiEnabled === false && (
@@ -696,18 +826,18 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
         </p>
       )}
 
-      <LangChip value={lang} onChange={setLangChoice} disabled={busy} />
+      <LangChip value={lang} onChange={setLangChoice} disabled={busy || inDialogue} />
 
       <section aria-label="Speak a spend / खर्चा बोलिए" className="flex flex-col items-center gap-4 pt-2">
-        {/* Disabled while the last utterance is being understood (startListening also refuses). */}
-        <fieldset disabled={understandingLoading} className="contents">
+        {/* Disabled while the last utterance is being understood or saved (startListening also refuses). */}
+        <fieldset disabled={understandingLoading || working} className="contents">
           <MicButton state={mic} unavailable={voiceBlocked} onStart={startListening} onStop={stopListening} />
         </fieldset>
 
         {busy && (
           <div className="w-full rounded-2xl border-2 border-red-700 bg-red-50 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-red-800">
-              {confirmListening ? "Hearing your answer / जवाब सुन रहे हैं" : "Hearing / सुन रहे हैं"}
+              {answerListening ? "Hearing your answer / जवाब सुन रहे हैं" : "Hearing / सुन रहे हैं"}
             </p>
             {/* Live guesses change many times a second; not announced, the final text is. */}
             <p aria-live="off" className="min-h-7 break-words text-lg text-neutral-900">
@@ -721,22 +851,16 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
         {shownNotice && <NoticeBox notice={shownNotice} />}
         {outcome && <OutcomeBox outcome={outcome} />}
         {lastHeard && <LastHeardCard heard={lastHeard} />}
-        {understanding && (
-          <UnderstandingPanel understanding={understanding} lang={lang} tripClosed={info?.trip?.status === "closed"} />
-        )}
-        {review && (
-          <ConfirmBar
-            text={review.text}
-            teluguText={review.teluguText}
-            step={review.step}
-            teluguFallback={review.teluguFallback}
-            ttsMissing={review.ttsMissing}
-            unclearReply={review.unclear}
-            error={review.error}
-            onYes={() => void confirm(review.id)}
-            onNo={() => discard(review.id)}
-          />
-        )}
+        {understanding && <UnderstandingPanel understanding={understanding} />}
+        <DialoguePanel
+          dlg={dlg}
+          uiStep={uiStep}
+          plan={voicePlan}
+          lang={lang}
+          onYes={() => tap({ type: "tap_yes" })}
+          onNo={() => tap({ type: "tap_no" })}
+          onChip={(id) => tap({ type: "chip", id })}
+        />
       </div>
 
       {!lastHeard && !shownNotice && !busy && !outcome && (
@@ -750,7 +874,7 @@ export default function DriverScreen({ initialLang = DEFAULT_LANG }: DriverScree
         open={typingOpen}
         onOpenChange={setTypingChoice}
         onSubmit={handleTyped}
-        disabled={(busy && !confirmListening) || understandingLoading}
+        disabled={(busy && !answerListening) || understandingLoading || working}
       />
     </main>
   );
@@ -899,6 +1023,7 @@ function OutcomeBox({ outcome }: { outcome: Outcome }) {
           {AUDIO_NOT_SAVED.en} / {AUDIO_NOT_SAVED.hi}
         </p>
       )}
+      {outcome.note && <p className="mt-1 text-sm font-semibold text-neutral-900">{outcome.note}</p>}
       <p className="mt-1 text-sm text-neutral-800">Mic is ready for the next spend / अगले खर्चे के लिए माइक तैयार है</p>
     </div>
   );
@@ -933,52 +1058,7 @@ function LastHeardCard({ heard }: { heard: LastHeard }) {
 
 // ---- understanding result ----------------------------------------------------
 
-const FIELD_LABELS: Partial<Record<keyof ParsedEntry, string>> = {
-  amount_inr: "Amount / रकम",
-  category: "Category / किस चीज़ का",
-  payment_mode: "Paid by / भुगतान",
-  quantity: "Quantity / मात्रा",
-  place: "Place / जगह",
-};
-
-/**
- * The line the app shows for results that are not a read-back: the parser's
- * question when there is one, else the fixed reply for the intent.
- */
-function spokenLine(result: UnderstandResult, lang: Lang): { asking: boolean; text: string } | null {
-  if (result.question) return { asking: true, text: result.question };
-  switch (result.intent) {
-    case "empty":
-    case "unrecognised":
-    case "no_expense":
-      return { asking: false, text: reply(result.intent, lang) };
-    case "confirm_yes":
-    case "confirm_no":
-      // Nothing is waiting for a yes/no right now.
-      return {
-        asking: false,
-        text: lang === "te" ? "Ippudu confirm cheyyadaniki emi ledu" : "Abhi confirm karne ke liye kuch nahi hai",
-      };
-    default:
-      return null;
-  }
-}
-
-function correctionValue(correction: NonNullable<UnderstandResult["correction"]>): string {
-  return correction.field === "amount_inr" && typeof correction.value === "number"
-    ? formatInr(correction.value)
-    : String(correction.value);
-}
-
-function UnderstandingPanel({
-  understanding,
-  lang,
-  tripClosed,
-}: {
-  understanding: Understanding;
-  lang: Lang;
-  tripClosed: boolean;
-}) {
+function UnderstandingPanel({ understanding }: { understanding: Understanding }) {
   if (understanding.status === "loading") {
     return (
       <p role="status" className="rounded-2xl bg-neutral-100 p-3 text-base text-neutral-900">
@@ -993,55 +1073,210 @@ function UnderstandingPanel({
       </p>
     );
   }
-
   const { result } = understanding;
-  const line = spokenLine(result, lang);
   return (
-    <section aria-label="What the app understood / ऐप ने क्या समझा" className="flex flex-col gap-3">
-      {result.entries.length > 0 && (
-        <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-neutral-900">Check these / ये देखिए</h2>
-            <span className="text-sm text-neutral-700">Not saved yet / अभी सेव नहीं हुआ</span>
-          </div>
-          <EntryCardList entries={result.entries} confidence={result.confidence} />
-          {tripClosed && (
-            <p className="rounded-lg bg-neutral-200 px-2 py-1 text-sm text-neutral-900">
-              Trip closed, cannot save / ट्रिप बंद है, सेव नहीं हो सकता
-            </p>
-          )}
-        </>
-      )}
+    <p className="text-sm text-neutral-700">
+      {result.source === "ai"
+        ? "Understood by AI, checked by built-in parser / AI ने समझा, पार्सर ने जाँचा"
+        : "Understood by built-in parser / बिल्ट-इन पार्सर ने समझा"}
+      {result.aiNote && <span className="block">AI note / AI नोट: {result.aiNote}</span>}
+    </p>
+  );
+}
 
-      {result.intent === "correction" && result.correction && (
-        <p className="rounded-2xl border-2 border-blue-800 bg-blue-50 p-3 text-base text-neutral-900">
-          Correction heard / सुधार सुना: {FIELD_LABELS[result.correction.field] ?? result.correction.field} →{" "}
-          <span className="font-bold">{correctionValue(result.correction)}</span>
+// ---- the dialogue on screen ----------------------------------------------------
+
+interface DialoguePanelProps {
+  dlg: DialogueState;
+  uiStep: ConfirmStep;
+  plan: VoicePlan | null;
+  lang: Lang;
+  onYes: () => void;
+  onNo: () => void;
+  onChip: (id: string) => void;
+}
+
+/** Every question and reply the app speaks is also shown here as text. */
+function DialoguePanel({ dlg, uiStep, plan, lang, onYes, onNo, onChip }: DialoguePanelProps) {
+  const teluguFallback = Boolean(plan?.teluguFallback);
+  const ttsMissing = plan === null;
+  switch (dlg.phase) {
+    case "review":
+    case "checking":
+    case "saving": {
+      const { draft } = dlg;
+      const prompt: Prompt =
+        dlg.phase === "review" ? dlg.prompt : { text: buildReadback(draft.entries, plan?.speakLang ?? readbackLang(lang)) };
+      const stepNow: ConfirmStep = dlg.phase !== "review" ? "saving" : dlg.error ? "error" : uiStep;
+      return (
+        <section aria-label="Check and confirm / जाँचिए और पक्का कीजिए" className="flex flex-col gap-3">
+          <DraftCards entries={draft.entries} confidence={draft.confidence} />
+          <ConfirmBar
+            text={prompt.text}
+            teluguText={prompt.teluguText ?? null}
+            step={stepNow}
+            teluguFallback={teluguFallback && Boolean(prompt.teluguText)}
+            ttsMissing={ttsMissing}
+            unclearReply={dlg.phase === "review" ? dlg.unclear : null}
+            error={dlg.phase === "review" ? dlg.error : null}
+            onYes={onYes}
+            onNo={onNo}
+          />
+        </section>
+      );
+    }
+    case "asking":
+      return (
+        <section aria-label="App asks / ऐप पूछ रहा है" className="flex flex-col gap-3">
+          <AskCards ask={dlg.ask} />
+          <QuestionBox
+            prompt={dlg.prompt}
+            ask={dlg.ask}
+            chips={dlg.chips}
+            step={uiStep}
+            unclear={dlg.unclear}
+            teluguFallback={teluguFallback}
+            ttsMissing={ttsMissing}
+            onChip={onChip}
+            onSkip={onNo}
+          />
+        </section>
+      );
+    case "looking":
+      return <StatusLine text="Looking at your saved entries… / आपकी सेव एंट्री देख रहे हैं…" />;
+    case "cancelling":
+      return <StatusLine text="Cancelling… / कैंसिल हो रहा है…" />;
+    case "saved":
+      // A save shows the green Saved box (with the balance); a cancel shows its line here.
+      return dlg.kind === "cancelled" ? <SaysBox prompt={dlg.message} /> : null;
+    case "idle":
+      return dlg.message ? <SaysBox prompt={dlg.message} /> : null;
+  }
+}
+
+function StatusLine({ text }: { text: string }) {
+  return (
+    <p role="status" className="rounded-2xl bg-neutral-100 p-3 text-base text-neutral-900">
+      {text}
+    </p>
+  );
+}
+
+function SaysBox({ prompt }: { prompt: Prompt }) {
+  return (
+    <div className="rounded-2xl border-2 border-blue-800 bg-blue-50 p-3" data-testid="app-says">
+      <p className="text-sm font-semibold text-neutral-800">App says / ऐप कह रहा है</p>
+      <p className="break-words text-lg font-bold text-neutral-900">{prompt.text}</p>
+      {prompt.teluguText && <p className="break-words text-base text-neutral-900">తెలుగు: {prompt.teluguText}</p>}
+    </div>
+  );
+}
+
+function DraftCards({ entries, confidence }: { entries: ParsedEntry[]; confidence: FieldConfidence[] }) {
+  if (!entries.length) return null;
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-bold text-neutral-900">Check these / ये देखिए</h2>
+        <span className="text-sm text-neutral-700">Not saved yet / अभी सेव नहीं हुआ</span>
+      </div>
+      <EntryCardList entries={entries} confidence={confidence} />
+    </>
+  );
+}
+
+/** The cards a question is about: the unsaved draft, or the saved row to cancel / change. */
+function AskCards({ ask }: { ask: Ask }) {
+  switch (ask.kind) {
+    case "cancel":
+      return (
+        <>
+          <h2 className="text-lg font-bold text-neutral-900">Saved entry / सेव एंट्री</h2>
+          <EntryCardList entries={[ask.entry]} confidence={[{}]} />
+        </>
+      );
+    case "edit_saved":
+      return (
+        <>
+          <h2 className="text-lg font-bold text-neutral-900">Saved now / अभी सेव है</h2>
+          <EntryCardList entries={[ask.entry]} confidence={[{}]} />
+          <h2 className="text-lg font-bold text-neutral-900">Change to / बदलकर</h2>
+          <EntryCardList entries={[ask.fixed]} confidence={[{}]} />
+        </>
+      );
+    default:
+      return <DraftCards entries={ask.draft.entries} confidence={ask.draft.confidence} />;
+  }
+}
+
+const ASK_STEP_TEXT: Record<ConfirmStep, string> = {
+  speaking: "Asking… / पूछ रहे हैं…",
+  listening: "Listening for your answer… / जवाब सुन रहे हैं…",
+  waiting: "Tap an answer, press the mic, or type below / जवाब दबाइए, माइक दबाकर बोलिए या नीचे लिखिए",
+  saving: "Saving… / सेव हो रहा है…",
+  error: "Not saved / सेव नहीं हुआ",
+};
+
+interface QuestionBoxProps {
+  prompt: Prompt;
+  ask: Ask;
+  chips: Extract<DialogueState, { phase: "asking" }>["chips"];
+  step: ConfirmStep;
+  unclear: string | null;
+  teluguFallback: boolean;
+  ttsMissing: boolean;
+  onChip: (id: string) => void;
+  onSkip: () => void;
+}
+
+/** Yes/no questions carry their own ✓ / ✗ chips; the others get a separate "not now". */
+const HAS_OWN_NO = new Set<Ask["kind"]>(["duplicate", "cancel", "edit_saved", "field"]);
+
+function QuestionBox({ prompt, ask, chips, step: stepNow, unclear, teluguFallback, ttsMissing, onChip, onSkip }: QuestionBoxProps) {
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border-2 border-amber-600 bg-amber-50 p-4">
+      <div>
+        <p className="text-sm font-semibold text-neutral-800">App asks / ऐप पूछ रहा है</p>
+        <p className="break-words text-xl font-bold text-neutral-900" data-testid="question-text">
+          {prompt.text}
+        </p>
+        {prompt.teluguText && (
+          <p className="mt-1 break-words text-base text-neutral-900">
+            <span className="font-semibold">Telugu / తెలుగు:</span> {prompt.teluguText}
+          </p>
+        )}
+      </div>
+      {teluguFallback && prompt.teluguText && (
+        <p className="rounded-lg bg-amber-100 px-2 py-1 text-sm text-neutral-900 ring-2 ring-amber-600">
+          {TELUGU_FALLBACK_NOTE.en} / {TELUGU_FALLBACK_NOTE.hi} / {TELUGU_FALLBACK_NOTE.te}
         </p>
       )}
-
-      {line && (
-        <div
-          className={`rounded-2xl border-2 p-3 ${line.asking ? "border-amber-600 bg-amber-50" : "border-blue-800 bg-blue-50"}`}
-        >
-          <p className="text-sm font-semibold text-neutral-800">
-            {line.asking ? "App asks / ऐप पूछ रहा है" : "App says / ऐप कह रहा है"}
-          </p>
-          <p className="break-words text-lg font-bold text-neutral-900">{line.text}</p>
-          {result.options && result.options.length > 0 && (
-            <p className="mt-1 text-base text-neutral-900">
-              Options / विकल्प: {result.options.map((o) => formatInr(o)).join("  ·  ")}
-            </p>
-          )}
-        </div>
+      {ttsMissing && (
+        <p className="rounded-lg bg-neutral-200 px-2 py-1 text-sm text-neutral-900">
+          {NO_TTS_NOTE.en} / {NO_TTS_NOTE.hi}
+        </p>
       )}
-
-      <p className="text-sm text-neutral-700">
-        {result.source === "ai"
-          ? "Understood by AI, checked by built-in parser / AI ने समझा, पार्सर ने जाँचा"
-          : "Understood by built-in parser / बिल्ट-इन पार्सर ने समझा"}
-        {result.aiNote && <span className="block">AI note / AI नोट: {result.aiNote}</span>}
+      <p role="status" className="flex items-center gap-2 text-base font-semibold text-neutral-900">
+        {stepNow === "listening" && (
+          <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full bg-red-700 motion-safe:animate-pulse" />
+        )}
+        {ASK_STEP_TEXT[stepNow]}
       </p>
-    </section>
+      {unclear && (
+        <p className="break-words text-sm text-neutral-800">
+          Did not understand / समझ नहीं आया: “{unclear}”
+        </p>
+      )}
+      <ChoiceChips chips={chips} onPick={onChip} label={prompt.text} />
+      {!HAS_OWN_NO.has(ask.kind) && (
+        <button
+          type="button"
+          onClick={onSkip}
+          className="min-h-12 rounded-2xl border-2 border-red-800 bg-white px-3 text-base font-bold text-red-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 active:bg-red-50"
+        >
+          ✗ Not now, don&apos;t save / अभी नहीं, सेव मत करो
+        </button>
+      )}
+    </div>
   );
 }
