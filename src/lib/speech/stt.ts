@@ -9,6 +9,7 @@
 // Nothing here touches `window` at import time, so it is safe to import from a server
 // render. Browser objects arrive through a `VoiceEnv`, which tests replace with fakes.
 
+import { APP_LANGS, isAppLang, langInfo, type AppLang } from "@/lib/langs";
 import type { Lang } from "@/lib/types";
 import {
   browserRecorderEnv,
@@ -21,26 +22,21 @@ import {
 // 1. Pure helpers
 // ---------------------------------------------------------------------------
 
-export type SpeechLangCode = "hi-IN" | "te-IN" | "en-IN";
-
-const SPEECH_LANG: Record<Lang, SpeechLangCode> = {
-  hi: "hi-IN",
-  te: "te-IN",
-  en: "en-IN",
-};
+/** BCP-47 tags of the ten app languages (docs/V2_CONTRACT.md §1). */
+export type SpeechLangCode = (typeof APP_LANGS)[number]["bcp47"];
 
 /** Hindi/Hinglish is the default recogniser (most drivers, and it copes with English numbers). */
 export const DEFAULT_LANG: Lang = "hi";
 
-/** App language → BCP 47 tag for `SpeechRecognition.lang`. Unknown values fall back to Hindi. */
-export function toSpeechLang(lang: Lang): SpeechLangCode {
-  return SPEECH_LANG[lang] ?? SPEECH_LANG[DEFAULT_LANG];
+/** App language (any of the ten) → BCP 47 tag for `SpeechRecognition.lang`. Unknown values fall back to Hindi. */
+export function toSpeechLang(lang: Lang | AppLang): SpeechLangCode {
+  return isAppLang(lang) ? langInfo(lang).bcp47 : "hi-IN";
 }
 
 /** BCP 47 tag (any case, `-` or `_`) → app language, or null if we do not support it. */
-export function fromSpeechLang(code: string): Lang | null {
+export function fromSpeechLang(code: string): AppLang | null {
   const prefix = code.trim().toLowerCase().split(/[-_]/)[0];
-  return prefix === "hi" || prefix === "te" || prefix === "en" ? prefix : null;
+  return isAppLang(prefix) ? prefix : null;
 }
 
 /** Below this STT confidence the transcript is treated as noisy (TASKS 05). */
@@ -405,7 +401,8 @@ export interface VoiceCaptureResult {
 }
 
 export interface VoiceCaptureOptions {
-  lang: Lang;
+  /** Recognition language: any of the ten app languages (Task 19). */
+  lang: Lang | AppLang;
   /** Recognition is really listening now. */
   onListening?: () => void;
   /** Live text as it changes. */

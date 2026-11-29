@@ -135,7 +135,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     expect(drafted(filled.state)).toEqual([
       { category: "diesel", amount_inr: 11400, quantity: null, unit: null, place: null, vehicle: null, payment_mode: "unknown", counterparty: null },
     ]);
-    expect(prompt(filled.state)).toBe("Diesel, gyarah hazaar chaar sau rupaye. Theek hai?");
+    expect(prompt(filled.state)).toBe("डीज़ल, ग्यारह हज़ार चार सौ रुपये। ठीक है?");
 
     const { save } = confirmAndSave(filled.state);
     expect(save).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
       ["food", 60],
       ["diesel", 11400],
     ]);
-    expect(prompt(picked.state)).toBe("Do entry: Khana, saath rupaye; Diesel, gyarah hazaar chaar sau rupaye. Theek hai?");
+    expect(prompt(picked.state)).toBe("दो एंट्री: खाना, साठ रुपये; डीज़ल, ग्यारह हज़ार चार सौ रुपये। ठीक है?");
   });
 
   it("One uncertain field (confidence < 0.7)", () => {
@@ -198,7 +198,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     // "haan" accepts → straight to the read-back (the place is not asked about too).
     const ok = step(asked.state, say("haan"), HI);
     expect(ok.state.phase).toBe("review");
-    expect(prompt(ok.state)).toBe("Toll, saadhe aath sau rupaye, FASTag, Kamareddy. Theek hai?");
+    expect(prompt(ok.state)).toBe("टोल, साढ़े आठ सौ रुपये, फ़ास्टैग, Kamareddy। ठीक है?");
 
     // A spoken fix replaces only that field.
     const fixed = step(asked.state, say("nahi, parking tha"), HI);
@@ -211,7 +211,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
   it("Several spends in one sentence", () => {
     const r = step(INITIAL_STATE, say("chai pani 60, khana 220"), HI);
     expect(r.state.phase).toBe("review");
-    expect(said(r.effects)).toEqual(["Do entry: Khana, saath rupaye; Khana, do sau bees rupaye. Theek hai?"]);
+    expect(said(r.effects)).toEqual(["दो एंट्री: खाना, साठ रुपये; खाना, दो सौ बीस रुपये। ठीक है?"]);
     const { save } = confirmAndSave(r.state);
     expect(save).toHaveLength(1); // one confirm, one save of both
     expect(save[0].entries.map((e) => e.amount_inr)).toEqual([60, 220]);
@@ -223,7 +223,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     const fixed = step(review, say(seed("pc052")), HI);
     expect(fixed.state.phase).toBe("review");
     expect(drafted(fixed.state)[0]).toMatchObject({ category: "diesel", amount_inr: 11000, quantity: 120, place: "Nagpur", payment_mode: "upi" });
-    expect(said(fixed.effects)).toEqual(["Diesel, gyarah hazaar rupaye, UPI, Nagpur. Theek hai?"]);
+    expect(said(fixed.effects)).toEqual(["डीज़ल, ग्यारह हज़ार रुपये, यूपीआई, नागपुर। ठीक है?"]);
     expect(saves(fixed.effects)).toEqual([]);
     // "diesel nahi toll tha" changes the category.
     const toll = step(fixed.state, say(seed("pc053")), HI);
@@ -241,7 +241,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     ];
     const asked = step(looking.state, { type: "lookup_done", rows, now: NOW }, HI);
     expect(prompt(asked.state)).toBe(
-      "Pichhli entry: Diesel, gyarah hazaar chaar sau rupaye, UPI, Nagpur. Isko Diesel, gyarah hazaar rupaye, UPI, Nagpur karein?",
+      "Pichhli entry: डीज़ल, ग्यारह हज़ार चार सौ रुपये, यूपीआई, नागपुर. Isko डीज़ल, ग्यारह हज़ार रुपये, यूपीआई, नागपुर karein?",
     );
     expect(saves(asked.effects)).toEqual([]);
     const yes = step(asked.state, say("haan"), HI);
@@ -296,7 +296,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     expect(yes.effects).toEqual([{ type: "check_duplicates", entries: drafted(review) }]);
     const dup = step(yes.state, { type: "duplicates_checked", indexes: [0] }, HI);
     expect(dup.state).toMatchObject({ phase: "asking", ask: { kind: "duplicate" } });
-    expect(prompt(dup.state)).toBe("Toll, saadhe aath sau rupaye, FASTag abhi save hua tha. Ye pehle wala hi hai?");
+    expect(prompt(dup.state)).toBe("टोल, साढ़े आठ सौ रुपये, फ़ास्टैग abhi save hua tha. Ye pehle wala hi hai?");
     expect(saves(dup.effects)).toEqual([]);
 
     // "haan" (it is the same one) → not saved again.
@@ -332,7 +332,7 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     if (trip.state.phase === "asking") expect(trip.state.chips.map((c) => c.id)).toContain("category:other");
     const other = step(trip.state, { type: "chip", id: "category:other" }, HI);
     expect(other.state.phase).toBe("review");
-    expect(prompt(other.state)).toBe("Doosra kharcha, teen hazaar rupaye. Theek hai?");
+    expect(prompt(other.state)).toBe("दूसरा खर्चा, तीन हज़ार रुपये। ठीक है?");
     expect(saves(other.effects)).toEqual([]);
     expect(confirmAndSave(other.state).save[0].entries[0]).toMatchObject({ category: "other", amount_inr: 3000 });
     // "haan" is not an answer to "trip or personal?": asked again.

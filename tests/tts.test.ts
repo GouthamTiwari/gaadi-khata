@@ -1,4 +1,5 @@
 // tts.ts with a fake speechSynthesis (tests run in Node, no window).
+import { APP_LANGS } from "@/lib/langs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   browserTtsEnv,
@@ -6,6 +7,8 @@ import {
   findVoice,
   loadVoices,
   planVoice,
+  rankVoices,
+  NO_VOICE_NOTE,
   speak,
   speechTimeoutMs,
   ttsSupported,
@@ -73,8 +76,10 @@ afterEach(() => {
 });
 
 describe("voice choice", () => {
-  it("picks by lang prefix, preferring -IN and local voices", () => {
-    expect(findVoice([EN, HI, HI_LOCAL], "hi")).toBe(HI_LOCAL);
+  it("picks by lang prefix, preferring natural-sounding voices over old offline ones", () => {
+    // "Google हिन्दी" beats the robotic offline "Microsoft Kalpana" (Task 19).
+    expect(findVoice([EN, HI_LOCAL, HI], "hi")).toBe(HI);
+    expect(findVoice([EN, HI_LOCAL], "hi")).toBe(HI_LOCAL);
     expect(findVoice([EN, { lang: "hi_IN", name: "x" }], "hi")?.name).toBe("x");
     expect(findVoice([EN], "te")).toBeNull();
   });
@@ -89,10 +94,37 @@ describe("voice choice", () => {
     expect(plan).toMatchObject({ speakLang: "hi", voice: HI, langCode: "hi-IN", teluguFallback: true });
   });
 
-  it("Hindi and English use a Hindi voice; with no voices at all the browser default for hi-IN is asked for", () => {
+  it("Hindi uses a Hindi voice; with no voices at all the browser default for hi-IN is asked for", () => {
     expect(planVoice([TE, HI], "hi").voice).toBe(HI);
-    expect(planVoice([HI], "en").speakLang).toBe("hi");
-    expect(planVoice([], "hi")).toMatchObject({ voice: null, langCode: "hi-IN", teluguFallback: false });
+    expect(planVoice([], "hi")).toMatchObject({ voice: null, langCode: "hi-IN", teluguFallback: false, noVoice: true });
+  });
+
+  it("ranks Natural/Online/Neural/Google first, then the exact locale, then the language prefix", () => {
+    const voices: VoiceLike[] = [
+      { lang: "ta-LK", name: "Tamil Sri Lanka" },
+      { lang: "ta-IN", name: "Microsoft Valluvar", localService: true },
+      { lang: "ta-IN", name: "Microsoft Pallavi Online (Natural) - Tamil (India)" },
+      { lang: "ta_LK", name: "Google தமிழ்" },
+    ];
+    expect(rankVoices(voices, "ta-IN").map((v) => v.name)).toEqual([
+      "Microsoft Pallavi Online (Natural) - Tamil (India)",
+      "Google தமிழ்",
+      "Microsoft Valluvar",
+      "Tamil Sri Lanka",
+    ]);
+    expect(rankVoices([{ lang: "bn-BD", name: "b" }, { lang: "bn-IN", name: "a" }], "bn-IN")[0].name).toBe("a");
+  });
+
+  it("every app language asks for its own BCP-47 voice; no voice sets noVoice with a note in that language", () => {
+    const BN: VoiceLike = { lang: "bn-IN", name: "Microsoft Tanishaa Online (Natural)" };
+    expect(planVoice([HI, BN], "bn")).toMatchObject({ lang: "bn", voice: BN, langCode: "bn-IN", noVoice: false });
+    expect(planVoice([HI, EN], "en")).toMatchObject({ lang: "en", voice: EN, noVoice: false });
+    for (const { code, bcp47 } of APP_LANGS) {
+      const plan = planVoice([], code);
+      expect(plan.langCode).toBe(code === "te" ? "hi-IN" : bcp47);
+      if (code !== "te") expect(plan.noVoice).toBe(true);
+      expect(NO_VOICE_NOTE[code].length).toBeGreaterThan(5);
+    }
   });
 });
 

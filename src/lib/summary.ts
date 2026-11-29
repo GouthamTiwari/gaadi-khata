@@ -1,20 +1,27 @@
-// "Aaj ka hisaab": the owner's evening summary, in romanised Hindi or Telugu.
+// "Aaj ka hisaab": the owner's evening summary, in any of the ten app
+// languages, written in that language's own script (docs/V2_CONTRACT.md §2).
 // Pure and deterministic (no I/O, no clock, no DB imports), so tests can pin
 // the exact wording and the file is safe in client code.
 //
 // Every summary comes in two forms built from the same sentences:
 // - display: amounts as Indian-format digits ("₹18,300"), full plate, for the screen.
-// - speech:  amounts in words ("atharah hazaar teen sau rupaye") and the short
-//            truck number ("Truck 4521"), so a Hindi/Telugu voice reads it naturally.
+// - speech:  amounts as the voice should say them (words in Hindi/Telugu,
+//            "18,300 টাকা" elsewhere) and the truck's short number spelled digit
+//            by digit ("चार पाँच दो एक"), never "four thousand five hundred…".
 // The spoken form is kept to about 60 words (20–30 s), see MAX_SPEECH_WORDS.
+// Sentence templates live in voice/summary-phrases.ts.
 
+import { APP_LANGS, type AppLang } from "@/lib/langs";
 import { categoryEffect, formatInr } from "@/lib/money";
-import { amountToWords } from "@/lib/parser/numbers";
-import { categoryLabel } from "@/lib/parser/questions";
 import { CATEGORIES, type Category, type EntryStatus } from "@/lib/types";
+import { lexicon } from "@/lib/voice/lexicon";
+import { spokenAmount, spokenCount, spokenNumber } from "@/lib/voice/numbers";
+import { speakCode } from "@/lib/voice/plate";
+import { SUMMARY_PHRASES, type SummaryPhrases } from "@/lib/voice/summary-phrases";
 
-export type SummaryLang = "hi" | "te";
-export const SUMMARY_LANGS: readonly SummaryLang[] = ["hi", "te"];
+/** Any app language (Task 19 widened this from "hi" | "te"). */
+export type SummaryLang = AppLang;
+export const SUMMARY_LANGS: readonly SummaryLang[] = APP_LANGS.map((l) => l.code);
 
 /** Spoken text stops adding trucks once it would go past this many words. */
 export const MAX_SPEECH_WORDS = 60;
@@ -98,94 +105,53 @@ export function shortPlate(plate: string): string {
 // Wording
 // ---------------------------------------------------------------------------
 
-/** One way of writing things: digits for the screen, words for the voice. */
+/** One way of writing things: digits for the screen, spoken forms for the voice. */
 interface Form {
   lang: SummaryLang;
-  /** A total with its currency ("₹18,300" / "atharah hazaar teen sau rupaye"). */
+  say: SummaryPhrases;
+  /** A total with its currency ("₹18,300" / "अठारह हज़ार तीन सौ रुपये"). */
   money: (n: number) => string;
-  /** A category amount, kept short ("₹11,400" / "gyarah hazaar chaar sau"). */
+  /** A category amount, kept short ("₹11,400" / "ग्यारह हज़ार चार सौ"). */
   amount: (n: number) => string;
-  /** Full plate on screen, short number when spoken. */
+  /** Full plate on screen, short number spelled digit by digit when spoken. */
   plate: (t: TruckDay) => string;
-  /** A small count as a word ("Ek", "Oka"). */
+  /** A small count ("1" on screen, "एक" / "ఒక" / "একটা" spoken). */
   count: (n: number) => string;
-}
-
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function countWord(n: number, lang: SummaryLang): string {
-  if (n === 1) return lang === "te" ? "Oka" : "Ek";
-  return capitalise(amountToWords(n, lang));
+  category: (c: Category) => string;
 }
 
 function makeForm(lang: SummaryLang, spoken: boolean): Form {
-  const rupees = lang === "te" ? "rupayalu" : "rupaye";
+  const lex = lexicon(lang);
   return {
     lang,
-    money: spoken ? (n) => `${amountToWords(n, lang)} ${rupees}` : formatInr,
-    amount: spoken ? (n) => amountToWords(n, lang) : formatInr,
-    plate: spoken ? (t) => shortPlate(t.plate) : (t) => t.plate,
-    count: spoken ? (n) => countWord(n, lang) : (n) => String(n),
+    say: SUMMARY_PHRASES[lang] ?? SUMMARY_PHRASES.hi,
+    money: spoken ? (n) => spokenAmount(n, lang) : formatInr,
+    amount: spoken ? (n) => spokenNumber(n, lang) : formatInr,
+    plate: spoken ? (t) => speakCode(shortPlate(t.plate), lang) : (t) => t.plate,
+    count: spoken ? (n) => spokenCount(n, lang) : (n) => String(n),
+    category: (c) => lex.categories[c],
   };
 }
 
-/** "4521 aur 7788" / "4521, 7788 mariyu 9900". */
-function joinList(items: string[], lang: SummaryLang): string {
-  const and = lang === "te" ? "mariyu" : "aur";
+/** "4521 और 7788" / "4521, 7788 మరియు 9900"; languages without an "and" word use commas only. */
+function joinList(items: string[], f: Form): string {
+  const lex = lexicon(f.lang);
   if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} ${and} ${items[items.length - 1]}`;
+  if (!lex.and) return items.join(lex.comma);
+  return `${items.slice(0, -1).join(lex.comma)} ${lex.and} ${items[items.length - 1]}`;
 }
-
-const intro = (f: Form) => (f.lang === "te" ? "Ivalti lekka." : "Aaj ka hisaab.");
 
 /** Sentences for one truck that spent money (or has a flag) today. */
 function truckSentences(t: TruckDay, f: Form): string[] {
-  const out: string[] = [];
-  if (f.lang === "te") {
-    out.push(
-      t.spendInr > 0
-        ? `Truck ${f.plate(t)} ivala ${f.money(t.spendInr)} kharchu chesindi.`
-        : `Truck ${f.plate(t)} ki ivala kharchu ledu.`,
-    );
-  } else {
-    out.push(
-      t.spendInr > 0
-        ? `Truck ${f.plate(t)} ne aaj ${f.money(t.spendInr)} kharch kiye.`
-        : `Truck ${f.plate(t)} ka aaj koi kharcha nahi.`,
-    );
-  }
-  if (t.topCategory) out.push(`${categoryLabel(t.topCategory.category, f.lang)} ${f.amount(t.topCategory.amountInr)}.`);
-  if (t.flagCount > 0) out.push(flagSentence(t.flagCount, f));
+  const out = [t.spendInr > 0 ? f.say.spent(f.plate(t), f.money(t.spendInr)) : f.say.none(f.plate(t), false)];
+  if (t.topCategory) out.push(f.say.top(f.category(t.topCategory.category), f.amount(t.topCategory.amountInr)));
+  if (t.flagCount > 0) out.push(f.say.flags(f.count(t.flagCount), t.flagCount));
   return out;
-}
-
-function flagSentence(n: number, f: Form): string {
-  if (f.lang === "te") return `${f.count(n)} ${n === 1 ? "entry" : "entries"} check cheyyali.`;
-  return `${f.count(n)} entry check karni ${n === 1 ? "hai" : "hain"}.`;
 }
 
 /** One sentence for every truck with nothing to report today. */
 function idleSentence(idle: TruckDay[], f: Form): string {
-  const names = joinList(idle.map(f.plate), f.lang);
-  if (f.lang === "te") return `Truck ${names} ki ivala kharchu ledu.`;
-  return `Truck ${names} ka aaj koi kharcha nahi.`;
-}
-
-function totalSentence(total: number, f: Form): string {
-  return f.lang === "te" ? `Motham kharchu ${f.money(total)}.` : `Kul kharcha ${f.money(total)}.`;
-}
-
-function noFlagsSentence(f: Form): string {
-  return f.lang === "te" ? "Check cheyyalsina entry ledu." : "Koi entry check nahi karni.";
-}
-
-function restSentence(n: number, f: Form): string {
-  if (f.lang === "te") return `Migata ${f.count(n)} truck screen lo chudandi.`;
-  return `Baaki ${f.count(n)} truck screen par dekhiye.`;
-}
-
-function noTrucksSentence(f: Form): string {
-  return f.lang === "te" ? "Truck emi levu." : "Koi truck nahi hai.";
+  return f.say.none(joinList(idle.map(f.plate), f), idle.length > 1);
 }
 
 export function countWords(text: string): number {
@@ -198,14 +164,14 @@ export function countWords(text: string): number {
  * intro → busy trucks (most spend first) → idle trucks in one sentence →
  * total (when 2+ trucks spent) → "no flags" line when nothing is flagged.
  * Busy trucks are added while the SPOKEN text stays within MAX_SPEECH_WORDS;
- * the rest are covered by "Baaki N truck screen par dekhiye".
+ * the rest are covered by "the other N trucks are on the screen".
  */
 function layout(days: TruckDay[], display: Form, speech: Form): { display: string; speech: string } {
-  const d: string[] = [intro(display)];
-  const s: string[] = [intro(speech)];
+  const d: string[] = [display.say.intro];
+  const s: string[] = [speech.say.intro];
   if (days.length === 0) {
-    d.push(noTrucksSentence(display));
-    s.push(noTrucksSentence(speech));
+    d.push(display.say.noTrucks);
+    s.push(speech.say.noTrucks);
     return { display: d.join(" "), speech: s.join(" ") };
   }
 
@@ -219,9 +185,9 @@ function layout(days: TruckDay[], display: Form, speech: Form): { display: strin
 
   // The closing sentences are always said, so reserve room for them first.
   const tail = (f: Form, left: number) => [
-    ...(left > 0 ? [restSentence(left, f)] : idle.length > 0 ? [idleSentence(idle, f)] : []),
-    ...(spenders.length >= 2 ? [totalSentence(total, f)] : []),
-    ...(totalFlags === 0 ? [noFlagsSentence(f)] : []),
+    ...(left > 0 ? [f.say.rest(f.count(left), left)] : idle.length > 0 ? [idleSentence(idle, f)] : []),
+    ...(spenders.length >= 2 ? [f.say.total(f.money(total))] : []),
+    ...(totalFlags === 0 ? [f.say.noFlags] : []),
   ];
 
   let shown = 0;
@@ -247,7 +213,12 @@ export function buildSummary(input: SummaryInput, lang: SummaryLang): Summary {
   return { lang, display, speech, wordCount: countWords(speech), trucks: days };
 }
 
-/** "hi"/"te" (any case) → that language; missing or empty → "hi"; junk → null (route answers 400). */
+/** Just the spoken summary text, for callers that only need the voice (Task 18/11). */
+export function summarySpeech(input: SummaryInput, lang: SummaryLang): string {
+  return buildSummary(input, lang).speech;
+}
+
+/** An app language code (any case) → that language; missing or empty → "hi"; junk → null (route answers 400). */
 export function parseSummaryLang(value: string | null): SummaryLang | null {
   if (value === null || value.trim() === "") return "hi";
   const v = value.trim().toLowerCase();

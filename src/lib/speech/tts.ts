@@ -3,13 +3,16 @@
 //
 // Facts this follows (TECH_NOTES §6):
 // - Voices load asynchronously: wait for `voiceschanged` before trusting getVoices().
-// - Pick a voice by `voice.lang` prefix (hi, te), never by name.
+// - Match a voice by `voice.lang` prefix; among those, rank by name quality
+//   (Task 19): "Natural"/"Online"/"Neural"/"Google" voices sound human, the old
+//   offline ones robotic. Then exact locale (hi-IN), then any India region.
 // - Windows Chrome has no Telugu voice; Edge and Android do. For Telugu without a
 //   Telugu voice we read the Hindi text with a Hindi voice and say so on screen.
 //
 // SSR-safe: nothing touches `window` at import time, and every browser object is
 // passed in through `TtsEnv` so tests can fake it. Nothing here ever throws; when
 // speech is missing the text simply stays on screen.
+import { isAppLang, langInfo, type AppLang } from "@/lib/langs";
 import type { Lang } from "@/lib/types";
 
 // Minimal shapes of the browser objects we use (real ones fit them).
@@ -66,45 +69,93 @@ export function ttsSupported(env: TtsEnv = browserTtsEnv()): boolean {
 // Voice choice (pure)
 // ---------------------------------------------------------------------------
 
-/** BCP-47 code we ask for, per spoken language. English drivers hear the Hindi read-back. */
-const LANG_CODE: Record<"hi" | "te", string> = { hi: "hi-IN", te: "te-IN" };
+const norm = (code: string) => (code ?? "").toLowerCase().replace(/_/g, "-");
+const prefixOf = (code: string) => norm(code).split("-")[0];
 
-const prefixOf = (code: string) => code.toLowerCase().replace("_", "-").split("-")[0];
+/**
+ * Names of the good-sounding voices: Edge's "Microsoft … Online (Natural)",
+ * Chrome's "Google हिन्दी", Android/macOS neural voices. The older offline
+ * Windows voices (e.g. "Microsoft Kalpana") sound robotic, so these come first.
+ */
+const NATURAL_NAME = /natural|online|neural|google|premium|enhanced/i;
 
-/** Best voice whose lang starts with `prefix`: India region first, then local, then default. */
+/** Higher is better: natural name, then exact locale (hi-IN), then any India region, local, default. */
+export function voiceScore(v: VoiceLike, bcp47: string): number {
+  const lang = norm(v.lang);
+  return (
+    (NATURAL_NAME.test(v.name ?? "") ? 16 : 0) +
+    (lang === norm(bcp47) ? 8 : 0) +
+    (lang.endsWith("-in") ? 4 : 0) +
+    (v.localService ? 2 : 0) +
+    (v.default ? 1 : 0)
+  );
+}
+
+/** Voices for `bcp47`'s language (matched by prefix), best first. */
+export function rankVoices(voices: readonly VoiceLike[], bcp47: string): VoiceLike[] {
+  const prefix = prefixOf(bcp47);
+  return voices
+    .filter((v) => prefixOf(v.lang) === prefix)
+    .map((v, i) => ({ v, i, s: voiceScore(v, bcp47) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.v);
+}
+
+/** Best voice whose lang starts with `prefix` ("hi", or a full tag like "hi-IN"). */
 export function findVoice(voices: readonly VoiceLike[], prefix: string): VoiceLike | null {
-  const matching = voices.filter((v) => prefixOf(v.lang ?? "") === prefix);
-  if (!matching.length) return null;
-  const score = (v: VoiceLike) =>
-    (v.lang.toLowerCase().replace("_", "-").endsWith("-in") ? 4 : 0) + (v.localService ? 2 : 0) + (v.default ? 1 : 0);
-  return [...matching].sort((a, b) => score(b) - score(a))[0];
+  const tag = prefix.includes("-") || prefix.includes("_") ? prefix : `${prefix}-IN`;
+  return rankVoices(voices, tag)[0] ?? null;
 }
 
 export interface VoicePlan {
-  /** Language of the text we will actually speak. */
+  /** Language the voice speaks (one of the ten). */
+  lang: AppLang;
+  /** Legacy dialogue language (Task 08 builds its lines in "hi" or "te"). */
   speakLang: "hi" | "te";
-  /** Chosen voice, or null to let the browser use its default for `lang`. */
+  /** Chosen voice, or null to let the browser use its default for `langCode`. */
   voice: VoiceLike | null;
   /** BCP-47 code set on the utterance. */
   langCode: string;
   /** True when Telugu was wanted but no Telugu voice exists, so Hindi is used. */
   teluguFallback: boolean;
+  /** True when this device has no voice at all for the language (show NO_VOICE_NOTE). */
+  noVoice: boolean;
 }
 
+const toAppLang = (lang: Lang | AppLang): AppLang => (isAppLang(lang) ? lang : "hi");
+
 /**
- * te → a te voice if present, else Hindi (with `teluguFallback`).
- * hi / en → a hi voice (or the browser default for hi-IN).
+ * The best installed voice for `lang`. Telugu with no Telugu voice reads the
+ * Hindi text with a Hindi voice (Task 07 behaviour, `teluguFallback`). Any
+ * other language with no voice keeps its BCP-47 code (the browser may still
+ * manage) and sets `noVoice` so the screen can say so.
  */
-export function planVoice(voices: readonly VoiceLike[], lang: Lang): VoicePlan {
-  if (lang === "te") {
-    const te = findVoice(voices, "te");
-    if (te) return { speakLang: "te", voice: te, langCode: te.lang || LANG_CODE.te, teluguFallback: false };
-    const hi = findVoice(voices, "hi");
-    return { speakLang: "hi", voice: hi, langCode: hi?.lang || LANG_CODE.hi, teluguFallback: true };
+export function planVoice(voices: readonly VoiceLike[], lang: Lang | AppLang): VoicePlan {
+  const want = toAppLang(lang);
+  const bcp47 = langInfo(want).bcp47;
+  const best = rankVoices(voices, bcp47)[0] ?? null;
+  const legacy = want === "te" ? "te" : "hi";
+  if (best) return { lang: want, speakLang: legacy, voice: best, langCode: best.lang || bcp47, teluguFallback: false, noVoice: false };
+  if (want === "te") {
+    const hi = rankVoices(voices, "hi-IN")[0] ?? null;
+    return { lang: "hi", speakLang: "hi", voice: hi, langCode: hi?.lang || "hi-IN", teluguFallback: true, noVoice: false };
   }
-  const hi = findVoice(voices, "hi");
-  return { speakLang: "hi", voice: hi, langCode: hi?.lang || LANG_CODE.hi, teluguFallback: false };
+  return { lang: want, speakLang: legacy, voice: null, langCode: bcp47, teluguFallback: false, noVoice: true };
 }
+
+/** Shown (in the chosen language) when the device has no voice for it. */
+export const NO_VOICE_NOTE: Record<AppLang, string> = {
+  hi: "इस फ़ोन में हिंदी आवाज़ नहीं है, कृपया लिखा हुआ पढ़िए",
+  bn: "এই ফোনে বাংলা ভয়েস নেই, লেখাটা পড়ে নিন",
+  mr: "या फोनमध्ये मराठी आवाज नाही, कृपया लिहिलेले वाचा",
+  te: "ఈ ఫోన్‌లో తెలుగు వాయిస్ లేదు, రాసింది చదవండి",
+  ta: "இந்த போனில் தமிழ் குரல் இல்லை, எழுத்தைப் படியுங்கள்",
+  gu: "આ ફોનમાં ગુજરાતી અવાજ નથી, કૃપા કરીને લખાણ વાંચો",
+  ur: "اس فون میں اردو آواز نہیں ہے، براہ کرم لکھا ہوا پڑھیں",
+  kn: "ಈ ಫೋನ್‌ನಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಇಲ್ಲ, ದಯವಿಟ್ಟು ಬರಹ ಓದಿ",
+  ml: "ഈ ഫോണിൽ മലയാളം ശബ്ദമില്ല, എഴുതിയത് വായിക്കൂ",
+  en: "No English voice on this device; please read the text",
+};
 
 /** Bilingual note shown when Telugu is read in Hindi. */
 export const TELUGU_FALLBACK_NOTE = {
@@ -167,6 +218,8 @@ export type SpeakOutcome = "spoken" | "error" | "timeout" | "unsupported" | "can
 
 export interface SpeakResult {
   outcome: SpeakOutcome;
+  /** Who spoke: the browser voice (default) or ElevenLabs via /api/tts (see natural.ts). */
+  provider?: "browser" | "elevenlabs";
   /** The plan used (null when speech is unsupported). */
   plan: VoicePlan | null;
 }
@@ -181,12 +234,30 @@ export interface SpeakText {
 /** Bumped on every speak/cancel so an older speak() settles as `cancelled`. */
 let generation = 0;
 let settleCurrent: ((outcome: SpeakOutcome) => void) | null = null;
+/** Extra stoppers (natural.ts registers its <audio> player), run by cancelSpeech. */
+const cancelHooks = new Set<() => void>();
+
+/** Lets another player (ElevenLabs audio) stop whenever cancelSpeech() is called. Returns an unregister function. */
+export function onCancelSpeech(hook: () => void): () => void {
+  cancelHooks.add(hook);
+  return () => cancelHooks.delete(hook);
+}
+
+/** Old screens pass Lang "en" with the Hindi read-back: Devanagari text needs a Hindi voice. */
+const DEVANAGARI = /[ऀ-ॿ]/;
 
 /** Stops whatever is being said now. Safe to call when nothing is speaking or speech is missing. */
 export function cancelSpeech(env: TtsEnv = browserTtsEnv()): void {
   generation += 1;
   settleCurrent?.("cancelled");
   settleCurrent = null;
+  for (const hook of [...cancelHooks]) {
+    try {
+      hook();
+    } catch {
+      // A stopper must never break cancel.
+    }
+  }
   try {
     env.synth?.cancel();
   } catch {
@@ -209,7 +280,7 @@ export interface SpeakOptions {
  * out, or was cancelled by a newer speak/cancel). Never rejects, never throws.
  * Any speech already playing is cancelled first.
  */
-export async function speak(what: SpeakText | string, lang: Lang, options: SpeakOptions = {}): Promise<SpeakResult> {
+export async function speak(what: SpeakText | string, lang: Lang | AppLang, options: SpeakOptions = {}): Promise<SpeakResult> {
   const env = options.env ?? browserTtsEnv();
   const input: SpeakText = typeof what === "string" ? { text: what } : what;
   cancelSpeech(env);
@@ -220,7 +291,7 @@ export async function speak(what: SpeakText | string, lang: Lang, options: Speak
   // A newer speak() or cancel() happened while voices were loading.
   if (mine !== generation) return { outcome: "cancelled", plan: null };
 
-  const plan = planVoice(voices, lang);
+  const plan = planVoice(voices, lang === "en" && DEVANAGARI.test(input.text) ? "hi" : lang);
   const text = plan.teluguFallback && input.hindiFallback ? input.hindiFallback : input.text;
 
   return new Promise<SpeakResult>((resolve) => {
@@ -230,7 +301,7 @@ export async function speak(what: SpeakText | string, lang: Lang, options: Speak
       settled = true;
       clearTimeout(timer);
       if (settleCurrent === finish) settleCurrent = null;
-      resolve({ outcome, plan });
+      resolve({ outcome, plan, provider: "browser" });
     };
     const timer = setTimeout(() => finish("timeout"), options.timeoutMs ?? speechTimeoutMs(text));
     settleCurrent = finish;

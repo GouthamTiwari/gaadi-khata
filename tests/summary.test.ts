@@ -8,6 +8,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET as getSummary } from "@/app/api/summary/route";
 import { closeDb, getDb } from "@/lib/db";
+import { APP_LANGS } from "@/lib/langs";
 import { insertConfirmedEntries, listTrucks } from "@/lib/repo";
 import {
   buildSummary,
@@ -43,8 +44,8 @@ describe("buildSummary (Hindi)", () => {
   it("names the truck, the total in Indian format and the flag count", () => {
     const s = buildSummary(seedPlusTwo(), "hi");
     expect(s.display).toBe(
-      "Aaj ka hisaab. Truck TS08 UA 4521 ne aaj ₹18,300 kharch kiye. Diesel ₹11,400. " +
-        "1 entry check karni hai. Truck AP39 TB 7788 ka aaj koi kharcha nahi.",
+      "आज का हिसाब। ट्रक TS08 UA 4521 ने आज ₹18,300 खर्च किए। डीज़ल ₹11,400। " +
+        "1 एंट्री चेक करनी है। ट्रक AP39 TB 7788 का आज कोई खर्चा नहीं।",
     );
     expect(s.display).toContain("4521");
     expect(s.display).toContain("₹18,300");
@@ -53,8 +54,8 @@ describe("buildSummary (Hindi)", () => {
   it("speaks amounts in words and the short truck number", () => {
     const s = buildSummary(seedPlusTwo(), "hi");
     expect(s.speech).toBe(
-      "Aaj ka hisaab. Truck 4521 ne aaj atharah hazaar teen sau rupaye kharch kiye. " +
-        "Diesel gyarah hazaar chaar sau. Ek entry check karni hai. Truck 7788 ka aaj koi kharcha nahi.",
+      "आज का हिसाब। ट्रक चार पाँच दो एक ने आज अठारह हज़ार तीन सौ रुपये खर्च किए। " +
+        "डीज़ल ग्यारह हज़ार चार सौ। एक एंट्री चेक करनी है। ट्रक सात सात आठ आठ का आज कोई खर्चा नहीं।",
     );
     expect(s.speech).not.toMatch(/₹|\d{1,3},\d/);
     expect(s.wordCount).toBe(countWords(s.speech));
@@ -68,29 +69,29 @@ describe("buildSummary (Hindi)", () => {
     const s = buildSummary({ trucks: TRUCKS, entries: [b, c, a], flaggedEntryIds: [b.id, c.id] }, "hi");
     // Most spend first, then the total.
     expect(s.display).toBe(
-      "Aaj ka hisaab. Truck TS08 UA 4521 ne aaj ₹11,400 kharch kiye. Diesel ₹11,400. " +
-        "Truck AP39 TB 7788 ne aaj ₹1,700 kharch kiye. Toll ₹1,700. 2 entry check karni hain. Kul kharcha ₹13,100.",
+      "आज का हिसाब। ट्रक TS08 UA 4521 ने आज ₹11,400 खर्च किए। डीज़ल ₹11,400। " +
+        "ट्रक AP39 TB 7788 ने आज ₹1,700 खर्च किए। टोल ₹1,700। 2 एंट्री चेक करनी हैं। कुल खर्चा ₹13,100।",
     );
-    expect(s.speech).toContain("Do entry check karni hain.");
-    expect(s.speech).toContain("Kul kharcha terah hazaar ek sau rupaye.");
+    expect(s.speech).toContain("दो एंट्री चेक करनी हैं।");
+    expect(s.speech).toContain("कुल खर्चा तेरह हज़ार एक सौ रुपये।");
   });
 
   it("says all is well when nothing is flagged", () => {
     const s = buildSummary({ ...seedPlusTwo(), flaggedEntryIds: [] }, "hi");
-    expect(s.display.endsWith("Koi entry check nahi karni.")).toBe(true);
+    expect(s.display.endsWith("कोई एंट्री चेक नहीं करनी।")).toBe(true);
   });
 
   it("handles a day with no spends", () => {
     const s = buildSummary({ trucks: TRUCKS, entries: [], flaggedEntryIds: [] }, "hi");
     expect(s.display).toBe(
-      "Aaj ka hisaab. Truck TS08 UA 4521 aur AP39 TB 7788 ka aaj koi kharcha nahi. Koi entry check nahi karni.",
+      "आज का हिसाब। ट्रक TS08 UA 4521 और AP39 TB 7788 का आज कोई खर्चा नहीं। कोई एंट्री चेक नहीं करनी।",
     );
-    expect(s.speech).toBe("Aaj ka hisaab. Truck 4521 aur 7788 ka aaj koi kharcha nahi. Koi entry check nahi karni.");
+    expect(s.speech).toBe("आज का हिसाब। ट्रक चार पाँच दो एक और सात सात आठ आठ का आज कोई खर्चा नहीं। कोई एंट्री चेक नहीं करनी।");
   });
 
   it("handles no trucks at all", () => {
     expect(buildSummary({ trucks: [], entries: [], flaggedEntryIds: [] }, "hi").display).toBe(
-      "Aaj ka hisaab. Koi truck nahi hai.",
+      "आज का हिसाब। कोई ट्रक नहीं है।",
     );
   });
 });
@@ -103,12 +104,12 @@ describe("buildSummary (Telugu)", () => {
     expect(te.display).not.toBe(hi.display);
     expect(te.speech).not.toBe(hi.speech);
     expect(te.display).toBe(
-      "Ivalti lekka. Truck TS08 UA 4521 ivala ₹18,300 kharchu chesindi. Diesel ₹11,400. " +
-        "1 entry check cheyyali. Truck AP39 TB 7788 ki ivala kharchu ledu.",
+      "ఈరోజు లెక్క. ట్రక్ TS08 UA 4521 ఈరోజు ₹18,300 ఖర్చు చేసింది. డీజిల్ ₹11,400. " +
+        "1 ఎంట్రీ చెక్ చేయాలి. ట్రక్ AP39 TB 7788 కి ఈరోజు ఖర్చు లేదు.",
     );
     expect(te.speech).toBe(
-      "Ivalti lekka. Truck 4521 ivala paddenimidi vela moodu vandalu rupayalu kharchu chesindi. " +
-        "Diesel padakondu vela naalugu vandalu. Oka entry check cheyyali. Truck 7788 ki ivala kharchu ledu.",
+      "ఈరోజు లెక్క. ట్రక్ నాలుగు ఐదు రెండు ఒకటి ఈరోజు పద్దెనిమిది వేల మూడు వందల రూపాయలు ఖర్చు చేసింది. " +
+        "డీజిల్ పదకొండు వేల నాలుగు వందలు. ఒక ఎంట్రీ చెక్ చేయాలి. ట్రక్ ఏడు ఏడు ఎనిమిది ఎనిమిది కి ఈరోజు ఖర్చు లేదు.",
     );
     expect(te.wordCount).toBeLessThanOrEqual(MAX_SPEECH_WORDS);
   });
@@ -146,12 +147,19 @@ describe("word budget", () => {
       entry({ truck_id: t.id, category: "diesel", amount_inr: 12345 + i * 1000 }),
       entry({ truck_id: t.id, category: "toll", amount_inr: 777 }),
     ]);
-    for (const lang of ["hi", "te"] as const) {
+    const rest = { hi: /बाकी (\S+) ट्रक स्क्रीन पर देखिए।/, te: /మిగతా (\S+) ట్రక్కులు స్క్రీన్ మీద చూడండి\./, ta: /மீதி (\S+) லாரிகளைத் திரையில் பாருங்கள்\./ };
+    for (const lang of ["hi", "te", "ta"] as const) {
       const s: Summary = buildSummary({ trucks, entries, flaggedEntryIds: [entries[0].id] }, lang);
       expect(s.wordCount).toBeLessThanOrEqual(MAX_SPEECH_WORDS);
-      expect(s.speech).toMatch(lang === "hi" ? /Baaki \S+ truck screen par dekhiye\./ : /Migata \S+ truck screen lo chudandi\./);
-      // The screen text drops the same trucks, so both forms say the same thing.
-      expect(s.display).toMatch(lang === "hi" ? /Baaki \d+ truck screen par dekhiye\./ : /Migata \d+ truck screen lo chudandi\./);
+      expect(s.speech).toMatch(rest[lang]);
+      // The screen text drops the same trucks, so both forms say the same thing (digits on screen).
+      expect(s.display.match(rest[lang])?.[1]).toMatch(/^\d+$/);
+    }
+    // Every language stays inside the budget and never reads a plate as a number.
+    for (const { code } of APP_LANGS) {
+      const s = buildSummary({ trucks, entries, flaggedEntryIds: [] }, code);
+      expect(s.wordCount).toBeLessThanOrEqual(MAX_SPEECH_WORDS);
+      expect(s.speech).not.toMatch(/1077|1,077/);
     }
   });
 });
@@ -166,7 +174,8 @@ describe("helpers", () => {
     expect(parseSummaryLang(null)).toBe("hi");
     expect(parseSummaryLang("")).toBe("hi");
     expect(parseSummaryLang("TE")).toBe("te");
-    expect(parseSummaryLang("en")).toBeNull();
+    expect(parseSummaryLang("ta")).toBe("ta");
+    expect(parseSummaryLang("en")).toBe("en");
     expect(parseSummaryLang("xx")).toBeNull();
   });
 });
@@ -222,8 +231,8 @@ describe("GET /api/summary", () => {
     expect(body.lang).toBe("hi");
     expect(body.display).toContain("TS08 UA 4521");
     expect(body.display).toContain("₹18,300");
-    expect(body.display).toContain("1 entry check karni hai");
-    expect(body.speech).toContain("Ek entry check karni hai");
+    expect(body.display).toContain("1 एंट्री चेक करनी है");
+    expect(body.speech).toContain("एक एंट्री चेक करनी है");
     expect(body.wordCount).toBeLessThanOrEqual(MAX_SPEECH_WORDS);
 
     const te = await summaryJson("?lang=te");

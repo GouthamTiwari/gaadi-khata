@@ -162,6 +162,9 @@ describe("language-code mapping", () => {
     expect(toSpeechLang("hi")).toBe("hi-IN");
     expect(toSpeechLang("te")).toBe("te-IN");
     expect(toSpeechLang("en")).toBe("en-IN");
+    // Task 19: all ten app languages.
+    const tags = ["hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "en"].map((l) => toSpeechLang(l as never));
+    expect(tags).toEqual(["hi-IN", "bn-IN", "mr-IN", "te-IN", "ta-IN", "gu-IN", "ur-IN", "kn-IN", "ml-IN", "en-IN"]);
   });
 
   it("falls back to hi-IN for an unknown value", () => {
@@ -173,7 +176,9 @@ describe("language-code mapping", () => {
     expect(fromSpeechLang("te-in")).toBe("te");
     expect(fromSpeechLang("en_IN")).toBe("en");
     expect(fromSpeechLang("TE")).toBe("te");
-    expect(fromSpeechLang("ta-IN")).toBeNull();
+    expect(fromSpeechLang("ta-IN")).toBe("ta");
+    expect(fromSpeechLang("ur_in")).toBe("ur");
+    expect(fromSpeechLang("fr-FR")).toBeNull();
     expect(fromSpeechLang("")).toBeNull();
   });
 
