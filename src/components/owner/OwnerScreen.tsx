@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LedgerTable from "@/components/owner/LedgerTable";
+import SettlePanel from "@/components/owner/SettlePanel";
+import SummaryButton from "@/components/owner/SummaryButton";
 import TruckCard from "@/components/owner/TruckCard";
 import type { OwnerEntry, OwnerTruck } from "@/lib/owner-data";
 
@@ -102,7 +104,6 @@ export default function OwnerScreen() {
           <p className="text-base text-neutral-800">Trucks, ledger and flags / ट्रक, हिसाब और जाँच</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Task 10 slot: <SummaryButton /> ("Aaj ka hisaab") goes here. */}
           {/* Task 11 slot: <DemoButton /> ("Play demo" / "Reset demo data") goes here. */}
           <Link
             href="/"
@@ -112,6 +113,9 @@ export default function OwnerScreen() {
           </Link>
         </div>
       </header>
+
+      {/* Full width under the header: the summary text needs room at 360 px. */}
+      <SummaryButton />
 
       <RefreshStatus feed={feed} failed={failed} onRetry={() => void refresh()} />
 
@@ -130,7 +134,7 @@ export default function OwnerScreen() {
                   truck={t}
                   selected={truckFilter === t.truck.id}
                   onToggleSelect={toggleTruck}
-                  // Task 10 slot: footer={<SettlePanel truck={t} onSettled={refresh} />}
+                  footer={<SettlePanel truck={t} onSettled={() => void refresh()} />}
                 />
               ))}
             </div>
