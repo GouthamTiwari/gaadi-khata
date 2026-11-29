@@ -25,3 +25,8 @@ export function isAppLang(value: unknown): value is AppLang {
 export function langInfo(code: AppLang) {
   return APP_LANGS.find((l) => l.code === code) ?? APP_LANGS[0];
 }
+
+/** Text direction for a language: Urdu is right-to-left, the rest left-to-right. */
+export function dirFor(code: AppLang): "rtl" | "ltr" {
+  return langInfo(code).rtl ? "rtl" : "ltr";
+}

@@ -1,21 +1,171 @@
 @import "tailwindcss";
 
-/* High-contrast base colours; the app is used outdoors on cheap phones. */
+/*
+ * Gaadi Khata design tokens (docs/V2_CONTRACT.md §4): Goutham's six-colour
+ * palette plus Apple's dark-mode status colours. Components use them through
+ * Tailwind classes such as bg-gk-ink, text-gk-subtle, border-gk-muted.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #111111;
+  --gk-ink: #06141b; /* page background */
+  --gk-surface: #11212d; /* cards, sheets, tab bar */
+  --gk-raised: #253745; /* raised controls, selected chips, inputs */
+  --gk-muted: #4a5c6a; /* separators, disabled */
+  --gk-subtle: #9ba8ab; /* secondary text, icons */
+  --gk-text: #ccd0ce; /* primary text, primary button fill */
+  --gk-green: #30d158; /* saved */
+  --gk-yellow: #ffd60a; /* check this */
+  --gk-red: #ff453a; /* flag, destructive */
+
+  /* The old v1 screens (/driver, /owner) are still light until Task 18 restyles
+     them, so the page colours only turn dark on screens built with <Screen>. */
+  --gk-page-bg: #ffffff;
+  --gk-page-fg: #111111;
+
+  --gk-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui,
+    "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali",
+    "Noto Sans Telugu", "Noto Sans Tamil", "Noto Sans Gujarati", "Noto Sans Kannada",
+    "Noto Sans Malayalam", "Nirmala UI", "Mangal", "Vrinda", "Gautami", "Latha", "Shruti",
+    "Tunga", "Kartika", sans-serif;
+  /* Urdu reads best in Nastaliq; Naskh and Segoe UI are the fallbacks. */
+  --gk-font-urdu:
+    "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic",
+    "Segoe UI", -apple-system, system-ui, sans-serif;
+}
+
+/* Any page that renders a .gk-screen gets the dark palette edge to edge
+   (including overscroll), without touching the old light screens. */
+:root:has(.gk-screen) {
+  --gk-page-bg: var(--gk-ink);
+  --gk-page-fg: var(--gk-text);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-gk-ink: var(--gk-ink);
+  --color-gk-surface: var(--gk-surface);
+  --color-gk-raised: var(--gk-raised);
+  --color-gk-muted: var(--gk-muted);
+  --color-gk-subtle: var(--gk-subtle);
+  --color-gk-text: var(--gk-text);
+  --color-gk-green: var(--gk-green);
+  --color-gk-yellow: var(--gk-yellow);
+  --color-gk-red: var(--gk-red);
+
+  /* Apple-style type scale: large title 34, body 17, caption 13. */
+  --text-large-title: 2.125rem;
+  --text-large-title--line-height: 1.2;
+  --text-large-title--letter-spacing: -0.01em;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.25;
+  --text-title2: 1.375rem;
+  --text-title2--line-height: 1.3;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.45;
+  --text-callout: 0.9375rem;
+  --text-callout--line-height: 1.4;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.35;
+
+  --radius-gk-control: 14px;
+  --radius-gk-card: 22px;
+  --radius-gk-sheet: 28px;
+
+  --shadow-gk-soft: 0 10px 30px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 255 255 / 0.03) inset;
+
+  /* iOS-like "spring" curve for 150–300 ms transitions. */
+  --ease-gk-spring: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-gk-sheet-in: gk-sheet-in 280ms var(--ease-gk-spring);
+  --animate-gk-fade-in: gk-fade-in 200ms ease-out;
+  --animate-gk-pulse: gk-pulse 1.4s ease-out infinite;
+  --animate-gk-spin: gk-spin 0.9s linear infinite;
+}
+
+@keyframes gk-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes gk-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mic ring while listening (Task 18 uses animate-gk-pulse on the mic). */
+@keyframes gk-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(204 208 206 / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 28px rgb(204 208 206 / 0);
+  }
+}
+
+@keyframes gk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+html {
+  background: var(--gk-page-bg);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  /* System fonts with Devanagari and Telugu coverage; no web-font download needed offline. */
-  font-family:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari",
-    "Nirmala UI", "Mangal", "Gautami", sans-serif;
+  background: var(--gk-page-bg);
+  color: var(--gk-page-fg);
+  font-family: var(--gk-font);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:lang(ur) {
+  font-family: var(--gk-font-urdu);
+}
+
+/* Nastaliq has tall ascenders and descenders; give it room so lines don't clip. */
+.gk-screen:lang(ur) {
+  line-height: 1.9;
+}
+
+/* One clear focus ring for keyboard users, on every control. */
+.gk-screen :focus-visible {
+  outline: 3px solid var(--gk-text);
+  outline-offset: 2px;
+}
+
+.gk-screen ::selection {
+  background: rgb(204 208 206 / 0.3);
+}
+
+/* Native <dialog> backdrop for the bottom sheet. */
+dialog.gk-sheet::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+/* Every animation and transition off for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
