@@ -39,6 +39,10 @@ import { speakNatural } from "@/lib/speech/natural";
 import { questionSpeech } from "@/lib/voice";
 import type { AppLang } from "@/lib/langs";
 import { idleReason, spokenLine } from "./speech";
+import { isEcho } from "./echo";
+
+/** Pause between the app finishing a sentence and the mic opening for the answer. */
+const ECHO_GAP_MS = 350;
 import { type ConfirmStep } from "@/components/driver/ConfirmBar";
 import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
@@ -139,6 +143,8 @@ export default function DriverScreen() {
   const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
   // Optional ElevenLabs Scribe: when on, the recorded clip is re-transcribed for mixed-language speech.
   const scribeOn = useRef(false);
+  // ElevenLabs speaks (server-side voice): the phone's own voice list does not matter then.
+  const [naturalVoice, setNaturalVoice] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // The dialogue (src/lib/dialogue.ts) and what the screen is doing for it right now.
   const [dlg, setDlgState] = useState<DialogueState>(INITIAL_STATE);
@@ -169,6 +175,10 @@ export default function DriverScreen() {
     opSeq: number;
     /** Bumped for every spoken line; "listen afterwards" only for the newest one. */
     sayToken: number;
+    /** The app's last spoken line, to recognise its own voice leaking back into the mic. */
+    lastSpoken: string | null;
+    /** One quiet re-listen per question after an echo; a second echo counts as silence. */
+    echoRetried: boolean;
     /** Voice plan per language (voices load once). undefined = not looked up yet. */
     plans: Partial<Record<AppLang, VoicePlan | null>>;
   }>({
@@ -185,6 +195,8 @@ export default function DriverScreen() {
     dlg: INITIAL_STATE,
     opSeq: 0,
     sayToken: 0,
+    lastSpoken: null,
+    echoRetried: false,
     plans: {},
   });
 
@@ -205,7 +217,8 @@ export default function DriverScreen() {
     const controller = new AbortController();
     fetch("/api/config", { signal: controller.signal, cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { aiEnabled?: unknown; sttProvider?: unknown } | null) => {
+      .then((data: { aiEnabled?: unknown; sttProvider?: unknown; ttsProvider?: unknown } | null) => {
+        setNaturalVoice(data?.ttsProvider === "elevenlabs");
         if (typeof data?.aiEnabled === "boolean") setAiEnabled(data.aiEnabled);
         scribeOn.current = data?.sttProvider === "elevenlabs";
       })
@@ -409,12 +422,18 @@ export default function DriverScreen() {
     async (text: string, listen: boolean) => {
       const s = session.current;
       const token = ++s.sayToken;
+      s.lastSpoken = text;
+      s.echoRetried = false;
       if (listen) setUiStep("speaking");
       // ElevenLabs when the server has it on, else the phone's voice (speakNatural falls back).
       const res = await speakNatural(text, appLang);
       // Cancelled (a tap, the mic, a newer line): stop here.
       if (res.outcome === "cancelled" || token !== s.sayToken) return;
-      if (listen) listenForAnswer();
+      if (!listen) return;
+      // Let the speaker's tail fade before the mic opens, so it does not hear itself.
+      await new Promise((resolve) => setTimeout(resolve, ECHO_GAP_MS));
+      if (token !== s.sayToken) return;
+      listenForAnswer();
     },
     [appLang, listenForAnswer],
   );
@@ -591,7 +610,18 @@ export default function DriverScreen() {
       if (!isWaitingForDriver(session.current.dlg)) return;
       if (result.outcome === "ok" || (result.outcome === "noisy" && result.transcript)) {
         // Judge the whole reply, including words still being guessed when listening stopped.
-        answer(finalReplyText(result.transcript, session.current.replyHeard));
+        const reply = finalReplyText(result.transcript, session.current.replyHeard);
+        // The app's own question leaking back from the speaker is not an answer.
+        if (isEcho(reply, session.current.lastSpoken)) {
+          if (!session.current.echoRetried) {
+            session.current.echoRetried = true;
+            listenForAnswer();
+          } else {
+            setUiStep("waiting");
+          }
+          return;
+        }
+        answer(reply);
         return;
       }
       setUiStep("waiting");
@@ -604,7 +634,7 @@ export default function DriverScreen() {
       // The sheet already offers ✓ / ✗, chips and a keyboard button, so only say why voice stopped.
       if (VOICE_NOTICES[result.outcome].offerTyping) setNotice({ kind: result.outcome });
     },
-    [answer, dispatch],
+    [answer, dispatch, listenForAnswer],
   );
 
   // ---- the seam -------------------------------------------------------------
@@ -919,6 +949,7 @@ export default function DriverScreen() {
         plan={voicePlan}
         lang={lang}
         appLang={appLang}
+        naturalVoice={naturalVoice}
         spoken={spoken}
         lastHeard={lastHeard}
         understanding={understanding}

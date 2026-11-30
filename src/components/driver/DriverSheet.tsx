@@ -37,6 +37,8 @@ export type Outcome =
   | { kind: "discarded" };
 
 interface DriverSheetProps {
+  /** The server speaks with ElevenLabs: no "this phone has no voice" notes. */
+  naturalVoice?: boolean;
   open: boolean;
   /** Close is offered only when nothing waits for the driver. */
   closable: boolean;
@@ -140,9 +142,10 @@ function shownText(prompt: Prompt, lang: Lang, spoken: string | null = null): st
 
 function DialogueBody(props: DriverSheetProps) {
   const { t } = useLang();
-  const { dlg, uiStep, plan, lang, appLang, spoken, onYes, onNo, onChip } = props;
-  const voiceNote =
-    plan === null
+  const { dlg, uiStep, plan, lang, appLang, spoken, onYes, onNo, onChip, naturalVoice } = props;
+  const voiceNote = naturalVoice
+    ? null
+    : plan === null
       ? t("voice.noReadAloud")
       : plan.noVoice
         ? NO_VOICE_NOTE[appLang]

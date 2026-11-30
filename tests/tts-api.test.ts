@@ -93,7 +93,7 @@ describe("POST /api/tts", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain(`/v1/text-to-speech/${DEFAULT_VOICE_ID}`);
     expect((init.headers as Record<string, string>)["xi-api-key"]).toBe(KEY);
-    expect(JSON.parse(String(init.body))).toEqual({ text: body.text, model_id: "eleven_v4", language_code: "te" });
+    expect(JSON.parse(String(init.body))).toEqual({ text: body.text, model_id: "eleven_v4_turbo", language_code: "te" });
   });
 
   it("an 8 s timeout → 504 tts_timeout (the client then uses the browser voice)", async () => {
@@ -134,9 +134,10 @@ describe("POST /api/tts", () => {
   });
 
   it("model choice: v4 by default, a known override only for languages it speaks", () => {
-    expect(chooseModel("ml")).toBe("eleven_v4");
+    expect(chooseModel("ml")).toBe("eleven_v4_turbo");
+    expect(chooseModel("hi")).toBe("eleven_flash_v2_5");
     expect(chooseModel("hi", "eleven_flash_v2_5")).toBe("eleven_flash_v2_5");
-    expect(chooseModel("te", "eleven_flash_v2_5")).toBe("eleven_v4");
+    expect(chooseModel("te", "eleven_flash_v2_5")).toBe("eleven_v4_turbo");
     expect(chooseModel("te", "eleven_v5_future")).toBe("eleven_v5_future");
     expect(requestBody("x", "hi", "eleven_multilingual_v2")).toEqual({ text: "x", model_id: "eleven_multilingual_v2" });
   });

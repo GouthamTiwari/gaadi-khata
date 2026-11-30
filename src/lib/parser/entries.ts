@@ -263,6 +263,16 @@ function mergeAmountsWithCategories(segments: Segment[], kinds: Kind[], drafts: 
   segments.forEach((s, idx) => {
     if (kinds[idx] !== "amount") return;
     const c = neighbour(kinds, idx, (k) => kinds[k] === "category");
+    // "40 litre diesel, 2,000 cash, 2,000 UPI": one spend paid two ways. A bare amount that
+    // names its own payment takes the category of the entry just before it (amber, so the
+    // read-back is checked) instead of asking "what was it for?".
+    const paidSplit = c === null && !s.personal && s.payment ? nearestDraft(drafts, idx, (d) => d.seg < idx) : null;
+    if (paidSplit) {
+      const inherited: CategoryPick = { value: paidSplit.entry.category, pos: s.amounts[0].span.start, confidence: 0.75 };
+      pairWithin(s, [s], [inherited], s.amounts, drafts, pending);
+      kinds[idx] = "entry";
+      return;
+    }
     if (c === null) {
       if (s.personal) pending.push({ type: "personal_or_trip", amount: s.amounts[0].value });
       else pending.push({ type: "missing_category", amount: s.amounts[0].value });

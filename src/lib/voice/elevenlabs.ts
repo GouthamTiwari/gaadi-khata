@@ -46,24 +46,23 @@ export const MODEL_LANGS: Record<string, readonly AppLang[]> = {
 };
 
 /**
- * Default model per language: Eleven v4, ElevenLabs' current flagship, for all
- * ten. It is the newest family that lists every one of our languages (v3 does
- * too; Multilingual v2 and Flash v2.5 only have Hindi, Tamil and English), and
- * one model for all ten keeps the same voice character whichever language the
- * driver picks. ELEVENLABS_MODEL_ID overrides it (e.g. eleven_v3 or
- * eleven_flash_v2_5 for lower latency in hi/ta/en).
+ * Default model per language, chosen for speed: the driver waits for every
+ * read-back. Measured on 30 Nov 2026 for one Hindi sentence: eleven_v4 3.6 s,
+ * eleven_v4_turbo 1.4 s, eleven_flash_v2_5 0.4 s. Flash v2.5 only speaks Hindi,
+ * Tamil and English, so the other seven use v4 turbo. ELEVENLABS_MODEL_ID
+ * overrides it (e.g. eleven_v4 for the richest, slowest voice).
  */
 export const DEFAULT_MODEL: Record<AppLang, string> = {
-  hi: "eleven_v4",
-  bn: "eleven_v4",
-  mr: "eleven_v4",
-  te: "eleven_v4",
-  ta: "eleven_v4",
-  gu: "eleven_v4",
-  ur: "eleven_v4",
-  kn: "eleven_v4",
-  ml: "eleven_v4",
-  en: "eleven_v4",
+  hi: "eleven_flash_v2_5",
+  bn: "eleven_v4_turbo",
+  mr: "eleven_v4_turbo",
+  te: "eleven_v4_turbo",
+  ta: "eleven_flash_v2_5",
+  gu: "eleven_v4_turbo",
+  ur: "eleven_v4_turbo",
+  kn: "eleven_v4_turbo",
+  ml: "eleven_v4_turbo",
+  en: "eleven_flash_v2_5",
 };
 
 /** The API reference says `language_code` "is not supported for multilingual_v2 models", so it is left out there. */
