@@ -55,6 +55,17 @@ export const en = {
   "auth.joinButton": "Join",
   "auth.fleetCreated": "Your fleet is ready",
   "auth.shareCode": "Drivers join with this code",
+  "auth.loginIntro": "Sign in with the username and 4-digit PIN you chose when you created or joined a fleet.",
+  "auth.ownerIntro": "Set up your transport company. You'll get a join code to share with your drivers.",
+  "auth.driverIntro": "Ask your owner for the 6-character join code. It is on the Fleet tab of the owner's app.",
+  "auth.demoAccounts": "Demo accounts",
+  "auth.demoTapToFill": "Tap one to fill in its username and PIN.",
+  "auth.forgotPin": "Forgot your PIN? Join again with your owner's code and a new username.",
+  "auth.shareCodeHelp": "Send this code to your drivers; they join with it. You can always find it on the Fleet tab.",
+  "how.title": "How it works",
+  "how.step1": "The owner creates a fleet and shares a join code.",
+  "how.step2": "Drivers join and simply speak every spend.",
+  "how.step3": "The owner sees the ledger, flags and a daily summary, live.",
 
   // Form fields
   "field.name": "Your name",

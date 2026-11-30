@@ -126,6 +126,22 @@ function Home({ onStep }: { onStep: (s: Step) => void }) {
         <ListRow icon="people" label={t("welcome.createFleet")} detail={t("welcome.createFleetHint")} onClick={() => onStep("owner")} trailing={<Chevron />} />
         <ListRow icon="plus" label={t("welcome.joinFleet")} detail={t("welcome.joinFleetHint")} onClick={() => onStep("driver")} trailing={<Chevron />} />
       </ListGroup>
+
+      <section aria-labelledby="how-title" className="flex flex-col gap-3 px-1 pb-4">
+        <h2 id="how-title" className="text-caption font-semibold uppercase tracking-wide text-gk-subtle">
+          {t("how.title")}
+        </h2>
+        <ol className="flex flex-col gap-3">
+          {(["how.step1", "how.step2", "how.step3"] as const).map((key, i) => (
+            <li key={key} className="flex items-start gap-3 text-callout text-gk-text">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gk-raised text-caption font-semibold tabular-nums">
+                {i + 1}
+              </span>
+              <span className="pt-0.5">{t(key)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </Screen>
   );
 }
@@ -139,6 +155,19 @@ const ROUTE: Record<Mode, string> = {
   owner: "/api/auth/owner-signup",
   driver: "/api/auth/driver-join",
 };
+
+const INTRO: Record<Mode, MsgKey> = {
+  login: "auth.loginIntro",
+  owner: "auth.ownerIntro",
+  driver: "auth.driverIntro",
+};
+
+/** Seeded demo sign-ins, shown on the sign-in screen so nobody has to guess them. */
+const DEMO_LOGINS: { label: MsgKey; username: string; pin: string }[] = [
+  { label: "demo.owner", username: "ramesh", pin: "1234" },
+  { label: "demo.raju", username: "raju", pin: "1111" },
+  { label: "demo.suresh", username: "suresh", pin: "2222" },
+];
 
 const TITLE: Record<Mode, MsgKey> = {
   login: "welcome.signIn",
@@ -198,6 +227,7 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
           <p dir="ltr" className="font-mono text-large-title font-semibold tracking-[0.2em]">
             {joinCode}
           </p>
+          <p className="text-caption text-gk-subtle">{t("auth.shareCodeHelp")}</p>
         </Card>
         <Button fullWidth onClick={() => router.replace(homeFor(role ?? "owner"))}>
           {t("common.continue")}
@@ -217,6 +247,7 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
           </Button>
         }
       />
+      <p className="mb-5 text-callout text-gk-subtle">{t(INTRO[mode])}</p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
         {mode === "driver" && (
           <TextField
@@ -270,6 +301,37 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
           {t(mode === "login" ? "welcome.signIn" : mode === "owner" ? "auth.createButton" : "auth.joinButton")}
         </Button>
       </form>
+      {mode === "login" && (
+        <>
+          <p className="mt-4 text-caption text-gk-subtle">{t("auth.forgotPin")}</p>
+          <Card className="mt-6 flex flex-col gap-3">
+            <div>
+              <h2 className="text-body font-semibold">{t("auth.demoAccounts")}</h2>
+              <p className="text-caption text-gk-subtle">{t("auth.demoTapToFill")}</p>
+            </div>
+            <ul className="flex flex-col gap-2">
+              {DEMO_LOGINS.map((d) => (
+                <li key={d.username}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm((f) => ({ ...f, username: d.username, pin: d.pin }));
+                      setErrors({});
+                      setServerError(null);
+                    }}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-gk-raised px-4 text-start transition-colors duration-150 hover:bg-gk-muted"
+                  >
+                    <span className="text-callout text-gk-text">{t(d.label)}</span>
+                    <span dir="ltr" className="font-mono text-callout tabular-nums text-gk-subtle">
+                      {d.username} · {d.pin}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </>
+      )}
     </Screen>
   );
 }
