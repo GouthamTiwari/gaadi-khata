@@ -6,8 +6,8 @@
 // re-reads GET /api/driver/overview when the screen's balance info changes.
 
 import { useEffect, useRef, useState } from "react";
-import { BarList, clockTime, Icon, Meter, Panel, SectionLabel, StatusPill } from "@/components/ui";
-import { dieselTone, share } from "@/lib/dashboard";
+import { BarList, clockTime, Icon, Meter, Panel, SectionLabel } from "@/components/ui";
+import { share } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { cashStanding, formatInr } from "@/lib/money";
@@ -136,13 +136,12 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: s
   );
 }
 
-/** Today's spend by category, diesel against the trip allowance, and the last 5 entries. */
+/** Today's spend by category and the last 5 entries. */
 export function DriverDetails({ data }: { data: DriverOverview | null }) {
   const { t, lang } = useLang();
   if (!data || !data.trip) return null;
-  const { today, diesel, recent } = data;
+  const { today, recent } = data;
   const top = today.byCategory[0]?.amountInr ?? 0;
-  const tone = diesel ? dieselTone(diesel.used, diesel.allowed) : "ok";
   const bcp47 = langInfo(lang).bcp47;
 
   return (
@@ -169,34 +168,6 @@ export function DriverDetails({ data }: { data: DriverOverview | null }) {
           />
         )}
       </Panel>
-
-      {diesel && diesel.allowed > 0 && (
-        <Panel aria-labelledby="dash-diesel" className="flex flex-col gap-2.5">
-          <SectionLabel
-            id="dash-diesel"
-            trailing={
-              tone === "ok" ? undefined : (
-                <StatusPill tone={tone === "over" ? "flag" : "check"}>
-                  {t(tone === "over" ? "dash.overLimit" : "dash.nearLimit")}
-                </StatusPill>
-              )
-            }
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="fuel" size={15} />
-              {t("cat.diesel")}
-            </span>
-          </SectionLabel>
-          <p className="text-body font-semibold tabular-nums">
-            {t("dash.dieselOf", { used: diesel.used, allowed: diesel.allowed })}
-          </p>
-          <Meter
-            value={share(diesel.used, diesel.allowed)}
-            tone={tone === "over" ? "over" : tone === "warn" ? "warn" : "default"}
-          />
-          <p className="text-caption text-gk-subtle">{t("dash.dieselHint")}</p>
-        </Panel>
-      )}
 
       <Panel aria-labelledby="dash-recent" className="flex flex-col gap-1">
         <SectionLabel id="dash-recent">{t("dash.recent")}</SectionLabel>

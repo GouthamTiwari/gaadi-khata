@@ -1,7 +1,7 @@
 "use client";
 
-import { Icon, Meter, StatusPill, TruckTitle } from "@/components/ui";
-import { dieselTone, share, tripDay } from "@/lib/dashboard";
+import { Icon, StatusPill, TruckTitle } from "@/components/ui";
+import { tripDay } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { cashStanding, formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
@@ -20,8 +20,6 @@ export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
   const { t } = useLang();
   const { trip } = truck;
   const balance = truck.balanceInr;
-  const allowed = truck.dieselAllowedLitres;
-  const tone = dieselTone(truck.dieselLitres, allowed);
   const open = trip?.status === "open";
 
   return (
@@ -76,31 +74,6 @@ export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
         />
       </span>
 
-      {open && allowed !== null && allowed > 0 && (
-        <span className="flex w-full flex-col gap-1.5">
-          <span className="flex items-center justify-between gap-2 text-caption text-gk-subtle">
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="fuel" size={14} />
-              {t("cat.diesel")}
-              {tone !== "ok" && (
-                <span className={tone === "over" ? "text-gk-red" : "text-gk-yellow"}>
-                  · {t(tone === "over" ? "dash.overLimit" : "dash.nearLimit")}
-                </span>
-              )}
-            </span>
-            <span className="tabular-nums">
-              {t("dash.dieselOf", {
-                used: Math.round(truck.dieselLitres),
-                allowed,
-              })}
-            </span>
-          </span>
-          <Meter
-            value={share(truck.dieselLitres, allowed)}
-            tone={tone === "over" ? "over" : tone === "warn" ? "warn" : "default"}
-          />
-        </span>
-      )}
       {trip?.status === "closed" && (
         <span className="inline-flex items-center gap-1.5 text-caption text-gk-subtle">
           <Icon name="lock" size={14} />

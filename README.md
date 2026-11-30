@@ -57,7 +57,7 @@ More things you can say (mixing languages is fine):
 
 Four tabs: **Today**, **Ledger**, **Fleet**, **Settings**.
 
-- **Today:** spend today and this week, open trips, entries to check, a 7-day chart, spend by category, one card per truck (driver, route, balance, diesel used against the trip's allowance) and a live activity feed. **Today's account** speaks a short summary of the day.
+- **Today:** spend today and this week, open trips, entries to check, a 7-day chart, spend by category, one card per truck (driver, route, cash with the driver, today's spend, flags) and a live activity feed. **Today's account** speaks a short summary of the day.
 - **Ledger:** every entry with time, truck, driver, category, amount, payment mode, **▶** to play the driver's original voice note, and its status. Cancelled entries stay visible; nothing is ever deleted.
 - **Flags with reasons:** diesel litres above trip distance ÷ the truck's mileage (142 L allowed for 500 km at 3.5 km/l), the same toll twice within 10 minutes on one truck, and any single spend above ₹20,000.
 - **Fleet:** the join code to share with drivers, drivers (remove one in one tap; their past entries stay), trucks (add, name, assign to any driver), start a trip (from, to, distance, advance) and **Settle trip** (advance, spends, freight, who owes whom; a settled trip is read-only).
