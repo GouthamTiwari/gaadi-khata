@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Button, FieldError, Icon, TextField } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
 import type { Translate } from "@/lib/i18n";
-import { formatInr } from "@/lib/money";
+import { cashStanding, formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
 import { computeSettlement, parseFreightInput, type Settlement } from "@/lib/settle";
+import { cashLabel } from "./cash-label";
 
 interface SettlePanelProps {
   truck: OwnerTruck;
@@ -39,7 +40,7 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
           <Icon name="check" size={20} strokeWidth={2.4} />
           {t("settle.closed")}
         </p>
-        <Numbers s={final} t={t} />
+        <Numbers s={final} t={t} driverName={truck.driver?.name ?? null} />
       </section>
     );
   }
@@ -77,7 +78,7 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
 
   return (
     <section aria-label={t("settle.title")} className="flex flex-col gap-4">
-      <Numbers s={preview} t={t} />
+      <Numbers s={preview} t={t} driverName={truck.driver?.name ?? null} />
       <TextField
         label={t("settle.freight")}
         inputMode="numeric"
@@ -129,21 +130,30 @@ function dueText(s: Settlement, t: Translate): string {
   return t("settle.nothingDue");
 }
 
-function Numbers({ s, t }: { s: Settlement; t: Translate }) {
-  const rows: [string, number][] = [
-    [t("trip.advance"), s.totalAdvanceInr],
-    [t("settle.spends"), s.spendsInr],
-    [t("owner.cashWithDriver"), s.cashWithDriverInr],
-    [t("settle.freight"), s.freightReceivedInr],
-    [t("settle.earning"), s.tripEarningInr],
+function Numbers({ s, t, driverName }: { s: Settlement; t: Translate; driverName: string | null }) {
+  // Cash with the driver is never shown negative: below zero it reads "You owe {driver} ₹X" in amber.
+  // Owner-paid and credit lines only appear when there are any; credit is the owner's, not the driver's.
+  const rows: { label: string; value: number; tone?: string }[] = [
+    { label: t("trip.advance"), value: s.totalAdvanceInr },
+    { label: t("settle.spends"), value: s.spendsInr },
+    { label: t("settle.driverPaid"), value: s.driverPaidInr },
+    ...(s.ownerPaidInr > 0 ? [{ label: t("cash.paidByOwner"), value: s.ownerPaidInr }] : []),
+    ...(s.creditInr > 0 ? [{ label: t("settle.credit"), value: s.creditInr }] : []),
+    {
+      label: cashLabel(s.cashWithDriverInr, driverName, t),
+      value: cashStanding(s.cashWithDriverInr).amountInr,
+      tone: s.cashWithDriverInr < 0 ? "text-gk-yellow" : undefined,
+    },
+    { label: t("settle.freight"), value: s.freightReceivedInr },
+    { label: t("settle.earning"), value: s.tripEarningInr, tone: s.tripEarningInr < 0 ? "text-gk-red" : undefined },
   ];
   return (
     <div className="flex flex-col gap-3">
       <dl className="overflow-hidden rounded-[18px] bg-gk-raised/40">
-        {rows.map(([label, value]) => (
+        {rows.map(({ label, value, tone }) => (
           <div key={label} className="flex items-center justify-between gap-3 border-b border-gk-muted/30 px-4 py-2.5 last:border-b-0">
             <dt className="text-callout text-gk-subtle">{label}</dt>
-            <dd className={`text-body font-semibold tabular-nums ${value < 0 ? "text-gk-red" : "text-gk-text"}`}>{formatInr(value)}</dd>
+            <dd className={`text-body font-semibold tabular-nums ${tone ?? "text-gk-text"}`}>{formatInr(value)}</dd>
           </div>
         ))}
       </dl>

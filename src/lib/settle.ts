@@ -4,8 +4,11 @@
 //
 // The rule (also in docs/changelogs/10-summary-settle.md):
 //   total advance    = trip advance + driver_advance top-ups
-//   spends           = every confirmed spend (not advances, not freight)
-//   cash with driver = total advance − spends          (the trip balance)
+//   spends           = every confirmed spend (not advances, not freight), whoever paid
+//   driver paid      = spends paid cash, UPI or not said (his own pocket)
+//   owner paid       = spends paid by FASTag, card or bank transfer (owner's money)
+//   credit           = spends on udhaar: the owner still has to pay these
+//   cash with driver = total advance − driver paid     (task 22, see 22-driver-cash.md)
 //   freight received = freight_received entries + freight typed in at close
 //   trip earning     = freight received − spends       (what the owner made)
 //   due:  cash with driver > 0 → the driver returns that much to the owner
@@ -24,6 +27,10 @@ export interface Settlement {
   advanceTopUpsInr: number;
   totalAdvanceInr: number;
   spendsInr: number;
+  driverPaidInr: number;
+  ownerPaidInr: number;
+  /** Credit (udhaar) the owner still has to pay; never part of what the driver owes. */
+  creditInr: number;
   freightEntriesInr: number;
   freightAtCloseInr: number;
   freightReceivedInr: number;
@@ -38,7 +45,15 @@ export interface Settlement {
 /** The TripMoney fields settlement reads (TripTotals from repo.ts satisfies this). */
 export type SettlementMoney = Pick<
   TripMoney,
-  "advanceInr" | "advanceTopUpsInr" | "totalAdvanceInr" | "spendsInr" | "freightEntriesInr" | "freightAtCloseInr"
+  | "advanceInr"
+  | "advanceTopUpsInr"
+  | "totalAdvanceInr"
+  | "spendsInr"
+  | "driverPaidInr"
+  | "ownerPaidInr"
+  | "creditInr"
+  | "freightEntriesInr"
+  | "freightAtCloseInr"
 >;
 
 /**
@@ -49,13 +64,16 @@ export type SettlementMoney = Pick<
 export function computeSettlement(money: SettlementMoney, freightAtCloseInr?: number): Settlement {
   const atClose = freightAtCloseInr ?? money.freightAtCloseInr;
   assertRupeesOrZero(atClose, "freightInr");
-  const cashWithDriverInr = money.totalAdvanceInr - money.spendsInr;
+  const cashWithDriverInr = money.totalAdvanceInr - money.driverPaidInr;
   const freightReceivedInr = money.freightEntriesInr + atClose;
   return {
     advanceInr: money.advanceInr,
     advanceTopUpsInr: money.advanceTopUpsInr,
     totalAdvanceInr: money.totalAdvanceInr,
     spendsInr: money.spendsInr,
+    driverPaidInr: money.driverPaidInr,
+    ownerPaidInr: money.ownerPaidInr,
+    creditInr: money.creditInr,
     freightEntriesInr: money.freightEntriesInr,
     freightAtCloseInr: atClose,
     freightReceivedInr,

@@ -92,6 +92,18 @@ export const kn: Dict = {
   "tab.settings": "ಸೆಟ್ಟಿಂಗ್ಸ್",
 
   "driver.balance": "ನಿಮ್ಮ ಹತ್ತಿರ ಉಳಿದಿದ್ದು",
+
+  "cash.ownerOwesYou": "ಮಾಲೀಕರು ನಿಮಗೆ ಕೊಡಬೇಕು",
+
+  "cash.overHint": "ಅಡ್ವಾನ್ಸ್‌ಗಿಂತ {amount} ಹೆಚ್ಚು ಖರ್ಚಾಗಿದೆ",
+
+  "cash.paidByOwner": "ಮಾಲೀಕರು ಕಟ್ಟಿದ್ದು (FASTag/ಕಾರ್ಡ್)",
+
+  "cash.onCredit": "ಸಾಲದಲ್ಲಿ",
+
+  "cash.youOwe": "{driver} ಅವರಿಗೆ ಕೊಡಬೇಕು",
+
+  "cash.youOweDriver": "ಡ್ರೈವರ್‌ಗೆ ಕೊಡಬೇಕು",
   "driver.truck": "ಲಾರಿ",
   "driver.trip": "ಟ್ರಿಪ್",
 
@@ -231,6 +243,8 @@ export const kn: Dict = {
 
   "settle.title": "ಟ್ರಿಪ್ ಲೆಕ್ಕ",
   "settle.spends": "ಖರ್ಚು",
+  "settle.driverPaid": "ಡ್ರೈವರ್ ಕಟ್ಟಿದ್ದು",
+  "settle.credit": "ಇನ್ನೂ ಕಟ್ಟಬೇಕು (ಸಾಲ)",
   "settle.freight": "ಬಾಡಿಗೆ ಬಂತು",
   "settle.earning": "ಟ್ರಿಪ್ ಗಳಿಕೆ",
   "settle.driverReturns": "ಡ್ರೈವರ್ {amount} ವಾಪಸ್ ಕೊಡುತ್ತಾರೆ",
@@ -259,7 +273,6 @@ export const kn: Dict = {
   "entry.cancelFailed": "ರದ್ದಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "entry.oldCancelled": "ಹಳೆಯ ಎಂಟ್ರಿ ರದ್ದಾಯಿತು",
   "entry.oldNotCancelled": "ಹಳೆಯ ಎಂಟ್ರಿ ರದ್ದಾಗಲಿಲ್ಲ, ಅದನ್ನು ರದ್ದು ಮಾಡಿ.",
-  "entry.newBalance": "ಹೊಸ ಬಾಕಿ {amount}",
   "voice.teluguFallback": "ಈ ಫೋನ್‌ನಲ್ಲಿ ತೆಲುಗು ಧ್ವನಿ ಇಲ್ಲ, ಹಿಂದಿಯಲ್ಲಿ ಓದುತ್ತಿದ್ದೇವೆ.",
   "flag.none": "ಎಲ್ಲಾ ಸರಿ",
   "err.plateTaken": "ಈ ಲಾರಿ ನಂಬರ್ ಈಗಾಗಲೇ ಇದೆ.",

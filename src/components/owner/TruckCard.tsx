@@ -3,8 +3,9 @@
 import { Icon, Meter, StatusPill, TruckTitle } from "@/components/ui";
 import { dieselTone, share, tripDay } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
-import { formatInr } from "@/lib/money";
+import { cashStanding, formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
+import { cashLabel } from "./cash-label";
 
 interface TruckCardProps {
   truck: OwnerTruck;
@@ -69,9 +70,9 @@ export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
       <span className="grid w-full grid-cols-2 gap-3 border-t border-gk-text/[0.06] pt-3">
         <Figure label={t("owner.spentToday")} value={formatInr(truck.todaySpendInr)} />
         <Figure
-          label={t("owner.cashWithDriver")}
-          value={balance === null ? "—" : formatInr(balance)}
-          tone={balance !== null && balance < 0 ? "text-gk-red" : undefined}
+          label={cashLabel(balance, truck.driver?.name ?? null, t)}
+          value={balance === null ? "—" : formatInr(cashStanding(balance).amountInr)}
+          tone={balance !== null && balance < 0 ? "text-gk-yellow" : undefined}
         />
       </span>
 

@@ -235,7 +235,8 @@ describe("GET /api/driver/overview", () => {
     const raju = await demo("raju");
     const trip = openTripOf(1)!;
     insertConfirmedEntries(trip.id, [spend("diesel", 11400, 120)], "diesel", null);
-    insertConfirmedEntries(trip.id, [spend("toll", 850), spend("food", 220)], "toll food", null);
+    // Toll on the owner's FASTag: counts in today's spend, not in the driver's cash bar.
+    insertConfirmedEntries(trip.id, [{ ...spend("toll", 850), payment_mode: "fastag" }, spend("food", 220)], "toll food", null);
     const wrong = insertConfirmedEntries(trip.id, [spend("repair", 900)], "repair", null);
     cancelEntry(wrong[0].id);
     insertConfirmedEntries(openTripOf(2)!.id, [spend("diesel", 12000, 130)], "suresh diesel", null);
@@ -244,7 +245,7 @@ describe("GET /api/driver/overview", () => {
     expect(status).toBe(200);
     expect(body.truck).toEqual({ id: 1, plate: "TS08 UA 4521", name: "Lakshmi" });
     expect(body.trip).toMatchObject({ fromCity: "Hyderabad", toCity: "Nagpur", distanceKm: 500, day: 1 });
-    expect(body.totals).toEqual({ advanceInr: 10000, spentInr: 12470, leftInr: -2470 });
+    expect(body.totals).toEqual({ advanceInr: 10000, spentInr: 11620, leftInr: -1620, ownerPaidInr: 850, creditInr: 0 });
     expect(body.today.spentInr).toBe(12470);
     expect(body.today.byCategory.map((c: Json) => c.category)).toEqual(["diesel", "toll", "food"]);
     expect(body.diesel).toEqual({ used: 120, allowed: 142 }); // 500 km ÷ 3.5 km/l

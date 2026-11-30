@@ -39,7 +39,12 @@ export interface DriverOverview {
     day: number;
   } | null;
   /** Cash: advance at start + top-ups, spent so far, and what is left with the driver. */
-  totals: { advanceInr: number; spentInr: number; leftInr: number } | null;
+  /**
+   * The cash bar: spentInr is only what the driver paid himself (cash, UPI, not said),
+   * leftInr = advanceInr − spentInr (negative: the owner owes him). Owner-paid
+   * (FASTag/card/bank) and credit spends are listed apart; they never touch his cash.
+   */
+  totals: { advanceInr: number; spentInr: number; leftInr: number; ownerPaidInr: number; creditInr: number } | null;
   today: { spentInr: number; byCategory: CategoryTotal[] };
   diesel: { used: number; allowed: number } | null;
   recent: RecentEntry[];
@@ -83,8 +88,10 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
     totals: money
       ? {
           advanceInr: money.totalAdvanceInr,
-          spentInr: money.spendsInr,
-          leftInr: money.balanceInr,
+          spentInr: money.driverPaidInr,
+          leftInr: money.cashWithDriverInr,
+          ownerPaidInr: money.ownerPaidInr,
+          creditInr: money.creditInr,
         }
       : null,
     today: {

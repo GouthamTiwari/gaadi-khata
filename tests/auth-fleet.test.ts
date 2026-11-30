@@ -423,10 +423,11 @@ describe("migration of a v1 database", () => {
     expect(listEntries({ truckId: 1 })[0]).toMatchObject({ amount_inr: 850, driver_user_id: raju.id, driver_name: "Raju" });
     expect(getTrip(1)?.driver_id).toBe(raju.id);
 
-    // The demo PINs work on the migrated data, and Raju still sees his trip balance.
+    // The demo PINs work on the migrated data, and Raju still sees his trip balance
+    // (the 850 toll went on the owner's FASTag, so his cash is untouched).
     const res = await login("raju", "1111");
     expect(res.status).toBe(200);
-    expect((await me(cookieOf(res))).body).toMatchObject({ truck: { plate: "TS08 UA 4521" }, trip: { id: 1, balanceInr: 10000 - 850 } });
+    expect((await me(cookieOf(res))).body).toMatchObject({ truck: { plate: "TS08 UA 4521" }, trip: { id: 1, balanceInr: 10000 } });
     expect((await login("ramesh", "1234")).status).toBe(200);
 
     // Running the migration again changes nothing.

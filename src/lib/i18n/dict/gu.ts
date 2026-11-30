@@ -92,6 +92,18 @@ export const gu: Dict = {
   "tab.settings": "સેટિંગ",
 
   "driver.balance": "તમારી પાસે બાકી",
+
+  "cash.ownerOwesYou": "માલિક પાસેથી લેવાના",
+
+  "cash.overHint": "એડવાન્સ કરતાં {amount} વધુ ખર્ચ થયો",
+
+  "cash.paidByOwner": "માલિકે ભર્યા (FASTag/કાર્ડ)",
+
+  "cash.onCredit": "ઉધાર પર",
+
+  "cash.youOwe": "{driver}ને આપવાના",
+
+  "cash.youOweDriver": "ડ્રાઇવરને આપવાના",
   "driver.truck": "ટ્રક",
   "driver.trip": "ટ્રિપ",
 
@@ -231,6 +243,8 @@ export const gu: Dict = {
 
   "settle.title": "ટ્રિપનો હિસાબ",
   "settle.spends": "ખર્ચ",
+  "settle.driverPaid": "ડ્રાઇવરે ભર્યા",
+  "settle.credit": "હજી ચૂકવવાના (ઉધાર)",
   "settle.freight": "ભાડું મળ્યું",
   "settle.earning": "ટ્રિપની કમાણી",
   "settle.driverReturns": "ડ્રાઇવર {amount} પાછા આપશે",
@@ -259,7 +273,6 @@ export const gu: Dict = {
   "entry.cancelFailed": "રદ ન થયું. ફરી પ્રયત્ન કરો.",
   "entry.oldCancelled": "જૂની એન્ટ્રી રદ થઈ",
   "entry.oldNotCancelled": "જૂની એન્ટ્રી રદ ન થઈ, તેને રદ કરો.",
-  "entry.newBalance": "નવું બાકી {amount}",
   "voice.teluguFallback": "આ ફોનમાં તેલુગુ અવાજ નથી, હિન્દીમાં વાંચીએ છીએ.",
   "flag.none": "બધું બરાબર",
   "err.plateTaken": "આ ટ્રક નંબર પહેલેથી ઉમેરેલો છે.",

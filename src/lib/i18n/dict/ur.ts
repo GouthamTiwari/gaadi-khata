@@ -92,6 +92,18 @@ export const ur: Dict = {
   "tab.settings": "سیٹنگ",
 
   "driver.balance": "آپ کے پاس باقی",
+
+  "cash.ownerOwesYou": "مالک سے لینے ہیں",
+
+  "cash.overHint": "ایڈوانس سے {amount} زیادہ خرچ ہوا",
+
+  "cash.paidByOwner": "مالک نے دیا (FASTag/کارڈ)",
+
+  "cash.onCredit": "ادھار پر",
+
+  "cash.youOwe": "{driver} کو دینے ہیں",
+
+  "cash.youOweDriver": "ڈرائیور کو دینے ہیں",
   "driver.truck": "ٹرک",
   "driver.trip": "ٹرپ",
 
@@ -231,6 +243,8 @@ export const ur: Dict = {
 
   "settle.title": "ٹرپ کا حساب",
   "settle.spends": "خرچ",
+  "settle.driverPaid": "ڈرائیور نے دیا",
+  "settle.credit": "ابھی دینا ہے (ادھار)",
   "settle.freight": "بھاڑا ملا",
   "settle.earning": "ٹرپ کی کمائی",
   "settle.driverReturns": "ڈرائیور {amount} لوٹائے گا",
@@ -259,7 +273,6 @@ export const ur: Dict = {
   "entry.cancelFailed": "منسوخ نہیں ہوا۔ پھر کوشش کریں۔",
   "entry.oldCancelled": "پرانا اندراج منسوخ ہوا",
   "entry.oldNotCancelled": "پرانا اندراج منسوخ نہیں ہوا، اسے منسوخ کریں۔",
-  "entry.newBalance": "نیا باقی {amount}",
   "voice.teluguFallback": "اس فون میں تیلگو آواز نہیں، ہندی میں پڑھ رہے ہیں۔",
   "flag.none": "سب ٹھیک",
   "err.plateTaken": "یہ ٹرک نمبر پہلے سے شامل ہے۔",

@@ -24,6 +24,9 @@ describe("computeSettlement", () => {
       advanceTopUpsInr: 0,
       totalAdvanceInr: 10000,
       spendsInr: 11400,
+      driverPaidInr: 11400,
+      ownerPaidInr: 0,
+      creditInr: 0,
       freightEntriesInr: 0,
       freightAtCloseInr: 45000,
       freightReceivedInr: 45000,
@@ -31,6 +34,34 @@ describe("computeSettlement", () => {
       due: { direction: "owner_to_driver", amountInr: 1400 },
       tripEarningInr: 33600, // 45,000 − 11,400
     });
+  });
+
+  it("task 22 example: only what the driver paid leaves his cash; credit stays the owner's", () => {
+    const money = computeTripMoney(10000, [
+      { category: "diesel", amount_inr: 4500, payment_mode: "cash" },
+      { category: "toll", amount_inr: 850, payment_mode: "fastag" },
+      { category: "food", amount_inr: 220, payment_mode: "upi" },
+      { category: "repair", amount_inr: 6000, payment_mode: "credit" }, // new tyre on udhaar
+    ]);
+    const s = computeSettlement(money, 0);
+    expect(s.spendsInr).toBe(11570); // total spent counts every spend
+    expect(s.driverPaidInr).toBe(4720);
+    expect(s.ownerPaidInr).toBe(850);
+    expect(s.creditInr).toBe(6000);
+    expect(s.cashWithDriverInr).toBe(5280); // 10,000 − (4,500 + 220)
+    expect(s.due).toEqual({ direction: "driver_to_owner", amountInr: 5280 });
+    expect(s.tripEarningInr).toBe(-11570);
+  });
+
+  it("negative cash with driver → the owner pays him the difference", () => {
+    const money = computeTripMoney(10000, [
+      { category: "diesel", amount_inr: 35900, payment_mode: "cash" },
+      { category: "toll", amount_inr: 2000, payment_mode: "fastag" },
+    ]);
+    const s = computeSettlement(money, 0);
+    expect(s.cashWithDriverInr).toBe(-25900);
+    expect(s.due).toEqual({ direction: "owner_to_driver", amountInr: 25900 });
+    expect(s.spendsInr).toBe(37900);
   });
 
   it("driver_advance top-ups raise the advance; the driver returns the cash left", () => {

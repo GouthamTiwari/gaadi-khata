@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { UnderstandResult } from "@/lib/ai";
-import { formatInr } from "@/lib/money";
 import { finalReplyText, replyText } from "@/lib/confirm-flow";
 import { EmptyState, Icon, Screen, Spinner, Button, TruckTitle, useSession } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
@@ -538,7 +537,7 @@ export default function DriverScreen() {
       setOutcome({
         kind: "saved",
         count: e.entries.length,
-        balanceText: body.balanceText ?? null,
+        balanceInr: typeof body.balanceInr === "number" ? body.balanceInr : null,
         audioSaved: Boolean(body.audioSaved),
         hadAudio: e.audio !== null,
         note,
@@ -877,8 +876,8 @@ export default function DriverScreen() {
 
       <DriverTopStrip
         data={overview}
-        balanceText={balance === null ? (info ? "—" : "…") : formatInr(balance)}
-        negative={balance !== null && balance < 0}
+        cashInr={balance}
+        placeholder={info ? "—" : "…"}
         fallbackTrip={trip ? { from: trip.from_city, to: trip.to_city } : null}
       />
       {tripClosed && (

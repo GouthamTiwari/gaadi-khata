@@ -5,6 +5,7 @@
 // the "Saved" moment. All state lives in DriverScreen; this only draws it.
 
 import type { UnderstandResult } from "@/lib/ai";
+import { cashStanding, formatInr } from "@/lib/money";
 import { buildReadback, readbackLang } from "@/lib/readback";
 import type { Ask, DialogueState, Prompt } from "@/lib/dialogue";
 import { NO_VOICE_NOTE, type VoicePlan } from "@/lib/speech/tts";
@@ -33,7 +34,7 @@ export type Understanding = { status: "loading" } | { status: "done"; result: Un
 
 /** What happened to the last save; shown until the sheet closes. `note` is a message key. */
 export type Outcome =
-  | { kind: "saved"; count: number; balanceText: string | null; audioSaved: boolean; hadAudio: boolean; note?: string }
+  | { kind: "saved"; count: number; balanceInr: number | null; audioSaved: boolean; hadAudio: boolean; note?: string }
   | { kind: "discarded" };
 
 interface DriverSheetProps {
@@ -112,6 +113,17 @@ function HeardLine({ heard }: { heard: LastHeard }) {
   );
 }
 
+/** The driver's cash after a save, never as a negative number (task 22). */
+function SavedCash({ cashInr }: { cashInr: number }) {
+  const { t } = useLang();
+  const s = cashStanding(cashInr);
+  return (
+    <p className="text-body text-gk-subtle tabular-nums">
+      {t(s.kind === "owner_owes" ? "cash.ownerOwesYou" : "driver.balance")} {formatInr(s.amountInr)}
+    </p>
+  );
+}
+
 function SavedView({ outcome }: { outcome: Extract<Outcome, { kind: "saved" }> }) {
   const { t } = useLang();
   return (
@@ -122,9 +134,7 @@ function SavedView({ outcome }: { outcome: Extract<Outcome, { kind: "saved" }> }
       <p className="text-title font-semibold text-gk-text">
         {outcome.count > 1 ? t("entry.savedCount", { count: outcome.count }) : t("entry.saved")}
       </p>
-      {outcome.balanceText && (
-        <p className="text-body text-gk-subtle tabular-nums">{t("entry.newBalance", { amount: outcome.balanceText })}</p>
-      )}
+      {outcome.balanceInr !== null && <SavedCash cashInr={outcome.balanceInr} />}
       {outcome.note && <p className="text-callout text-gk-yellow">{message(t, outcome.note)}</p>}
       {outcome.hadAudio && !outcome.audioSaved && <p className="text-caption text-gk-subtle">{t("entry.noAudio")}</p>}
     </div>

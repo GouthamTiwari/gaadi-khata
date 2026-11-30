@@ -30,7 +30,8 @@ afterEach(() => {
 });
 
 /** Truck 1 / trip 1 = TS08 UA 4521 in the seed. */
-function saveOne(text = "toll 850 fastag se kata") {
+// Paid in cash, so it moves the driver's balance (a FASTag toll would not; task 22).
+function saveOne(text = "toll 850 cash diya") {
   return insertConfirmedEntries(1, parse(text, "hi").entries, text, null)[0];
 }
 

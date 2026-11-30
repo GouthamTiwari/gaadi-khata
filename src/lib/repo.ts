@@ -152,7 +152,7 @@ export interface DriverView {
   /** The open trip, or the most recent closed one if none is open. */
   trip: Trip | null;
   totals: TripTotals | null;
-  /** Shortcut for totals.balanceInr (null when the truck has no trip). */
+  /** Shortcut for totals.cashWithDriverInr (null when the truck has no trip). */
   balanceInr: number | null;
 }
 
@@ -290,8 +290,8 @@ export function getTripTotals(tripId: number, db: DB = getDb()): TripTotals | nu
   const trip = getTrip(tripId, db);
   if (!trip) return null;
   const rows = db
-    .prepare("SELECT category, amount_inr, status FROM entries WHERE trip_id = ?")
-    .all(tripId) as { category: Category; amount_inr: number; status: EntryStatus }[];
+    .prepare("SELECT category, amount_inr, payment_mode, status FROM entries WHERE trip_id = ?")
+    .all(tripId) as { category: Category; amount_inr: number; payment_mode: PaymentMode; status: EntryStatus }[];
   const confirmed = rows.filter((r) => r.status === "confirmed");
   return {
     ...computeTripMoney(trip.advance_inr, confirmed, trip.freight_inr),

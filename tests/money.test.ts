@@ -3,10 +3,12 @@ import {
   assertRupees,
   assertRupeesOrZero,
   balance,
+  cashStanding,
   categoryEffect,
   computeTripMoney,
   formatInr,
   isRupees,
+  payerOf,
   sumRupees,
 } from "@/lib/money";
 import { CATEGORIES } from "@/lib/types";
@@ -108,10 +110,53 @@ describe("computeTripMoney", () => {
       totalAdvanceInr: 12000,
       spendsInr: 12250,
       spendsByCategory: { diesel: 11400, toll: 850 },
+      driverPaidInr: 12250, // no payment mode said → the driver paid
+      ownerPaidInr: 0,
+      creditInr: 0,
       freightEntriesInr: 45000,
       freightAtCloseInr: 5000,
       freightReceivedInr: 50000,
+      cashWithDriverInr: -250,
       balanceInr: -250,
     });
+  });
+
+  it("cash, UPI and unknown come out of the driver's cash", () => {
+    for (const payment_mode of ["cash", "upi", "unknown"] as const) {
+      const m = computeTripMoney(10000, [{ category: "diesel", amount_inr: 4000, payment_mode }]);
+      expect(m).toMatchObject({ driverPaidInr: 4000, ownerPaidInr: 0, creditInr: 0, cashWithDriverInr: 6000, spendsInr: 4000 });
+    }
+  });
+
+  it("FASTag, card and bank transfer are owner-paid; credit is listed apart; none touch the driver's cash", () => {
+    for (const payment_mode of ["fastag", "card", "bank_transfer"] as const) {
+      const m = computeTripMoney(10000, [{ category: "toll", amount_inr: 850, payment_mode }]);
+      expect(m).toMatchObject({ driverPaidInr: 0, ownerPaidInr: 850, creditInr: 0, cashWithDriverInr: 10000, spendsInr: 850 });
+    }
+    const credit = computeTripMoney(10000, [{ category: "repair", amount_inr: 6000, payment_mode: "credit" }]);
+    expect(credit).toMatchObject({ driverPaidInr: 0, ownerPaidInr: 0, creditInr: 6000, cashWithDriverInr: 10000 });
+    expect(credit.spendsByCategory).toEqual({ repair: 6000 }); // trip totals still count it
+  });
+
+  it("Goutham's case: advance 10,000, driver paid 35,900 → owner owes him 25,900", () => {
+    const m = computeTripMoney(10000, [{ category: "diesel", amount_inr: 35900, payment_mode: "cash" }]);
+    expect(m.cashWithDriverInr).toBe(-25900);
+    expect(cashStanding(m.cashWithDriverInr)).toEqual({ kind: "owner_owes", amountInr: 25900 });
+  });
+});
+
+describe("payerOf / cashStanding", () => {
+  it("maps every payment mode to who paid", () => {
+    expect(["cash", "upi", "unknown", undefined].map((m) => payerOf(m as never))).toEqual(["driver", "driver", "driver", "driver"]);
+    expect(payerOf("fastag")).toBe("owner");
+    expect(payerOf("card")).toBe("owner");
+    expect(payerOf("bank_transfer")).toBe("owner");
+    expect(payerOf("credit")).toBe("credit");
+  });
+
+  it("never gives a negative amount", () => {
+    expect(cashStanding(5280)).toEqual({ kind: "with_driver", amountInr: 5280 });
+    expect(cashStanding(0)).toEqual({ kind: "with_driver", amountInr: 0 });
+    expect(cashStanding(-1400)).toEqual({ kind: "owner_owes", amountInr: 1400 });
   });
 });

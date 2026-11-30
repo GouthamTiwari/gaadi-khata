@@ -113,6 +113,12 @@ export const en = {
 
   // Driver screen
   "driver.balance": "Cash with you",
+  "cash.ownerOwesYou": "Owner owes you",
+  "cash.overHint": "You spent {amount} more than your advance",
+  "cash.paidByOwner": "Paid by owner (FASTag/card)",
+  "cash.onCredit": "On credit",
+  "cash.youOwe": "You owe {driver}",
+  "cash.youOweDriver": "You owe the driver",
   "driver.truck": "Truck",
   "driver.trip": "Trip",
 
@@ -269,6 +275,8 @@ export const en = {
   // Owner: settle
   "settle.title": "Settle trip",
   "settle.spends": "Spends",
+  "settle.driverPaid": "Paid by driver",
+  "settle.credit": "Still to pay (credit)",
   "settle.freight": "Freight received",
   "settle.earning": "Trip earning",
   "settle.driverReturns": "Driver returns {amount}",
@@ -297,7 +305,6 @@ export const en = {
   "entry.cancelFailed": "Couldn't cancel. Try again.",
   "entry.oldCancelled": "Old entry cancelled",
   "entry.oldNotCancelled": "Old entry not cancelled. Please cancel it.",
-  "entry.newBalance": "New balance {amount}",
   "voice.teluguFallback": "No Telugu voice on this phone. Reading in Hindi.",
   "flag.none": "All good",
   "err.plateTaken": "This truck number is already added.",

@@ -187,7 +187,15 @@ describe("insertConfirmedEntries + balance", () => {
       db,
     );
     expect(saved.map((e) => e.audio_path)).toEqual(["audio/clip-1.webm", "audio/clip-1.webm"]);
-    expect(getTripTotals(trip.id, db)).toMatchObject({ spendsInr: 970, balanceInr: 9030, confirmedCount: 2 });
+    // FASTag toll is owner-paid: it counts in spends but not in the driver's cash (task 22).
+    expect(getTripTotals(trip.id, db)).toMatchObject({
+      spendsInr: 970,
+      driverPaidInr: 120,
+      ownerPaidInr: 850,
+      cashWithDriverInr: 9880,
+      balanceInr: 9880,
+      confirmedCount: 2,
+    });
   });
 
   it("freight_received never reduces the balance; driver_advance raises it", () => {

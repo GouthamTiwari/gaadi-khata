@@ -10,7 +10,7 @@ import { BarList, clockTime, Icon, Meter, Panel, SectionLabel, StatusPill } from
 import { dieselTone, share } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
-import { formatInr } from "@/lib/money";
+import { cashStanding, formatInr } from "@/lib/money";
 import type { DriverOverview, RecentEntry } from "@/lib/overview";
 import { CATEGORY_ICON, categoryKey } from "./labels";
 
@@ -32,17 +32,23 @@ export function useDriverOverview(refreshKey: unknown): DriverOverview | null {
   return data;
 }
 
-/** Trip line (from → to, km, day N) and the cash card with advance vs spent. */
+/**
+ * Trip line (from → to, km, day N) and the cash card. The cash is never shown
+ * as a negative number: below zero it reads "Owner owes you ₹X" in amber with
+ * a one-line hint. The bar is advance vs what the driver paid himself; owner-paid
+ * (FASTag/card/bank) and credit spends sit on their own small lines.
+ */
 export function DriverTopStrip({
   data,
-  balanceText,
-  negative,
+  cashInr,
+  placeholder,
   fallbackTrip,
 }: {
   data: DriverOverview | null;
-  /** The live balance from DriverScreen (updates the moment an entry saves). */
-  balanceText: string;
-  negative: boolean;
+  /** The live cash with the driver from DriverScreen (updates the moment an entry saves). */
+  cashInr: number | null;
+  /** Shown instead of an amount while loading ("…") or with no trip ("—"). */
+  placeholder: string;
   fallbackTrip: { from: string; to: string } | null;
 }) {
   const { t } = useLang();
@@ -51,6 +57,8 @@ export function DriverTopStrip({
   const spentShare = totals ? share(totals.spentInr, totals.advanceInr) : 0;
   const from = trip?.fromCity ?? fallbackTrip?.from;
   const to = trip?.toCity ?? fallbackTrip?.to;
+  const standing = cashInr === null ? null : cashStanding(cashInr);
+  const owed = standing?.kind === "owner_owes";
 
   return (
     <Panel aria-label={t("driver.balance")} className="mt-4 flex flex-col gap-4">
@@ -70,32 +78,52 @@ export function DriverTopStrip({
       )}
 
       <div>
-        <p className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle">{t("driver.balance")}</p>
+        <p className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle" data-testid="driver-balance-label">
+          {t(owed ? "cash.ownerOwesYou" : "driver.balance")}
+        </p>
         <p
           data-testid="driver-balance"
           className={`mt-1 text-[clamp(2.25rem,12vw,3rem)] font-semibold leading-none tracking-tight tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
-            negative ? "text-gk-red" : "text-gk-text"
+            owed ? "text-gk-yellow" : "text-gk-text"
           }`}
         >
-          {balanceText}
+          {standing ? formatInr(standing.amountInr) : placeholder}
         </p>
+        {owed && standing && (
+          <p className="mt-1.5 text-callout text-gk-subtle tabular-nums">
+            {t("cash.overHint", { amount: formatInr(standing.amountInr) })}
+          </p>
+        )}
       </div>
 
       {totals && (
         <div className="flex flex-col gap-2">
-          <Meter value={spentShare} tone={totals.leftInr < 0 ? "over" : "default"} />
+          <Meter value={spentShare} tone={totals.leftInr < 0 ? "warn" : "default"} />
           <dl className="grid grid-cols-3 gap-2 text-caption">
             <Figure label={t("trip.advance")} value={formatInr(totals.advanceInr)} />
             <Figure label={t("dash.spent")} value={formatInr(totals.spentInr)} />
-            <Figure
-              label={t("dash.left")}
-              value={formatInr(totals.leftInr)}
-              tone={totals.leftInr < 0 ? "text-gk-red" : undefined}
-            />
+            {/* Over the advance, nothing is left (₹0); what the owner owes is the big number above. */}
+            <Figure label={t("dash.left")} value={formatInr(Math.max(0, totals.leftInr))} />
           </dl>
+          {(totals.ownerPaidInr > 0 || totals.creditInr > 0) && (
+            <dl className="flex flex-col gap-1 border-t border-gk-text/[0.06] pt-2 text-caption">
+              {totals.ownerPaidInr > 0 && <SideLine label={t("cash.paidByOwner")} value={formatInr(totals.ownerPaidInr)} />}
+              {totals.creditInr > 0 && <SideLine label={t("cash.onCredit")} value={formatInr(totals.creditInr)} />}
+            </dl>
+          )}
         </div>
       )}
     </Panel>
+  );
+}
+
+/** A small "label … ₹amount" line under the cash bar (money that did not come from the driver). */
+function SideLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      <dt className="truncate text-gk-subtle">{label}</dt>
+      <dd className="shrink-0 font-semibold tabular-nums text-gk-text">{value}</dd>
+    </div>
   );
 }
 

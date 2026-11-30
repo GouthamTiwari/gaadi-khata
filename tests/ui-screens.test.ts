@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORY_ICON, cancelErrorKey, chipIcon, chipLabel, coreLang, flagKey, isMsgKey, message, NOTICE_KEY, saveErrorKey } from "@/components/driver/labels";
 import { idleReason, spokenLine } from "@/components/driver/speech";
+import { cashLabel } from "@/components/owner/cash-label";
 import { cleanPlate, fleetErrorKey, parseMileage, parseWhole } from "@/components/owner/fleet-logic";
 import { activeTab, sessionRedirect } from "@/components/ui/nav-logic";
 import { ICON_NAMES } from "@/components/ui/Icon";
@@ -146,5 +147,16 @@ describe("fleet forms", () => {
     expect(fleetErrorKey(409, "trip_open")).toBe("trip.alreadyOpen");
     expect(fleetErrorKey(0, null)).toBe("err.network");
     expect(fleetErrorKey(500, "boom")).toBe("err.server");
+  });
+});
+
+describe("cashLabel (task 22)", () => {
+  it("says cash with driver at zero or above, and who the owner owes below zero", () => {
+    expect(cashLabel(5280, "Raju", en)).toBe("Cash with driver");
+    expect(cashLabel(0, "Raju", en)).toBe("Cash with driver");
+    expect(cashLabel(null, null, en)).toBe("Cash with driver");
+    expect(cashLabel(-25900, "Raju", en)).toBe("You owe Raju");
+    expect(cashLabel(-25900, null, en)).toBe("You owe the driver");
+    expect(cashLabel(-100, "Raju", hi)).toBe("Raju को देने हैं");
   });
 });

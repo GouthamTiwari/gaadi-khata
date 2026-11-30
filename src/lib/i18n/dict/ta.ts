@@ -92,6 +92,18 @@ export const ta: Dict = {
   "tab.settings": "அமைப்புகள்",
 
   "driver.balance": "உங்களிடம் மீதி",
+
+  "cash.ownerOwesYou": "ஓனர் உங்களுக்குத் தர வேண்டும்",
+
+  "cash.overHint": "அட்வான்ஸை விட {amount} அதிகம் செலவு",
+
+  "cash.paidByOwner": "ஓனர் கட்டினார் (FASTag/கார்டு)",
+
+  "cash.onCredit": "கடனில்",
+
+  "cash.youOwe": "{driver}க்கு தர வேண்டும்",
+
+  "cash.youOweDriver": "டிரைவருக்குத் தர வேண்டும்",
   "driver.truck": "லாரி",
   "driver.trip": "டிரிப்",
 
@@ -231,6 +243,8 @@ export const ta: Dict = {
 
   "settle.title": "டிரிப் கணக்கு முடி",
   "settle.spends": "செலவு",
+  "settle.driverPaid": "டிரைவர் கட்டினார்",
+  "settle.credit": "இன்னும் கட்ட வேண்டும் (கடன்)",
   "settle.freight": "வாடகை வந்தது",
   "settle.earning": "டிரிப் வருமானம்",
   "settle.driverReturns": "டிரைவர் {amount} திருப்பித் தருவார்",
@@ -259,7 +273,6 @@ export const ta: Dict = {
   "entry.cancelFailed": "ரத்து ஆகவில்லை. மீண்டும் முயலவும்.",
   "entry.oldCancelled": "பழைய பதிவு ரத்து ஆனது",
   "entry.oldNotCancelled": "பழைய பதிவு ரத்து ஆகவில்லை, அதை ரத்து செய்யவும்.",
-  "entry.newBalance": "புதிய இருப்பு {amount}",
   "voice.teluguFallback": "இந்த போனில் தெலுங்கு குரல் இல்லை, இந்தியில் படிக்கிறோம்.",
   "flag.none": "எல்லாம் சரி",
   "err.plateTaken": "இந்த லாரி எண் ஏற்கனவே உள்ளது.",

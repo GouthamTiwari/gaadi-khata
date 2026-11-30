@@ -92,6 +92,18 @@ export const ml: Dict = {
   "tab.settings": "സെറ്റിംഗ്സ്",
 
   "driver.balance": "നിങ്ങളുടെ കയ്യിൽ ബാക്കി",
+
+  "cash.ownerOwesYou": "ഓണർ നിങ്ങൾക്ക് തരാനുണ്ട്",
+
+  "cash.overHint": "അഡ്വാൻസിനെക്കാൾ {amount} കൂടുതൽ ചെലവായി",
+
+  "cash.paidByOwner": "ഓണർ അടച്ചത് (FASTag/കാർഡ്)",
+
+  "cash.onCredit": "കടമായി",
+
+  "cash.youOwe": "{driver}ന് കൊടുക്കാനുണ്ട്",
+
+  "cash.youOweDriver": "ഡ്രൈവർക്ക് കൊടുക്കാനുണ്ട്",
   "driver.truck": "ലോറി",
   "driver.trip": "ട്രിപ്പ്",
 
@@ -231,6 +243,8 @@ export const ml: Dict = {
 
   "settle.title": "ട്രിപ്പ് കണക്ക് തീർക്കുക",
   "settle.spends": "ചെലവ്",
+  "settle.driverPaid": "ഡ്രൈവർ അടച്ചത്",
+  "settle.credit": "ഇനിയും അടയ്ക്കാനുണ്ട് (കടം)",
   "settle.freight": "വാടക കിട്ടി",
   "settle.earning": "ട്രിപ്പ് വരുമാനം",
   "settle.driverReturns": "ഡ്രൈവർ {amount} തിരികെ തരും",
@@ -259,7 +273,6 @@ export const ml: Dict = {
   "entry.cancelFailed": "റദ്ദായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
   "entry.oldCancelled": "പഴയ എൻട്രി റദ്ദായി",
   "entry.oldNotCancelled": "പഴയ എൻട്രി റദ്ദായില്ല, അത് റദ്ദാക്കൂ.",
-  "entry.newBalance": "പുതിയ ബാക്കി {amount}",
   "voice.teluguFallback": "ഈ ഫോണിൽ തെലുങ്ക് ശബ്ദമില്ല, ഹിന്ദിയിൽ വായിക്കുന്നു.",
   "flag.none": "എല്ലാം ശരി",
   "err.plateTaken": "ഈ ലോറി നമ്പർ നേരത്തേ ചേർത്തിട്ടുണ്ട്.",

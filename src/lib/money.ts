@@ -1,7 +1,7 @@
 // Money helpers shared by server and browser code (no I/O, no DB imports).
 // Every amount in the app is a whole number of rupees, stored as an INTEGER.
 
-import type { Category } from "@/lib/types";
+import type { Category, PaymentMode } from "@/lib/types";
 
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -52,7 +52,7 @@ export function sumRupees(amounts: readonly number[]): number {
 }
 
 /**
- * Driver's cash in hand: advance minus spends. Negative means the driver
+ * Driver's cash in hand: advance minus what he paid himself. Negative means the driver
  * has paid out of his own pocket and the owner owes him.
  * `spends` may be one total or a list of amounts.
  */
@@ -64,8 +64,8 @@ export function balance(advance: number, spends: number | readonly number[]): nu
 
 /**
  * How one confirmed entry moves the trip's money:
- * - "spend":   money the driver paid out of his advance (diesel, toll, food, ...).
- *              Lowers the driver's balance.
+ * - "spend":   money paid for the trip (diesel, toll, food, ...). It lowers the
+ *              driver's cash only when he paid it himself (see payerOf).
  * - "advance": `driver_advance`, extra cash handed to the driver during the trip.
  *              Raises the driver's balance (it is a top-up of the trip advance).
  * - "income":  `freight_received`, freight paid by the customer. It is the owner's
@@ -80,10 +80,27 @@ export function categoryEffect(category: Category): MoneyEffect {
   return "spend";
 }
 
-/** Minimal shape needed to total up a trip's entries. */
+/**
+ * Who actually paid a spend, from its payment mode. Only money the driver paid
+ * himself comes out of the cash he holds:
+ * - "driver": cash, UPI, or not said ("unknown"): assume his own pocket.
+ * - "owner":  FASTag (owner's wallet), card (owner's fuel card) or a bank transfer
+ *             from the owner. The driver's cash does not move.
+ * - "credit": udhaar, to be paid later by the owner. The driver's cash does not move.
+ */
+export type Payer = "driver" | "owner" | "credit";
+
+export function payerOf(mode: PaymentMode | undefined): Payer {
+  if (mode === "fastag" || mode === "card" || mode === "bank_transfer") return "owner";
+  if (mode === "credit") return "credit";
+  return "driver";
+}
+
+/** Minimal shape needed to total up a trip's entries (no payment mode = not said = driver). */
 export interface MoneyLine {
   category: Category;
   amount_inr: number;
+  payment_mode?: PaymentMode;
 }
 
 export interface TripMoney {
@@ -93,17 +110,28 @@ export interface TripMoney {
   advanceTopUpsInr: number;
   /** advanceInr + advanceTopUpsInr. */
   totalAdvanceInr: number;
-  /** Sum of every confirmed spend (all categories except driver_advance and freight_received). */
+  /** Sum of EVERY confirmed spend, whoever paid (all categories except driver_advance and freight_received). */
   spendsInr: number;
-  /** Spend total per spend category (only categories that appear). */
+  /** Spend total per spend category (only categories that appear; every payer). */
   spendsByCategory: Partial<Record<Category, number>>;
+  /** Spends the driver paid himself: cash, UPI or not said. */
+  driverPaidInr: number;
+  /** Spends the owner paid directly: FASTag, card, bank transfer. */
+  ownerPaidInr: number;
+  /** Spends on credit (udhaar), still to be paid by the owner. */
+  creditInr: number;
   /** Sum of confirmed `freight_received` entries recorded by voice. */
   freightEntriesInr: number;
   /** Freight the owner typed in when closing the trip (0 while open). */
   freightAtCloseInr: number;
   /** freightEntriesInr + freightAtCloseInr. */
   freightReceivedInr: number;
-  /** Driver's cash in hand: totalAdvanceInr − spendsInr. Freight never changes it. */
+  /**
+   * Driver's cash in hand: totalAdvanceInr − driverPaidInr. Negative means the
+   * driver paid more than his advance from his own pocket and the owner owes him.
+   */
+  cashWithDriverInr: number;
+  /** Same number as cashWithDriverInr (older name kept for existing callers). */
   balanceInr: number;
 }
 
@@ -121,8 +149,8 @@ export function computeTripMoney(
   assertRupeesOrZero(freightAtCloseInr, "freight_inr");
 
   let advanceTopUpsInr = 0;
-  let spendsInr = 0;
   let freightEntriesInr = 0;
+  const paid: Record<Payer, number> = { driver: 0, owner: 0, credit: 0 };
   const spendsByCategory: Partial<Record<Category, number>> = {};
 
   for (const line of lines) {
@@ -133,21 +161,36 @@ export function computeTripMoney(
     } else if (effect === "income") {
       freightEntriesInr += line.amount_inr;
     } else {
-      spendsInr += line.amount_inr;
+      paid[payerOf(line.payment_mode)] += line.amount_inr;
       spendsByCategory[line.category] = (spendsByCategory[line.category] ?? 0) + line.amount_inr;
     }
   }
 
   const totalAdvanceInr = advanceInr + advanceTopUpsInr;
+  const cashWithDriverInr = balance(totalAdvanceInr, paid.driver);
   return {
     advanceInr,
     advanceTopUpsInr,
     totalAdvanceInr,
-    spendsInr,
+    spendsInr: paid.driver + paid.owner + paid.credit,
     spendsByCategory,
+    driverPaidInr: paid.driver,
+    ownerPaidInr: paid.owner,
+    creditInr: paid.credit,
     freightEntriesInr,
     freightAtCloseInr,
     freightReceivedInr: freightEntriesInr + freightAtCloseInr,
-    balanceInr: balance(totalAdvanceInr, spendsInr),
+    cashWithDriverInr,
+    balanceInr: cashWithDriverInr,
   };
+}
+
+/**
+ * How a cash-with-driver number is shown: never as a negative amount.
+ * ≥ 0 → "cash with driver ₹X"; < 0 → "owner owes the driver ₹X" (X positive).
+ */
+export function cashStanding(cashWithDriverInr: number): { kind: "with_driver" | "owner_owes"; amountInr: number } {
+  return cashWithDriverInr < 0
+    ? { kind: "owner_owes", amountInr: -cashWithDriverInr }
+    : { kind: "with_driver", amountInr: cashWithDriverInr };
 }
