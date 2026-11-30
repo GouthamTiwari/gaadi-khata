@@ -8,8 +8,8 @@ Truck drivers in India already report every rupee they spend as voice notes. Gaa
 - **Fleets with a join code:** the owner creates a fleet and gets a code, drivers join with it, the owner adds trucks, assigns them, starts and settles trips, and removes a driver in one tap.
 - **Ten languages:** हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, മലയാളം and English. The whole screen and the voice use the language the user picks.
 
-Demo video: DEMO_VIDEO_URL
-Live link: LIVE_URL
+Demo video (2:54): https://github.com/GouthamTiwari/gaadi-khata/blob/main/docs/demo/GaadiKhata_Demo.mp4
+Live link: https://gaadi-khata-production.up.railway.app (tap **Try the demo**)
 
 ## Quick start
 
