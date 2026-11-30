@@ -176,7 +176,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 633 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 646 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 
