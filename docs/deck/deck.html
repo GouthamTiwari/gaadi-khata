@@ -89,7 +89,8 @@
   <ul>
     <li>The app turns it into entries (category, amount, litres, place, payment), reads them back in the driver's language, and saves only after he says "haan".</li>
     <li>Unclear? It asks back: "Baarah hazaar ya saadhe baarah hazaar?" with two tappable choices.</li>
-    <li>The owner sees live balances, plays the original voice note for any entry, gets flags, hears a spoken summary and settles a trip in one tap.</li>
+    <li>The owner sees today's and this week's spend, trip balances and diesel use per truck, plays the original voice note for any entry, gets flags for padded diesel and repeated tolls, hears a spoken summary and settles a trip in one tap.</li>
+    <li>Owners create a fleet and share a join code; drivers join with it. Trucks can be named, assigned to any driver, and a driver who leaves is removed in one tap.</li>
   </ul>
   <div class="footer"><span>Gaadi Khata</span><span>4 / 10</span></div>
 </section>
@@ -112,7 +113,7 @@
   <h1>Never guesses. Asks.</h1>
   <ul>
     <li><strong>Noise or silence:</strong> asks again, keeps the mic ready, offers typing.</li>
-    <li><strong>Mixed languages and accents:</strong> Hindi, Telugu and English words in one sentence, in Latin or native script; no language menu needed for understanding.</li>
+    <li><strong>Mixed languages in one sentence:</strong> "bara hazar, 80 liters petrol, PhonePe se" becomes diesel ₹12,000, 80 litres, UPI. The screen and voice work in ten languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Malayalam and English.</li>
     <li><strong>Missing or doubtful amounts:</strong> never guesses; asks, with two tappable options when there are two amounts.</li>
     <li><strong>Corrections and cancels by voice:</strong> "nahi, 11,000 tha". Nothing is deleted, only marked cancelled.</li>
     <li><strong>Duplicates and personal spends:</strong> asks before saving.</li>
@@ -122,14 +123,13 @@
 
 <section class="slide">
   <p class="kicker">What it depends on, and what if it gets costly or stops</p>
-  <h1>Runs at near-zero cost, with no paid service required</h1>
+  <h1>Paid services make it better; none is required</h1>
   <ul class="small">
-    <li><strong>Speech-to-text:</strong> the browser's built-in speech recognition (free, no key; Chrome). If it is unavailable, the driver types, and a server speech model can be plugged in later.</li>
-    <li><strong>Understanding:</strong> our own rule parser for Indian number words and trucking terms (free, runs on our server). Optional AI (Amazon Bedrock, Nova Lite) only double-checks clear expense sentences; if it is costly, slow or down, the app falls back to the parser automatically.</li>
-    <li><strong>Voice read-back:</strong> the browser's built-in text-to-speech (free).</li>
-    <li><strong>Storage:</strong> SQLite inside our own container; no paid database. Voice clips stay on our server.</li>
-    <li><strong>Next:</strong> a small fine-tuned model for Hinglish and Telugu expense extraction that runs on a laptop CPU, removing paid AI entirely.</li>
-    <li><strong>Result:</strong> the core product keeps working if any paid service stops.</li>
+    <li><strong>Listening:</strong> free browser speech recognition by default. Optional ElevenLabs Scribe hears mixed-language sentences in 90+ languages. If it is slow, down or too costly, the browser's transcript is used, and the driver can always type.</li>
+    <li><strong>Understanding:</strong> our own rule parser for Indian number words and trucking terms, free on our server, always runs. Optional Amazon Bedrock (Nova Lite) only double-checks clear expense sentences and is checked against the parser; on any failure the parser's answer stands.</li>
+    <li><strong>Speaking:</strong> free browser voices by default; optional ElevenLabs voices in all ten languages, cached so repeated phrases cost nothing, with automatic fallback to the browser voice.</li>
+    <li><strong>Storage and sign-in:</strong> SQLite inside our own container; PIN sign-in with a secret generated on first start. No paid database, no paid auth. Voice clips stay on our server.</li>
+    <li><strong>Result:</strong> with no keys at all, <code>docker compose up</code> runs the full product. A rupee entry costs close to zero.</li>
   </ul>
   <div class="footer"><span>Gaadi Khata</span><span>7 / 10</span></div>
 </section>
@@ -139,8 +139,8 @@
   <h1>Tested, open, runnable with one command</h1>
   <ul>
     <li><strong>Parser:</strong> all 58 of 58 hackathon test cases pass, covering number words (dedh lakh, saadhe gyarah hazaar, 11.4k), Telugu, corrections, cancels, silence and noise; plus 75 new sentences written by an independent reviewer: 75 of 75 intents and 62 of 62 amounts correct.</li>
-    <li><strong>Automated tests:</strong> {{TESTS}} tests pass, including the rule that nothing is saved without the driver's confirmation.</li>
-    <li><strong>Runs with no keys:</strong> <code>docker compose up</code> starts it on any machine.</li>
+    <li><strong>Automated tests:</strong> {{TESTS}} tests pass, including a stress test of 3,000 random conversations proving nothing is saved without the driver's yes, and fleet isolation (an owner never sees another fleet).</li>
+    <li><strong>Runs with no keys:</strong> a fresh clone started with <code>docker compose up</code> was healthy in 8 seconds.</li>
     <li>Demo: {{VIDEO}}</li>
     <li>Code: https://github.com/GouthamTiwari/gaadi-khata{{LIVE}}</li>
   </ul>
