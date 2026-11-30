@@ -12,7 +12,7 @@ import { sessionRedirect } from "./nav-logic";
 
 /** GET /api/me in full (V2_CONTRACT §3): a driver also gets his truck and its open trip. */
 export interface MeFull extends MeResponse {
-  truck: { id: number; plate: string; mileageKmpl: number } | null;
+  truck: { id: number; plate: string; name?: string | null; mileageKmpl: number } | null;
   trip: {
     id: number;
     fromCity: string;

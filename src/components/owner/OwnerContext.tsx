@@ -7,6 +7,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession, type MeFull } from "@/components/ui";
+import type { OwnerOverview } from "@/lib/overview";
 import type { OwnerEntry, OwnerTruck } from "@/lib/owner-data";
 
 /** How often the owner screen asks the server for new entries. */
@@ -19,6 +20,7 @@ export interface FleetData {
   trucks: {
     id: number;
     plate: string;
+    name: string | null;
     mileageKmpl: number;
     driverId: number | null;
     openTrip: { id: number; fromCity: string; toCity: string; distanceKm: number; advanceInr: number } | null;
@@ -29,6 +31,8 @@ export interface Feed {
   trucks: OwnerTruck[];
   entries: OwnerEntry[];
   fleet: FleetData;
+  /** Fleet-wide spend today, this week and by category (GET /api/owner/overview). */
+  overview: OwnerOverview;
   /** Server clock at the last successful refresh (used for "today"). */
   serverTime: number;
 }
@@ -66,12 +70,13 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
     const ctrl = new AbortController();
     inFlight.current = ctrl;
     try {
-      const [t, e, f] = await Promise.all([
+      const [t, e, f, o] = await Promise.all([
         getJson<{ trucks: OwnerTruck[]; serverTime: number }>("/api/trucks", ctrl.signal),
         getJson<{ entries: OwnerEntry[]; serverTime: number }>("/api/entries/list", ctrl.signal),
         getJson<FleetData>("/api/fleet", ctrl.signal),
+        getJson<OwnerOverview>("/api/owner/overview", ctrl.signal),
       ]);
-      setFeed({ trucks: t.trucks, entries: e.entries, fleet: f, serverTime: e.serverTime });
+      setFeed({ trucks: t.trucks, entries: e.entries, fleet: f, overview: o, serverTime: e.serverTime });
       setFailed(false);
     } catch (err) {
       if (err instanceof SignedOut) signedOut();

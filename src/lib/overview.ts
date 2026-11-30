@@ -1,0 +1,140 @@
+// Server-only: the numbers behind the driver dashboard (GET /api/driver/overview)
+// and the owner's Today tab (GET /api/owner/overview). Rows come through
+// repo.ts; the maths is the pure code in dashboard.ts.
+
+import { getDb, type DB } from "@/lib/db";
+import {
+  DAY_MS,
+  istDayStart,
+  spendByCategory,
+  spendByDay,
+  spendTotal,
+  tripDay,
+  type CategoryTotal,
+  type DayTotal,
+} from "@/lib/dashboard";
+import { allowedDieselLitres, dieselLitresByTrip } from "@/lib/flags";
+import { audioUrlFor } from "@/lib/owner-data";
+import { assignedTruck, getTripTotals, listEntries, openTripOf } from "@/lib/repo";
+import type { Category } from "@/lib/types";
+
+export interface RecentEntry {
+  id: number;
+  category: Category;
+  amountInr: number;
+  quantity: number | null;
+  unit: string | null;
+  createdAt: number;
+  audioUrl: string | null;
+}
+
+export interface DriverOverview {
+  truck: { id: number; plate: string; name: string | null } | null;
+  trip: {
+    id: number;
+    fromCity: string;
+    toCity: string;
+    distanceKm: number;
+    openedAt: number;
+    day: number;
+  } | null;
+  /** Cash: advance at start + top-ups, spent so far, and what is left with the driver. */
+  totals: { advanceInr: number; spentInr: number; leftInr: number } | null;
+  today: { spentInr: number; byCategory: CategoryTotal[] };
+  diesel: { used: number; allowed: number } | null;
+  recent: RecentEntry[];
+  serverTime: number;
+}
+
+/** The signed-in driver's truck, open trip and its money; empty parts when there is none. */
+export function driverOverview(userId: number, now: number = Date.now(), db: DB = getDb()): DriverOverview {
+  const empty: DriverOverview = {
+    truck: null,
+    trip: null,
+    totals: null,
+    today: { spentInr: 0, byCategory: [] },
+    diesel: null,
+    recent: [],
+    serverTime: now,
+  };
+  const truck = assignedTruck(userId, db);
+  if (!truck) return empty;
+  const truckView = {
+    id: truck.id,
+    plate: truck.plate,
+    name: truck.name ?? null,
+  };
+  const trip = openTripOf(truck.id, db);
+  if (!trip) return { ...empty, truck: truckView };
+
+  const confirmed = listEntries({ tripId: trip.id, status: "confirmed", limit: 2000 }, db);
+  const money = getTripTotals(trip.id, db);
+  const todayStart = istDayStart(now);
+  return {
+    truck: truckView,
+    trip: {
+      id: trip.id,
+      fromCity: trip.from_city,
+      toCity: trip.to_city,
+      distanceKm: trip.distance_km,
+      openedAt: trip.opened_at,
+      day: tripDay(trip.opened_at, now),
+    },
+    totals: money
+      ? {
+          advanceInr: money.totalAdvanceInr,
+          spentInr: money.spendsInr,
+          leftInr: money.balanceInr,
+        }
+      : null,
+    today: {
+      spentInr: spendTotal(confirmed, todayStart),
+      byCategory: spendByCategory(confirmed, todayStart),
+    },
+    diesel: {
+      used: Math.round((dieselLitresByTrip(confirmed).get(trip.id) ?? 0) * 10) / 10,
+      allowed: allowedDieselLitres(trip.distance_km, truck.mileage_kmpl_x10),
+    },
+    recent: confirmed.slice(0, 5).map((e) => ({
+      id: e.id,
+      category: e.category,
+      amountInr: e.amount_inr,
+      quantity: e.quantity,
+      unit: e.unit,
+      createdAt: e.created_at,
+      audioUrl: audioUrlFor(e),
+    })),
+    serverTime: now,
+  };
+}
+
+export interface OwnerOverview {
+  todayInr: number;
+  weekInr: number;
+  /** Last 7 IST days, oldest first, today last. */
+  week: DayTotal[];
+  /** Today's fleet-wide spend per category, biggest first. */
+  todayByCategory: CategoryTotal[];
+  serverTime: number;
+}
+
+/** Fleet-wide spend for the owner's Today tab: today, the last 7 days, today by category. */
+export function ownerOverview(fleetId: number, now: number = Date.now(), db: DB = getDb()): OwnerOverview {
+  const todayStart = istDayStart(now);
+  const rows = listEntries(
+    {
+      fleetId,
+      since: todayStart - 6 * DAY_MS,
+      status: "confirmed",
+      limit: 2000,
+    },
+    db,
+  );
+  return {
+    todayInr: spendTotal(rows, todayStart),
+    weekInr: spendTotal(rows),
+    week: spendByDay(rows, now, 7),
+    todayByCategory: spendByCategory(rows, todayStart),
+    serverTime: now,
+  };
+}

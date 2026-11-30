@@ -14,6 +14,8 @@ export interface SeedAccount {
 
 export interface SeedTruck {
   plate: string;
+  /** Friendly name shown above the plate (the owner can change it). */
+  name?: string;
   /** km per litre × 10, so 3.5 km/l is stored as the integer 35. */
   mileage_kmpl_x10: number;
   driver: SeedAccount;
@@ -37,12 +39,14 @@ export const SEED: SeedData = {
   trucks: [
     {
       plate: "TS08 UA 4521",
+      name: "Lakshmi",
       mileage_kmpl_x10: 35,
       driver: { name: "Raju", username: "raju", pin: "1111", lang: "te" },
       trip: { from_city: "Hyderabad", to_city: "Nagpur", distance_km: 500, advance_inr: 10000 },
     },
     {
       plate: "AP39 TB 7788",
+      name: "Bahubali",
       mileage_kmpl_x10: 30,
       driver: { name: "Suresh", username: "suresh", pin: "2222", lang: "hi" },
       trip: { from_city: "Nizamabad", to_city: "Vijayawada", distance_km: 420, advance_inr: 10000 },

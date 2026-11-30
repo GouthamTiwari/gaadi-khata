@@ -1,0 +1,241 @@
+"use client";
+
+// The driver's idle dashboard around the mic: a trip + cash strip above it and
+// today's spend, diesel and recent entries below it. Read-only: it never
+// touches the voice capture or dialogue (DriverScreen owns those) and only
+// re-reads GET /api/driver/overview when the screen's balance info changes.
+
+import { useEffect, useRef, useState } from "react";
+import { BarList, clockTime, Icon, Meter, Panel, SectionLabel, StatusPill } from "@/components/ui";
+import { dieselTone, share } from "@/lib/dashboard";
+import { useLang } from "@/lib/i18n/LangProvider";
+import { langInfo } from "@/lib/langs";
+import { formatInr } from "@/lib/money";
+import type { DriverOverview, RecentEntry } from "@/lib/overview";
+import { CATEGORY_ICON, categoryKey } from "./labels";
+
+/** Loads the overview, again whenever `refreshKey` changes (a save, a cancel, a new trip). */
+export function useDriverOverview(refreshKey: unknown): DriverOverview | null {
+  const [data, setData] = useState<DriverOverview | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/driver/overview", { cache: "no-store", signal: ctrl.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<DriverOverview>) : null))
+      .then((d) => {
+        if (d) setData(d);
+      })
+      .catch(() => {
+        /* keep the last numbers; the balance header shows the stale-data note */
+      });
+    return () => ctrl.abort();
+  }, [refreshKey]);
+  return data;
+}
+
+/** Trip line (from → to, km, day N) and the cash card with advance vs spent. */
+export function DriverTopStrip({
+  data,
+  balanceText,
+  negative,
+  fallbackTrip,
+}: {
+  data: DriverOverview | null;
+  /** The live balance from DriverScreen (updates the moment an entry saves). */
+  balanceText: string;
+  negative: boolean;
+  fallbackTrip: { from: string; to: string } | null;
+}) {
+  const { t } = useLang();
+  const trip = data?.trip;
+  const totals = data?.totals;
+  const spentShare = totals ? share(totals.spentInr, totals.advanceInr) : 0;
+  const from = trip?.fromCity ?? fallbackTrip?.from;
+  const to = trip?.toCity ?? fallbackTrip?.to;
+
+  return (
+    <Panel aria-label={t("driver.balance")} className="mt-4 flex flex-col gap-4">
+      {from && to && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-callout">
+          <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-gk-text">
+            <bdi className="truncate">{from}</bdi>
+            <Icon name="arrow" size={15} className="shrink-0 text-gk-subtle" />
+            <bdi className="truncate">{to}</bdi>
+          </span>
+          {trip && (
+            <span className="text-gk-subtle tabular-nums">
+              · {t("dash.km", { km: trip.distanceKm })} · {t("dash.day", { day: trip.day })}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div>
+        <p className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle">{t("driver.balance")}</p>
+        <p
+          data-testid="driver-balance"
+          className={`mt-1 text-[clamp(2.25rem,12vw,3rem)] font-semibold leading-none tracking-tight tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
+            negative ? "text-gk-red" : "text-gk-text"
+          }`}
+        >
+          {balanceText}
+        </p>
+      </div>
+
+      {totals && (
+        <div className="flex flex-col gap-2">
+          <Meter value={spentShare} tone={totals.leftInr < 0 ? "over" : "default"} />
+          <dl className="grid grid-cols-3 gap-2 text-caption">
+            <Figure label={t("trip.advance")} value={formatInr(totals.advanceInr)} />
+            <Figure label={t("dash.spent")} value={formatInr(totals.spentInr)} />
+            <Figure
+              label={t("dash.left")}
+              value={formatInr(totals.leftInr)}
+              tone={totals.leftInr < 0 ? "text-gk-red" : undefined}
+            />
+          </dl>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function Figure({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="truncate text-gk-subtle">{label}</dt>
+      <dd className={`truncate text-callout font-semibold tabular-nums ${tone ?? "text-gk-text"}`}>{value}</dd>
+    </div>
+  );
+}
+
+/** Today's spend by category, diesel against the trip allowance, and the last 5 entries. */
+export function DriverDetails({ data }: { data: DriverOverview | null }) {
+  const { t, lang } = useLang();
+  if (!data || !data.trip) return null;
+  const { today, diesel, recent } = data;
+  const top = today.byCategory[0]?.amountInr ?? 0;
+  const tone = diesel ? dieselTone(diesel.used, diesel.allowed) : "ok";
+  const bcp47 = langInfo(lang).bcp47;
+
+  return (
+    <div className="mt-2 flex flex-col gap-3">
+      <Panel aria-labelledby="dash-today" className="flex flex-col gap-3">
+        <SectionLabel
+          id="dash-today"
+          trailing={<span className="text-body font-semibold tabular-nums">{formatInr(today.spentInr)}</span>}
+        >
+          {t("owner.spentToday")}
+        </SectionLabel>
+        {today.byCategory.length === 0 ? (
+          <p className="text-callout text-gk-subtle">{t("dash.nothingToday")}</p>
+        ) : (
+          <BarList
+            label={t("dash.byCategory")}
+            rows={today.byCategory.map((c) => ({
+              key: c.category,
+              icon: CATEGORY_ICON[c.category] ?? "receipt",
+              label: t(categoryKey(c.category)),
+              value: formatInr(c.amountInr),
+              share: share(c.amountInr, top),
+            }))}
+          />
+        )}
+      </Panel>
+
+      {diesel && diesel.allowed > 0 && (
+        <Panel aria-labelledby="dash-diesel" className="flex flex-col gap-2.5">
+          <SectionLabel
+            id="dash-diesel"
+            trailing={
+              tone === "ok" ? undefined : (
+                <StatusPill tone={tone === "over" ? "flag" : "check"}>
+                  {t(tone === "over" ? "dash.overLimit" : "dash.nearLimit")}
+                </StatusPill>
+              )
+            }
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="fuel" size={15} />
+              {t("cat.diesel")}
+            </span>
+          </SectionLabel>
+          <p className="text-body font-semibold tabular-nums">
+            {t("dash.dieselOf", { used: diesel.used, allowed: diesel.allowed })}
+          </p>
+          <Meter
+            value={share(diesel.used, diesel.allowed)}
+            tone={tone === "over" ? "over" : tone === "warn" ? "warn" : "default"}
+          />
+        </Panel>
+      )}
+
+      <Panel aria-labelledby="dash-recent" className="flex flex-col gap-1">
+        <SectionLabel id="dash-recent">{t("dash.recent")}</SectionLabel>
+        {recent.length === 0 ? (
+          <p className="pt-1 text-callout text-gk-subtle">{t("dash.noEntries")}</p>
+        ) : (
+          <ul>
+            {recent.map((e) => (
+              <RecentRow key={e.id} entry={e} bcp47={bcp47} />
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function RecentRow({ entry, bcp47 }: { entry: RecentEntry; bcp47: string }) {
+  const { t } = useLang();
+  const qty = entry.quantity && entry.unit ? ` · ${entry.quantity} ${entry.unit === "litre" ? "L" : entry.unit}` : "";
+  return (
+    <li className="flex min-h-14 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0">
+      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-gk-raised text-gk-text">
+        <Icon name={CATEGORY_ICON[entry.category] ?? "receipt"} size={19} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body">{t(categoryKey(entry.category))}</span>
+        <span className="block text-caption text-gk-subtle tabular-nums" dir="auto">
+          {clockTime(entry.createdAt, bcp47)}
+          {qty}
+        </span>
+      </span>
+      <span className="shrink-0 text-body font-semibold tabular-nums">{formatInr(entry.amountInr)}</span>
+      {entry.audioUrl && <ClipButton url={entry.audioUrl} />}
+    </li>
+  );
+}
+
+/** ▶ / ■ for one saved voice clip (the driver may play only his own, the server checks). */
+function ClipButton({ url }: { url: string }) {
+  const { t } = useLang();
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => audio.current?.pause(), []);
+
+  function toggle() {
+    if (playing) {
+      audio.current?.pause();
+      setPlaying(false);
+      return;
+    }
+    audio.current?.pause();
+    const el = new Audio(url);
+    audio.current = el;
+    el.onended = () => setPlaying(false);
+    el.onerror = () => setPlaying(false);
+    setPlaying(true);
+    el.play().catch(() => setPlaying(false));
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={t(playing ? "ledger.stop" : "ledger.play")}
+      className="inline-flex size-12 shrink-0 items-center justify-center rounded-full text-gk-subtle hover:bg-gk-raised hover:text-gk-text"
+    >
+      <Icon name={playing ? "stop" : "play"} size={20} />
+    </button>
+  );
+}

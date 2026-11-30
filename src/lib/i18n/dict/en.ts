@@ -292,6 +292,28 @@ export const en = {
   "err.plateTaken": "This truck number is already added.",
   "err.wholeRupees": "Whole rupees only, like 45000",
   "settle.confirmQ": "Close {plate} with freight {amount}? It can't be changed later.",
+  // Task 21: dashboards and truck names
+  "dash.day": "Day {day}",
+  "dash.km": "{km} km",
+  "dash.spent": "Spent",
+  "dash.left": "Left",
+  "dash.today": "Today",
+  "dash.recent": "Recent entries",
+  "dash.noEntries": "No entries on this trip yet.",
+  "dash.nothingToday": "Nothing spent today.",
+  "dash.dieselOf": "{used} of {allowed} L",
+  "dash.nearLimit": "Near limit",
+  "dash.overLimit": "Over limit",
+  "dash.thisWeek": "This week",
+  "dash.openTrips": "Open trips",
+  "dash.last7": "Last 7 days",
+  "dash.byCategory": "Spend by category",
+  "dash.activity": "Recent activity",
+  "dash.chartAlt": "Spend per day: {list}",
+  "dash.toCheck": "To check",
+  "fleet.truckName": "Truck name",
+  "fleet.truckNameHint": "Optional, like Lakshmi",
+  "fleet.editTruck": "Edit truck",
 } as const;
 
 export type MsgKey = keyof typeof en;

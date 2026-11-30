@@ -147,12 +147,14 @@ CREATE INDEX IF NOT EXISTS users_fleet ON users (fleet_id, role);
  * - trips.driver_id: the driver who was assigned when the trip started.
  * - entries.driver_user_id: who recorded the entry. v1's entries.driver_id
  *   still points at the old `drivers` table, so it stays for old rows only.
+ * - trucks.name: an optional friendly name ("Lakshmi") the owner gives a truck.
  */
 const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string }> = [
   { table: "trucks", column: "fleet_id", ddl: "INTEGER REFERENCES fleets(id)" },
   { table: "trucks", column: "driver_id", ddl: "INTEGER REFERENCES users(id)" },
   { table: "trips", column: "driver_id", ddl: "INTEGER REFERENCES users(id)" },
   { table: "entries", column: "driver_user_id", ddl: "INTEGER REFERENCES users(id)" },
+  { table: "trucks", column: "name", ddl: "TEXT" },
 ];
 
 /** Indexes on the added columns (created after the columns exist). */
@@ -172,11 +174,20 @@ function hasColumn(db: DB, table: string, column: string): boolean {
 export function migrate(db: DB): void {
   db.exec(SCHEMA_SQL);
   db.exec(ACCOUNTS_SQL);
+  const namesAdded = !hasColumn(db, "trucks", "name");
   for (const { table, column, ddl } of ADDED_COLUMNS) {
     if (!hasColumn(db, table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
   }
+  // A volume from before truck names: the demo trucks get their seed names once.
+  if (namesAdded) nameSeedTrucks(db);
   db.exec(ADDED_INDEXES_SQL);
   adoptLegacyData(db);
+}
+
+/** Gives the seed plates their seed names where no name is set yet. */
+function nameSeedTrucks(db: DB): void {
+  const setName = db.prepare("UPDATE trucks SET name = ? WHERE plate = ? AND name IS NULL");
+  for (const t of SEED.trucks) if (t.name) setName.run(t.name, t.plate);
 }
 
 // Demo PIN hashes are worked out once per process: scrypt is deliberately slow
@@ -240,7 +251,7 @@ export function insertFleet(db: DB, name: string, joinCode: string, now: number 
 /** Inserts the demo fleet: owner ramesh, drivers raju and suresh, two trucks, one open trip each. */
 export function insertSeed(db: DB, seed: SeedData = SEED, now = Date.now()): void {
   const addTruck = db.prepare(
-    "INSERT INTO trucks (owner_id, plate, mileage_kmpl_x10, fleet_id, driver_id) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO trucks (owner_id, plate, mileage_kmpl_x10, fleet_id, driver_id, name) VALUES (?, ?, ?, ?, ?, ?)",
   );
   const addTrip = db.prepare(
     `INSERT INTO trips (truck_id, from_city, to_city, distance_km, advance_inr, opened_at, driver_id)
@@ -257,7 +268,7 @@ export function insertSeed(db: DB, seed: SeedData = SEED, now = Date.now()): voi
     for (const t of seed.trucks) {
       const d = t.driver;
       const driverId = insertUser(db, { role: "driver", ...d, fleetId, pin: demoPinHash(d) }, now);
-      const truckId = addTruck.run(ownerRowId, t.plate, t.mileage_kmpl_x10, fleetId, driverId).lastInsertRowid;
+      const truckId = addTruck.run(ownerRowId, t.plate, t.mileage_kmpl_x10, fleetId, driverId, t.name ?? null).lastInsertRowid;
       addTrip.run(truckId, t.trip.from_city, t.trip.to_city, t.trip.distance_km, t.trip.advance_inr, now, driverId);
     }
   })();

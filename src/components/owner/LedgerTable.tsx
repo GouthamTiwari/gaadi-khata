@@ -31,7 +31,7 @@ export default function LedgerView() {
                 </Chip>
                 {feed.trucks.map((tr) => (
                   <Chip key={tr.truck.id} selected={truckFilter === tr.truck.id} onClick={() => setTruckFilter(tr.truck.id)}>
-                    <bdi>{tr.truck.plate}</bdi>
+                    <bdi>{tr.truck.name ?? tr.truck.plate}</bdi>
                   </Chip>
                 ))}
               </div>
@@ -98,7 +98,7 @@ function LedgerRow({ entry, nowMs, audio }: { entry: OwnerEntry; nowMs: number; 
               {formatInr(entry.amount_inr)}
             </span>
             <span className="block truncate text-caption text-gk-subtle">
-              <bdi>{entry.truck_plate}</bdi> · {when(entry.created_at, nowMs)}
+              <bdi>{entry.truck_name ?? entry.truck_plate}</bdi> · {when(entry.created_at, nowMs)}
             </span>
           </span>
           {cancelled ? (

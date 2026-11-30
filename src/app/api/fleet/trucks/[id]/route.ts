@@ -3,15 +3,17 @@ import { jsonError, readJsonObject } from "@/lib/auth/http";
 import { cleanId } from "@/lib/auth/validate";
 import { truckJson } from "@/lib/auth/views";
 import { errorResponse } from "@/lib/owner-data";
-import { assignTruck } from "@/lib/repo";
+import { getDb } from "@/lib/db";
+import { assignTruck, renameTruck } from "@/lib/repo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * PATCH /api/fleet/trucks/<id> (owner) { driverId: number | null } → { truck }.
- * Assigns the truck to an active driver of the fleet (moving him off any
- * other truck), or unassigns it with null.
+ * PATCH /api/fleet/trucks/<id> (owner) { driverId?: number | null, name?: string | null } → { truck }.
+ * driverId assigns the truck to an active driver of the fleet (moving him off
+ * any other truck), or unassigns it with null. name sets the friendly name
+ * (trimmed, 1–24 characters; null or "" clears it). Either or both may be sent.
  * 400 invalid, 404 truck or driver not in this fleet, 409 driver_removed.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -20,11 +22,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const truckId = cleanId((await params).id);
   if (!truckId) return jsonError(400, "invalid", "truck id must be a positive whole number");
   const body = await readJsonObject(request);
-  if (!body || !("driverId" in body)) return jsonError(400, "invalid_body", "Send JSON: { driverId: number | null }");
+  const hasDriver = Boolean(body && "driverId" in body);
+  const hasName = Boolean(body && "name" in body);
+  if (!body || (!hasDriver && !hasName)) {
+    return jsonError(400, "invalid_body", "Send JSON: { driverId?: number | null, name?: string | null }");
+  }
   const driverId = body.driverId === null ? null : cleanId(body.driverId);
-  if (body.driverId !== null && driverId === null) return jsonError(400, "invalid", "driverId must be a positive whole number or null");
+  if (hasDriver && body.driverId !== null && driverId === null) {
+    return jsonError(400, "invalid", "driverId must be a positive whole number or null");
+  }
   try {
-    return Response.json({ truck: truckJson(assignTruck(me.value.fleet.id, truckId, driverId)) });
+    const fleetId = me.value.fleet.id;
+    // One transaction, so a bad name never leaves a half-applied change.
+    const truck = getDb().transaction(() => {
+      let row = hasName ? renameTruck(fleetId, truckId, body.name) : null;
+      if (hasDriver) row = assignTruck(fleetId, truckId, driverId);
+      return row!;
+    })();
+    return Response.json({ truck: truckJson(truck) });
   } catch (err) {
     return errorResponse(err);
   }

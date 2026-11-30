@@ -14,6 +14,7 @@
 import path from "node:path";
 import { hashPin, type PinHash } from "@/lib/auth/pin";
 import { plateKey } from "@/lib/auth/validate";
+import { istDayStart } from "@/lib/dashboard";
 import { getDb, insertFleet, insertSeed, insertUser, uniqueJoinCode, type DB } from "@/lib/db";
 import type { AppLang } from "@/lib/langs";
 import {
@@ -44,6 +45,8 @@ export interface Truck {
   /** v1 owners row (kept because the column is NOT NULL); use fleet_id instead. */
   owner_id: number;
   plate: string;
+  /** Friendly name the owner gave the truck ("Lakshmi"), or null: then the plate is the title. */
+  name: string | null;
   /** km per litre × 10 (35 = 3.5 km/l), kept integer to avoid float rounding. */
   mileage_kmpl_x10: number;
   fleet_id: number | null;
@@ -132,6 +135,7 @@ export interface Entry extends ParsedEntry {
 /** Entry plus the names the owner's ledger table shows. */
 export interface LedgerEntry extends Entry {
   truck_plate: string;
+  truck_name: string | null;
   driver_name: string | null;
 }
 
@@ -182,13 +186,8 @@ export class RepoError extends Error {
 // Small helpers
 // ---------------------------------------------------------------------------
 
-const IST_OFFSET_MS = 330 * 60 * 1000; // UTC+5:30, no daylight saving
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Epoch ms of the most recent midnight in India (IST) at or before `nowMs`. */
-export function istDayStart(nowMs: number = Date.now()): number {
-  return Math.floor((nowMs + IST_OFFSET_MS) / DAY_MS) * DAY_MS - IST_OFFSET_MS;
-}
+// One IST-midnight rule for the server and the dashboards (src/lib/dashboard.ts).
+export { istDayStart };
 
 const SPEND_CATEGORIES = CATEGORIES.filter((c) => categoryEffect(c) === "spend");
 const SPEND_IN_SQL = SPEND_CATEGORIES.map(() => "?").join(",");
@@ -389,7 +388,7 @@ export function listEntries(filter: ListEntriesFilter = {}, db: DB = getDb()): L
   }
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 500), 1), 2000);
   const sql = `
-    SELECT e.*, t.plate AS truck_plate, COALESCE(u.name, d.name) AS driver_name
+    SELECT e.*, t.plate AS truck_plate, t.name AS truck_name, COALESCE(u.name, d.name) AS driver_name
     FROM entries e
     JOIN trucks t ON t.id = e.truck_id
     LEFT JOIN users u ON u.id = e.driver_user_id
@@ -736,6 +735,27 @@ export function assignTruck(fleetId: number, truckId: number, driverId: number |
     }
     return getTruck(truckId, db) as Truck;
   })();
+}
+
+/** Longest truck name the cards can show without wrapping badly. */
+export const TRUCK_NAME_MAX = 24;
+
+/** A truck name trimmed with inner spaces collapsed; null for an empty name; throws when too long. */
+export function cleanTruckName(raw: unknown): string | null {
+  if (raw === null) return null;
+  if (typeof raw !== "string") throw new RepoError("invalid", "name must be text or null");
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name === "") return null;
+  if ([...name].length > TRUCK_NAME_MAX) throw new RepoError("invalid", `name: at most ${TRUCK_NAME_MAX} characters`);
+  return name;
+}
+
+/** Sets or clears (null) a truck's friendly name. The plate never changes. */
+export function renameTruck(fleetId: number, truckId: number, name: unknown, db: DB = getDb()): Truck {
+  const clean = cleanTruckName(name);
+  fleetTruck(fleetId, truckId, db);
+  db.prepare("UPDATE trucks SET name = ? WHERE id = ?").run(clean, truckId);
+  return getTruck(truckId, db) as Truck;
 }
 
 /**

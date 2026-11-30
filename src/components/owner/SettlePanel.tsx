@@ -100,7 +100,7 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
         freight !== null && (
           <div role="alertdialog" aria-label={t("settle.title")} className="flex flex-col gap-3 rounded-[18px] bg-gk-raised/60 p-4">
             <p className="text-body font-medium text-gk-text">
-              {t("settle.confirmQ", { plate: truck.truck.plate, amount: formatInr(freight) })}
+              {t("settle.confirmQ", { plate: truck.truck.name ?? truck.truck.plate, amount: formatInr(freight) })}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" onClick={() => setStep("form")} disabled={step === "saving"}>

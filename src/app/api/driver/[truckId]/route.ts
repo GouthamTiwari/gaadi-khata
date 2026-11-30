@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ truc
     if (!view) return Response.json({ error: "not_found", message: `truck ${raw} not found` }, { status: 404 });
     const { truck, driver, trip, balanceInr } = view;
     return Response.json({
-      truck: { id: truck.id, plate: truck.plate },
+      truck: { id: truck.id, plate: truck.plate, name: truck.name ?? null },
       driver: driver ? { id: driver.id, name: driver.name, lang: driver.lang } : null,
       trip: trip
         ? { id: trip.id, status: trip.status, from_city: trip.from_city, to_city: trip.to_city, advance_inr: trip.advance_inr }

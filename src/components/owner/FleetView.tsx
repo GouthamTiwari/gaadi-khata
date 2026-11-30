@@ -4,7 +4,20 @@
 // driver, start a trip, settle) and drivers (one-tap remove with a confirm sheet).
 
 import { useState, type FormEvent } from "react";
-import { Button, Card, EmptyState, FieldError, Icon, ListGroup, ListRow, Sheet, StatusPill, TextField } from "@/components/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  FieldError,
+  Icon,
+  ListGroup,
+  ListRow,
+  Sheet,
+  StatusPill,
+  TextField,
+  TruckTitle,
+  truckText,
+} from "@/components/ui";
 import { api } from "@/components/ui/api";
 import { useLang } from "@/lib/i18n/LangProvider";
 import type { MsgKey } from "@/lib/i18n";
@@ -30,6 +43,10 @@ export default function FleetView() {
         const { fleet, drivers, trucks } = feed.fleet;
         const driverName = (id: number | null) => drivers.find((d) => d.id === id)?.name ?? null;
         const selected = trucks.find((tr) => tr.id === truckId) ?? null;
+        const truckLabel = (id: number) => {
+          const tr = trucks.find((x) => x.id === id);
+          return tr ? (tr.name ?? tr.plate) : "";
+        };
         return (
           <>
             <JoinCodeCard code={fleet.joinCode} fleetName={fleet.name} />
@@ -49,8 +66,13 @@ export default function FleetView() {
                     <ListRow
                       key={tr.id}
                       icon="truck"
-                      label={<bdi>{tr.plate}</bdi>}
-                      detail={driverName(tr.driverId) ?? t("fleet.noDriver")}
+                      label={<TruckTitle name={tr.name} plate={tr.plate} size="sm" />}
+                      detail={
+                        <span className="inline-flex items-center gap-1">
+                          <Icon name="person" size={13} />
+                          {driverName(tr.driverId) ?? t("fleet.noDriver")}
+                        </span>
+                      }
                       trailing={
                         tr.openTrip ? (
                           <StatusPill tone="saved">{t("trip.onTrip")}</StatusPill>
@@ -79,7 +101,7 @@ export default function FleetView() {
                       detail={
                         <span dir="ltr">
                           @{d.username}
-                          {d.truckId ? ` · ${trucks.find((tr) => tr.id === d.truckId)?.plate ?? ""}` : ""}
+                          {d.truckId ? ` · ${truckLabel(d.truckId)}` : ""}
                         </span>
                       }
                       trailing={
@@ -189,10 +211,16 @@ function TruckSheet({ truck, drivers, onClose }: { truck: FleetTruck | null; dri
   }
 
   return (
-    <Sheet open={truck !== null} onClose={close} title={truck ? <bdi>{truck.plate}</bdi> : undefined} closeLabel={t("common.close")}>
+    <Sheet
+      open={truck !== null}
+      onClose={close}
+      title={truck ? <bdi>{truckText(truck.name, truck.plate)}</bdi> : undefined}
+      closeLabel={t("common.close")}
+    >
       {truck && mode === "trip" && <StartTripForm truckId={truck.id} onDone={() => setMode("main")} />}
       {truck && mode === "main" && (
         <div className="flex flex-col gap-5">
+          <RenameForm key={truck.id} truckId={truck.id} name={truck.name} />
           <ListGroup header={t("fleet.assign")}>
             {[...active, null].map((d) => {
               const id = d?.id ?? null;
@@ -235,6 +263,55 @@ function TruckSheet({ truck, drivers, onClose }: { truck: FleetTruck | null; dri
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** The truck's friendly name: shown above the plate everywhere. Empty clears it. */
+function RenameForm({ truckId, name }: { truckId: number; name: string | null }) {
+  const { t } = useLang();
+  const { refresh } = useOwner();
+  const [value, setValue] = useState(name ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<MsgKey | null>(null);
+  const clean = value.trim().replace(/\s+/g, " ");
+  const tooLong = [...clean].length > 24;
+  const unchanged = clean === (name ?? "");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (tooLong || unchanged) return;
+    setSaving(true);
+    setError(null);
+    const res = await api(`/api/fleet/trucks/${truckId}`, "PATCH", { name: clean === "" ? null : clean });
+    setSaving(false);
+    if (!res.ok) setError(fleetErrorKey(res.status, res.code));
+    await refresh();
+  }
+
+  return (
+    <form onSubmit={submit} className="flex items-end gap-2" noValidate>
+      <div className="min-w-0 flex-1">
+        <TextField
+          label={t("fleet.truckName")}
+          placeholder={t("fleet.truckNameHint")}
+          maxLength={24}
+          autoComplete="off"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          error={tooLong ? t("fleet.truckName") : error ? t(error) : null}
+        />
+      </div>
+      <Button
+        type="submit"
+        variant="secondary"
+        size="md"
+        disabled={unchanged || tooLong}
+        loading={saving}
+        loadingLabel={t("common.loading")}
+      >
+        {t("common.save")}
+      </Button>
+    </form>
   );
 }
 

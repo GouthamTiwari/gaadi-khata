@@ -1,85 +1,103 @@
 "use client";
 
-import { Icon, StatusPill } from "@/components/ui";
+import { Icon, Meter, StatusPill, TruckTitle } from "@/components/ui";
+import { dieselTone, share, tripDay } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
 
 interface TruckCardProps {
   truck: OwnerTruck;
+  /** Server clock, so "day N" of the trip does not depend on the phone's clock. */
+  nowMs: number;
   /** Tap: open this truck's ledger. */
   onOpen: (truckId: number) => void;
 }
 
-/** One truck on Today: plate, driver, today's spend, trip balance, diesel against the limit, flags. */
-export default function TruckCard({ truck, onOpen }: TruckCardProps) {
+/** One truck on Today: name over plate, driver, route and trip day, cash, today's spend, diesel, flags. */
+export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
   const { t } = useLang();
   const { trip } = truck;
   const balance = truck.balanceInr;
   const allowed = truck.dieselAllowedLitres;
-  const dieselShare = allowed ? Math.min(1, truck.dieselLitres / allowed) : 0;
-  const dieselOver = allowed !== null && truck.dieselLitres > allowed;
+  const tone = dieselTone(truck.dieselLitres, allowed);
   const open = trip?.status === "open";
 
   return (
     <button
       type="button"
       onClick={() => onOpen(truck.truck.id)}
-      className="flex w-full min-w-0 flex-col gap-4 rounded-gk-card bg-gk-surface p-4 text-start shadow-gk-soft transition-transform duration-150 ease-gk-spring active:scale-[0.985]"
+      className="flex w-full min-w-0 flex-col gap-3 rounded-[20px] border border-gk-text/[0.08] bg-gk-surface p-4 text-start transition-transform duration-150 ease-gk-spring active:scale-[0.985] motion-reduce:transition-none"
     >
-      <span className="flex w-full flex-wrap items-start gap-3">
-        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-[13px] bg-gk-raised text-gk-text">
-          <Icon name="truck" size={24} />
+      <span className="flex w-full items-start gap-3">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-gk-raised text-gk-text">
+          <Icon name="truck" size={22} />
         </span>
-        <span className="flex-1">
-          <span className="block whitespace-nowrap text-title2 font-semibold text-gk-text">
-            <bdi>{truck.truck.plate}</bdi>
-          </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-callout text-gk-subtle">
-            <span>{truck.driver?.name ?? t("fleet.noDriver")}</span>
-            {trip && (
-              <>
-                <span aria-hidden>·</span>
-                <bdi>{trip.from_city}</bdi>
-                <Icon name="arrow" size={14} />
-                <bdi>{trip.to_city}</bdi>
-              </>
-            )}
-          </span>
+        <span className="min-w-0 flex-1">
+          <TruckTitle name={truck.truck.name} plate={truck.truck.plate} />
         </span>
         {truck.flagCount > 0 ? (
-          <StatusPill tone="flag">{t("flag.count", { count: truck.flagCount })}</StatusPill>
+          <StatusPill tone="flag" className="shrink-0">
+            {t("flag.count", { count: truck.flagCount })}
+          </StatusPill>
         ) : (
-          <StatusPill tone="saved">{t("flag.none")}</StatusPill>
+          <StatusPill tone="saved" className="shrink-0">
+            {t("flag.none")}
+          </StatusPill>
         )}
       </span>
 
-      <span className="grid w-full grid-cols-2 gap-3">
-        <Stat label={t("owner.spentToday")} value={formatInr(truck.todaySpendInr)} />
-        <Stat
-          label={t("owner.tripBalance")}
+      <span className="flex w-full flex-col gap-0.5 text-callout">
+        <span className="inline-flex items-center gap-1.5 text-gk-text">
+          <Icon name="person" size={15} className="text-gk-subtle" />
+          {truck.driver?.name ?? t("fleet.noDriver")}
+        </span>
+        {trip && (
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-gk-subtle">
+            <bdi>{trip.from_city}</bdi>
+            <Icon name="arrow" size={13} />
+            <bdi>{trip.to_city}</bdi>
+            {open && (
+              <span className="tabular-nums">
+                · {t("dash.day", { day: tripDay(trip.opened_at, nowMs) })} · {t("dash.km", { km: trip.distance_km })}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
+
+      <span className="grid w-full grid-cols-2 gap-3 border-t border-gk-text/[0.06] pt-3">
+        <Figure label={t("owner.spentToday")} value={formatInr(truck.todaySpendInr)} />
+        <Figure
+          label={t("owner.cashWithDriver")}
           value={balance === null ? "—" : formatInr(balance)}
           tone={balance !== null && balance < 0 ? "text-gk-red" : undefined}
         />
       </span>
 
-      {open && allowed !== null && (
+      {open && allowed !== null && allowed > 0 && (
         <span className="flex w-full flex-col gap-1.5">
-          <span className="flex items-center justify-between text-caption text-gk-subtle">
+          <span className="flex items-center justify-between gap-2 text-caption text-gk-subtle">
             <span className="inline-flex items-center gap-1.5">
-              <Icon name="fuel" size={15} />
+              <Icon name="fuel" size={14} />
               {t("cat.diesel")}
+              {tone !== "ok" && (
+                <span className={tone === "over" ? "text-gk-red" : "text-gk-yellow"}>
+                  · {t(tone === "over" ? "dash.overLimit" : "dash.nearLimit")}
+                </span>
+              )}
             </span>
-            <span className={`tabular-nums ${dieselOver ? "text-gk-red" : ""}`} dir="ltr">
-              {Math.round(truck.dieselLitres)} / {allowed} L
+            <span className="tabular-nums">
+              {t("dash.dieselOf", {
+                used: Math.round(truck.dieselLitres),
+                allowed,
+              })}
             </span>
           </span>
-          <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-gk-raised">
-            <span
-              className={`block h-full rounded-full ${dieselOver ? "bg-gk-red" : "bg-gk-text"}`}
-              style={{ width: `${Math.max(4, dieselShare * 100)}%` }}
-            />
-          </span>
+          <Meter
+            value={share(truck.dieselLitres, allowed)}
+            tone={tone === "over" ? "over" : tone === "warn" ? "warn" : "default"}
+          />
         </span>
       )}
       {trip?.status === "closed" && (
@@ -92,10 +110,10 @@ export default function TruckCard({ truck, onOpen }: TruckCardProps) {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+function Figure({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <span className="min-w-0 rounded-[16px] bg-gk-raised/50 px-3 py-2.5">
-      <span className="block text-caption text-gk-subtle">{label}</span>
+    <span className="min-w-0">
+      <span className="block truncate text-caption text-gk-subtle">{label}</span>
       <span className={`block text-title2 font-semibold tabular-nums ${tone ?? "text-gk-text"}`}>{value}</span>
     </span>
   );

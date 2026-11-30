@@ -45,6 +45,7 @@ export function truckJson(truck: Truck, db: DB = getDb()) {
   return {
     id: truck.id,
     plate: truck.plate,
+    name: truck.name ?? null,
     mileageKmpl: truck.mileage_kmpl_x10 / 10,
     driverId: truck.driver_id,
     openTrip: open ? tripJson(open, db) : null,
@@ -63,7 +64,7 @@ export function meJson(user: User, fleet: Fleet, db: DB = getDb()) {
   return {
     user: publicUser(user),
     fleet: publicFleet(fleet, isOwner),
-    truck: truck ? { id: truck.id, plate: truck.plate, mileageKmpl: truck.mileage_kmpl_x10 / 10 } : null,
+    truck: truck ? { id: truck.id, plate: truck.plate, name: truck.name ?? null, mileageKmpl: truck.mileage_kmpl_x10 / 10 } : null,
     trip: trip ? tripJson(trip, db) : null,
   };
 }

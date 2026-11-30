@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { UnderstandResult } from "@/lib/ai";
 import { formatInr } from "@/lib/money";
 import { finalReplyText, replyText } from "@/lib/confirm-flow";
-import { EmptyState, Icon, Screen, Spinner, Button, useSession } from "@/components/ui";
+import { EmptyState, Icon, Screen, Spinner, Button, TruckTitle, useSession } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
 import DriverSheet, { type InputVia, type LastHeard, type Outcome, type Understanding } from "./DriverSheet";
 import { NOTICE_KEY, cancelErrorKey, coreLang, message, saveErrorKey } from "./labels";
@@ -40,6 +40,7 @@ import { questionSpeech } from "@/lib/voice";
 import type { AppLang } from "@/lib/langs";
 import { idleReason, spokenLine } from "./speech";
 import { type ConfirmStep } from "@/components/driver/ConfirmBar";
+import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
 import TypeInstead from "@/components/driver/TypeInstead";
 
@@ -145,6 +146,8 @@ export default function DriverScreen() {
   const [voicePlan, setVoicePlan] = useState<VoicePlan | null>(null);
   // The app's current line in the driver's language (null = the dialogue's own words).
   const [spoken, setSpoken] = useState<string | null>(null);
+  // Dashboard numbers around the mic; re-read whenever the balance info is re-read.
+  const overview = useDriverOverview(info);
 
   // Mutable session bits that must not trigger renders. One stable object, so the
   // unmount cleanup and async callbacks always see the latest values.
@@ -801,7 +804,7 @@ export default function DriverScreen() {
       <Screen>
         <header className="flex items-start justify-between gap-3 pt-2">
           <h1 className="min-w-0 break-words text-large-title font-semibold">
-            {me.truck ? <bdi>{me.truck.plate}</bdi> : t("app.name")}
+            {me.truck ? <TruckTitle name={me.truck.name} plate={me.truck.plate} size="lg" /> : t("app.name")}
           </h1>
           {settingsLink}
         </header>
@@ -832,47 +835,35 @@ export default function DriverScreen() {
 
   return (
     <Screen className="overflow-x-hidden">
-      <header className="flex items-start justify-between gap-3 pt-2">
+      <header className="flex items-start justify-between gap-3 pt-1">
         <div className="min-w-0">
-          <p className="text-callout text-gk-subtle">{me.user.name}</p>
-          <h1 className="break-words text-large-title font-semibold">
-            <bdi>{me.truck.plate}</bdi>
+          <p className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle">{me.user.name}</p>
+          <h1 className="mt-0.5 min-w-0">
+            <TruckTitle name={overview?.truck?.name ?? me.truck.name} plate={me.truck.plate} size="lg" />
           </h1>
         </div>
         {settingsLink}
       </header>
 
-      <section aria-label={t("driver.balance")} className="mt-8 flex flex-col items-center text-center">
-        <p className="text-callout text-gk-subtle">{t("driver.balance")}</p>
-        <p
-          data-testid="driver-balance"
-          className={`mt-1 text-[clamp(2.75rem,15vw,4rem)] font-semibold leading-none tracking-tight tabular-nums transition-colors duration-300 ${
-            balance !== null && balance < 0 ? "text-gk-red" : "text-gk-text"
-          }`}
-        >
-          {balance === null ? (info ? "—" : "…") : formatInr(balance)}
+      <DriverTopStrip
+        data={overview}
+        balanceText={balance === null ? (info ? "—" : "…") : formatInr(balance)}
+        negative={balance !== null && balance < 0}
+        fallbackTrip={trip ? { from: trip.from_city, to: trip.to_city } : null}
+      />
+      {tripClosed && (
+        <p className="mt-3 inline-flex items-center gap-1.5 self-start rounded-full bg-gk-raised px-3 py-1 text-caption text-gk-subtle">
+          <Icon name="lock" size={14} />
+          {t("empty.tripClosed")}
         </p>
-        {trip && (
-          <p className="mt-3 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 text-callout text-gk-subtle">
-            <bdi>{trip.from_city}</bdi>
-            <Icon name="arrow" size={16} />
-            <bdi>{trip.to_city}</bdi>
-          </p>
-        )}
-        {tripClosed && (
-          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gk-raised px-3 py-1 text-caption text-gk-subtle">
-            <Icon name="lock" size={14} />
-            {t("empty.tripClosed")}
-          </p>
-        )}
-        {infoError && (
-          <p role="alert" className="mt-3 text-caption text-gk-yellow">
-            {t("err.staleData")}
-          </p>
-        )}
-      </section>
+      )}
+      {infoError && (
+        <p role="alert" className="mt-3 text-caption text-gk-yellow">
+          {t("err.staleData")}
+        </p>
+      )}
 
-      <section aria-label={t("mic.label")} className="flex flex-1 flex-col items-center justify-center gap-4 py-6">
+      <section aria-label={t("mic.label")} className="flex flex-col items-center justify-center gap-3 pt-4 pb-2">
         <MicButton
           state={mic}
           unavailable={voiceBlocked}
@@ -886,7 +877,7 @@ export default function DriverScreen() {
         <p
           id="mic-hint"
           aria-live="off"
-          className={`min-h-14 max-w-xs break-words text-center text-body ${mic === "listening" && live ? "text-gk-text" : "text-gk-subtle"}`}
+          className={`min-h-12 max-w-xs break-words text-center text-body ${mic === "listening" && live ? "text-gk-text" : "text-gk-subtle"}`}
         >
           {hint}
         </p>
@@ -916,6 +907,8 @@ export default function DriverScreen() {
           </p>
         )}
       </footer>
+
+      <DriverDetails data={overview} />
 
       <DriverSheet
         open={sheetOpen}
