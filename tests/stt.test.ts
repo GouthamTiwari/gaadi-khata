@@ -500,13 +500,14 @@ describe("startVoiceCapture", () => {
     expect(done[0].outcome).toBe("empty");
   });
 
-  it("low confidence → 'noisy' with the heard text but no clip", async () => {
+  it("low confidence → 'noisy' with the heard text and the clip (a server transcriber may still hear it)", async () => {
     const { handle, done } = capture(voiceEnv());
     await flush();
     FakeRecognition.last!.say([{ text: "dijal gyaa", confidence: 0.3 }]);
     handle.stop();
     await flush();
-    expect(done[0]).toMatchObject({ outcome: "noisy", transcript: "dijal gyaa", audio: null });
+    expect(done[0]).toMatchObject({ outcome: "noisy", transcript: "dijal gyaa" });
+    expect(done[0].audio).toBeInstanceOf(Blob);
   });
 
   it("only an interim guess when it ends → that guess is used", async () => {

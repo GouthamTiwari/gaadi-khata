@@ -136,6 +136,8 @@ export default function DriverScreen() {
   const [understanding, setUnderstanding] = useState<Understanding | null>(null);
   // null until /api/config answers; false shows the "AI key not set" banner.
   const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
+  // Optional ElevenLabs Scribe: when on, the recorded clip is re-transcribed for mixed-language speech.
+  const scribeOn = useRef(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // The dialogue (src/lib/dialogue.ts) and what the screen is doing for it right now.
   const [dlg, setDlgState] = useState<DialogueState>(INITIAL_STATE);
@@ -200,8 +202,9 @@ export default function DriverScreen() {
     const controller = new AbortController();
     fetch("/api/config", { signal: controller.signal, cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { aiEnabled?: unknown } | null) => {
+      .then((data: { aiEnabled?: unknown; sttProvider?: unknown } | null) => {
         if (typeof data?.aiEnabled === "boolean") setAiEnabled(data.aiEnabled);
+        scribeOn.current = data?.sttProvider === "elevenlabs";
       })
       .catch(() => {
         // Unknown is fine: the parser works either way, there is just no banner.
@@ -643,6 +646,22 @@ export default function DriverScreen() {
 
   const handleSpendCapture = useCallback(
     (result: VoiceCaptureResult) => {
+      // ElevenLabs Scribe (when a key is set) re-hears the clip: it understands mixed
+      // languages in one sentence, which the browser's one-language recogniser cannot.
+      if ((result.outcome === "ok" || result.outcome === "noisy") && result.audio && scribeOn.current) {
+        const audio = result.audio;
+        setUnderstanding({ status: "loading" });
+        void transcribeClip(audio, appLang).then((text) => {
+          const heard = text ?? result.transcript;
+          if (heard.trim()) {
+            onTranscript(heard, audio, "voice");
+          } else {
+            setUnderstanding(null);
+            setNotice({ kind: "empty" });
+          }
+        });
+        return;
+      }
       if (result.outcome === "ok") {
         onTranscript(result.transcript, result.audio, "voice");
         return;
@@ -922,6 +941,21 @@ export default function DriverScreen() {
       />
     </Screen>
   );
+}
+
+/** Scribe transcript of the clip, or null on any failure (the browser's text is used instead). */
+async function transcribeClip(audio: Blob, lang: AppLang): Promise<string | null> {
+  try {
+    const form = new FormData();
+    form.append("audio", audio, "clip.webm");
+    form.append("lang", lang);
+    const res = await fetch("/api/stt", { method: "POST", body: form });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { text?: unknown };
+    return typeof data.text === "string" ? data.text : null;
+  } catch {
+    return null;
+  }
 }
 
 /** POST the transcript. Rejects on network or HTTP errors (shown as a "try again" line). */

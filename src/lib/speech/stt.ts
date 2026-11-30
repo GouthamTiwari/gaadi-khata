@@ -394,7 +394,7 @@ export interface VoiceCaptureResult {
   /** What was heard; filled for `ok` and `noisy`, empty otherwise. */
   transcript: string;
   confidence: number | null;
-  /** The clip, only for `ok`, and only if it was recorded and >= 1 KB. */
+  /** The clip, only for `ok` / `noisy`, and only if it was recorded and >= 1 KB. */
   audio: Blob | null;
   /** For `aborted`: the driver let go before listening began (e.g. during the permission prompt). */
   beforeStart?: boolean;
@@ -464,7 +464,8 @@ export function startVoiceCapture(
       outcome,
       transcript: keepsText ? transcript : "",
       confidence: keepsText ? confidence : null,
-      audio: outcome === "ok" ? audio : null,
+      // "noisy" keeps the clip too: a server transcriber may still hear it (mixed languages).
+      audio: keepsText ? audio : null,
     });
   };
 

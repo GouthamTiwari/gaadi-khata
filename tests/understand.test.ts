@@ -102,14 +102,14 @@ describe("AI configuration (empty env = unset)", () => {
     expect(aiEnabled()).toBe(false);
     const res = getConfig();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ aiEnabled: false, ttsProvider: "browser" });
+    expect(await res.json()).toEqual({ aiEnabled: false, ttsProvider: "browser", sttProvider: "browser" });
   });
 
   it("is off when the token is an empty string (Docker Compose style)", async () => {
     vi.stubEnv("AI_PROVIDER", "bedrock");
     vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "");
     expect(aiEnabled()).toBe(false);
-    expect(await getConfig().json()).toEqual({ aiEnabled: false, ttsProvider: "browser" });
+    expect(await getConfig().json()).toEqual({ aiEnabled: false, ttsProvider: "browser", sttProvider: "browser" });
   });
 
   it("is off when the token is only spaces", () => {
@@ -133,7 +133,7 @@ describe("AI configuration (empty env = unset)", () => {
     expect(DEFAULT_MODEL_ID).toBe("apac.amazon.nova-lite-v1:0");
     const res = getConfig();
     const raw = await res.text();
-    expect(JSON.parse(raw)).toEqual({ aiEnabled: true, ttsProvider: "browser" });
+    expect(JSON.parse(raw)).toEqual({ aiEnabled: true, ttsProvider: "browser", sttProvider: "browser" });
     expect(raw).not.toContain(TOKEN);
   });
 
