@@ -288,6 +288,7 @@ export const hi: Dict = {
   "dash.noEntries": "इस ट्रिप में अभी कोई एंट्री नहीं।",
   "dash.nothingToday": "आज कोई खर्च नहीं।",
   "dash.dieselOf": "{allowed} में से {used} L",
+  "dash.dieselHint": "इस ट्रिप के लिए तय डीज़ल = दूरी ÷ ट्रक का माइलेज। इससे ज़्यादा भरने पर मालिक को फ़्लैग जाता है।",
   "dash.nearLimit": "सीमा के पास",
   "dash.overLimit": "सीमा से ज़्यादा",
   "dash.thisWeek": "इस हफ़्ते",

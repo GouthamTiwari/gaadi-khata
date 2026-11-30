@@ -288,6 +288,7 @@ export const kn: Dict = {
   "dash.noEntries": "ಈ ಟ್ರಿಪ್‌ನಲ್ಲಿ ಇನ್ನೂ ನಮೂದು ಇಲ್ಲ.",
   "dash.nothingToday": "ಇಂದು ಖರ್ಚು ಇಲ್ಲ.",
   "dash.dieselOf": "{allowed} ರಲ್ಲಿ {used} L",
+  "dash.dieselHint": "ಈ ಟ್ರಿಪ್‌ಗೆ ಅನುಮತಿಸಿದ ಡೀಸೆಲ್ = ದೂರ ÷ ಟ್ರಕ್‌ನ ಮೈಲೇಜ್. ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ತುಂಬಿಸಿದರೆ ಮಾಲೀಕರಿಗೆ ಫ್ಲ್ಯಾಗ್ ಹೋಗುತ್ತದೆ.",
   "dash.nearLimit": "ಮಿತಿಯ ಹತ್ತಿರ",
   "dash.overLimit": "ಮಿತಿ ಮೀರಿದೆ",
   "dash.thisWeek": "ಈ ವಾರ",

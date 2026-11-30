@@ -288,6 +288,7 @@ export const ml: Dict = {
   "dash.noEntries": "ഈ ട്രിപ്പിൽ ഇതുവരെ എൻട്രി ഇല്ല.",
   "dash.nothingToday": "ഇന്ന് ചെലവില്ല.",
   "dash.dieselOf": "{allowed} ൽ {used} L",
+  "dash.dieselHint": "ഈ ട്രിപ്പിന് അനുവദിച്ച ഡീസൽ = ദൂരം ÷ ട്രക്കിന്റെ മൈലേജ്. ഇതിൽ കൂടുതൽ നിറച്ചാൽ ഉടമയ്ക്ക് ഫ്ലാഗ് പോകും.",
   "dash.nearLimit": "പരിധിക്കടുത്ത്",
   "dash.overLimit": "പരിധി കടന്നു",
   "dash.thisWeek": "ഈ ആഴ്ച",

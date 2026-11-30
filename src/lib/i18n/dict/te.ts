@@ -288,6 +288,7 @@ export const te: Dict = {
   "dash.noEntries": "ఈ ట్రిప్‌లో ఇంకా ఎంట్రీలు లేవు.",
   "dash.nothingToday": "ఈరోజు ఖర్చు లేదు.",
   "dash.dieselOf": "{allowed} లో {used} L",
+  "dash.dieselHint": "ఈ ట్రిప్‌కు అనుమతించిన డీజిల్ = దూరం ÷ ట్రక్ మైలేజ్. ఇంతకంటే ఎక్కువ నింపితే యజమానికి ఫ్లాగ్ వెళ్తుంది.",
   "dash.nearLimit": "పరిమితికి దగ్గర",
   "dash.overLimit": "పరిమితి దాటింది",
   "dash.thisWeek": "ఈ వారం",

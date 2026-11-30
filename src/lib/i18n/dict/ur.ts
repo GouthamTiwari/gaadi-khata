@@ -288,6 +288,7 @@ export const ur: Dict = {
   "dash.noEntries": "اس ٹرپ میں ابھی کوئی اندراج نہیں۔",
   "dash.nothingToday": "آج کوئی خرچ نہیں۔",
   "dash.dieselOf": "{allowed} میں سے {used} L",
+  "dash.dieselHint": "اس ٹرپ کے لیے طے شدہ ڈیزل = فاصلہ ÷ ٹرک کا مائلیج۔ اس سے زیادہ بھرنے پر مالک کو فلیگ جاتا ہے۔",
   "dash.nearLimit": "حد کے قریب",
   "dash.overLimit": "حد سے زیادہ",
   "dash.thisWeek": "اس ہفتے",

@@ -288,6 +288,7 @@ export const gu: Dict = {
   "dash.noEntries": "આ ટ્રિપમાં હજી કોઈ એન્ટ્રી નથી.",
   "dash.nothingToday": "આજે કોઈ ખર્ચ નથી.",
   "dash.dieselOf": "{allowed} માંથી {used} L",
+  "dash.dieselHint": "આ ટ્રિપ માટે મંજૂર ડીઝલ = અંતર ÷ ટ્રકની માઇલેજ. એનાથી વધુ ભરશો તો માલિકને ફ્લેગ જશે.",
   "dash.nearLimit": "મર્યાદા નજીક",
   "dash.overLimit": "મર્યાદાથી વધુ",
   "dash.thisWeek": "આ અઠવાડિયે",

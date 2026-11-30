@@ -288,6 +288,7 @@ export const ta: Dict = {
   "dash.noEntries": "இந்த டிரிப்பில் இன்னும் பதிவு இல்லை.",
   "dash.nothingToday": "இன்று செலவு இல்லை.",
   "dash.dieselOf": "{allowed} இல் {used} L",
+  "dash.dieselHint": "இந்தப் பயணத்துக்கு அனுமதிக்கப்பட்ட டீசல் = தூரம் ÷ லாரியின் மைலேஜ். இதைவிட அதிகம் நிரப்பினால் உரிமையாளருக்கு எச்சரிக்கை செல்லும்.",
   "dash.nearLimit": "வரம்பை நெருங்குகிறது",
   "dash.overLimit": "வரம்பை மீறியது",
   "dash.thisWeek": "இந்த வாரம்",

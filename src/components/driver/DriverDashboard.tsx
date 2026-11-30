@@ -194,6 +194,7 @@ export function DriverDetails({ data }: { data: DriverOverview | null }) {
             value={share(diesel.used, diesel.allowed)}
             tone={tone === "over" ? "over" : tone === "warn" ? "warn" : "default"}
           />
+          <p className="text-caption text-gk-subtle">{t("dash.dieselHint")}</p>
         </Panel>
       )}
 
