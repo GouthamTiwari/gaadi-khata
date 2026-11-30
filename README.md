@@ -135,7 +135,7 @@ graph TD
   AUTH --> DB
 ```
 
-Every API route except `/api/health`, `/api/config` and sign-in needs a session: a driver can record only for his own assigned truck and open trip; an owner sees only his own fleet. PINs are hashed with scrypt and locked for 60 seconds after 5 wrong tries; the session signing secret is generated into the data volume on first start, so no key is needed. Money is stored as whole rupees, never decimals. Ledger rows are never deleted; a cancel only marks a row as cancelled.
+Every API route except `/api/health`, `/api/config` and sign-in needs a session: a driver can record only for his own assigned truck and open trip; an owner sees only his own fleet. PINs are hashed with scrypt and locked for 60 seconds after 5 wrong tries; the session signing secret is generated into the data volume on first start, so no key is needed. Money is stored as whole rupees, never decimals. The driver's cash goes down only for what he paid himself (cash, UPI, or no mode said); FASTag, card and bank transfer are paid by the owner, and credit is still to pay. Every spend still counts in the trip's totals. If the driver has spent more than his advance, the app says "Owner owes you ₹X", never a negative amount. Ledger rows are never deleted; a cancel only marks a row as cancelled.
 
 ### Project layout
 
@@ -176,7 +176,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 646 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 660 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 
