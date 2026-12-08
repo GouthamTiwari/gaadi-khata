@@ -138,6 +138,8 @@ export interface Entry extends ParsedEntry {
   /** Where the entry was recorded; null unless the driver shares his location. */
   lat: number | null;
   lng: number | null;
+  /** Photo of the bill relative to DATA_DIR ("photos/<uuid>.jpg"), or null. */
+  photo_path: string | null;
 }
 
 /** Entry plus the names the owner's ledger table shows. */
@@ -177,7 +179,8 @@ export type RepoErrorCode =
   | "username_taken"
   | "plate_taken"
   | "trip_open"
-  | "driver_removed";
+  | "driver_removed"
+  | "photos_full";
 
 /** Thrown by write functions. Suggested HTTP mapping: not_found 404, invalid 400, others 409. */
 export class RepoError extends Error {
@@ -448,6 +451,7 @@ export function insertConfirmedEntries(
   audioPath: string | null,
   db: DB = getDb(),
   location: { lat: number; lng: number } | null = null,
+  photoPath: string | null = null,
 ): Entry[] {
   requireId(tripId, "tripId");
   if (!Array.isArray(entries) || entries.length === 0) {
@@ -461,9 +465,9 @@ export function insertConfirmedEntries(
 
   const insert = db.prepare(
     `INSERT INTO entries (trip_id, truck_id, driver_user_id, category, amount_inr, quantity, unit,
-       place, vehicle, payment_mode, counterparty, transcript, status, audio_path, created_at, lat, lng)
+       place, vehicle, payment_mode, counterparty, transcript, status, audio_path, created_at, lat, lng, photo_path)
      VALUES (@trip_id, @truck_id, @driver_user_id, @category, @amount_inr, @quantity, @unit,
-       @place, @vehicle, @payment_mode, @counterparty, @transcript, 'confirmed', @audio_path, @created_at, @lat, @lng)`,
+       @place, @vehicle, @payment_mode, @counterparty, @transcript, 'confirmed', @audio_path, @created_at, @lat, @lng, @photo_path)`,
   );
 
   return db.transaction(() => {
@@ -489,6 +493,7 @@ export function insertConfirmedEntries(
           created_at: createdAt,
           lat: location?.lat ?? null,
           lng: location?.lng ?? null,
+          photo_path: photoPath,
         }).lastInsertRowid as number,
     );
     return ids.map((id) => getEntry(id, db) as Entry);
@@ -554,6 +559,7 @@ export function resetDemoData(db: DB = getDb()): { audioPaths: string[] } {
     ).map((r) => r.audio_path);
     // Order matters: foreign keys are on, and fleets <-> users point at each other.
     db.exec(`
+      DELETE FROM trip_photos;
       DELETE FROM locations;
       DELETE FROM truck_docs;
       DELETE FROM entries;

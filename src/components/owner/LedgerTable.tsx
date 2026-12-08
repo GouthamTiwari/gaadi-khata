@@ -5,7 +5,7 @@
 // Cancelled rows stay visible, struck through (audit trail).
 
 import { useEffect, useRef, useState } from "react";
-import { Chip, clockTime, EmptyState, Icon, StatusPill } from "@/components/ui";
+import { Chip, clockTime, EmptyState, Icon, PhotoThumb, StatusPill } from "@/components/ui";
 import { CATEGORY_ICON, categoryKey, flagKey, paymentKey } from "@/components/driver/labels";
 import { istDayStart, spendTotal } from "@/lib/dashboard";
 import { mapsUrl } from "@/lib/geo";
@@ -15,6 +15,7 @@ import { formatInr } from "@/lib/money";
 import type { OwnerEntry } from "@/lib/owner-data";
 import OwnerFrame from "./OwnerFrame";
 import { useOwner } from "./OwnerContext";
+import TripLinks from "./TripLinks";
 
 export default function LedgerView() {
   const { t } = useLang();
@@ -29,6 +30,8 @@ export default function LedgerView() {
             (truckFilter === null || e.truck_id === truckFilter) &&
             (!onlyFlagged || (e.status === "confirmed" && e.flags.length > 0)),
         );
+        // One truck chosen: its current (or last) trip can be opened as a sheet or sent.
+        const trip = feed.trucks.find((tr) => tr.truck.id === truckFilter)?.trip;
         return (
           <>
             {feed.trucks.length > 0 && (
@@ -46,6 +49,7 @@ export default function LedgerView() {
                 ))}
               </div>
             )}
+            {trip && <TripLinks tripId={trip.id} />}
             {shown.length === 0 ? (
               onlyFlagged ? (
                 <EmptyState icon="check" title={t("flag.none")} />
@@ -136,8 +140,11 @@ function LedgerRow({ entry, audio, clips }: { entry: OwnerEntry; audio: AudioPla
           </span>
           <span className="min-w-0 flex-1 lg:flex-[1.4]">
             <span className="block truncate text-callout font-medium">{t(categoryKey(entry.category))}</span>
-            <span className="block truncate text-caption text-gk-subtle">
-              <bdi>{entry.truck_name ?? entry.truck_plate}</bdi> · {time}
+            <span className="flex items-center gap-1.5 text-caption text-gk-subtle">
+              <span className="min-w-0 truncate">
+                <bdi>{entry.truck_name ?? entry.truck_plate}</bdi> · {time}
+              </span>
+              {entry.photo_url && <Icon name="camera" size={15} label={t("photo.bill")} className="text-gk-sky" />}
             </span>
           </span>
           {/* Laptops have room for the facts a phone shows after a tap. */}
@@ -168,6 +175,7 @@ function LedgerRow({ entry, audio, clips }: { entry: OwnerEntry; audio: AudioPla
         <div className="flex flex-col gap-2 pb-4 pe-4 ps-[4.25rem] motion-safe:animate-gk-fade-in">
           <p className="text-callout text-gk-subtle">{details.join(" · ")}</p>
           {entry.transcript && <p className="text-callout text-gk-text">“{entry.transcript}”</p>}
+          {entry.photo_url && <PhotoThumb src={entry.photo_url} label={t("photo.bill")} className="h-40 w-32" />}
           {position && (
             <a href={mapsUrl(position)} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-1.5 self-start text-callout text-gk-sky hover:underline">
               <Icon name="pin" size={16} />

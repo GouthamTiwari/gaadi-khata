@@ -4,13 +4,14 @@
 // print or save as a PDF (globals.css turns it dark-on-white on paper).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, ButtonLink, EmptyState, NavBar, Panel, Screen, Skeleton } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, NavBar, Panel, PhotoThumb, Screen, SectionLabel, Skeleton } from "@/components/ui";
 import { categoryKey, paymentKey } from "@/components/driver/labels";
 import { api } from "@/components/ui/api";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
 import type { TripSheet } from "@/lib/owner-feed";
+import { WhatsAppLink } from "./TripLinks";
 
 export default function TripSheetView({ tripId }: { tripId: string }) {
   const { t } = useLang();
@@ -38,9 +39,12 @@ export default function TripSheetView({ tripId }: { tripId: string }) {
         }
         controls={
           sheet ? (
-            <Button variant="secondary" size="md" icon="printer" className="gk-no-print" onClick={() => window.print()}>
-              {t("sheet.print")}
-            </Button>
+            <div className="gk-no-print flex flex-wrap gap-2">
+              <WhatsAppLink tripId={sheet.trip.id} />
+              <Button variant="secondary" size="md" icon="printer" onClick={() => window.print()}>
+                {t("sheet.print")}
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -115,6 +119,14 @@ function SheetBody({ sheet }: { sheet: TripSheet }) {
         {sheet.entries.length === 0 && <p className="pt-3 text-callout text-gk-subtle">{t("dash.noEntries")}</p>}
       </Panel>
 
+      <Photos title={t("pod.title")} photos={sheet.slips.map((p) => ({ src: p.url, label: `${t("pod.title")}, ${when.format(p.at)}` }))} />
+      <Photos
+        title={t("photo.bill")}
+        photos={sheet.entries
+          .filter((e) => e.photo_url !== null && e.status === "confirmed")
+          .map((e) => ({ src: e.photo_url!, label: `${t(categoryKey(e.category))}, ${formatInr(e.amount_inr)}` }))}
+      />
+
       <Panel className="ms-auto w-full sm:max-w-sm">
         <dl className="flex flex-col gap-2 text-callout">
           <Sum label={t("settle.freight")} value={s.freightReceivedInr} />
@@ -127,6 +139,24 @@ function SheetBody({ sheet }: { sheet: TripSheet }) {
         <p className="mt-3 border-t border-gk-text/[0.08] pt-3 text-body font-semibold">{due}</p>
       </Panel>
     </>
+  );
+}
+
+/** Pictures of the trip; they print too, so the sheet carries its proof. */
+function Photos({ title, photos }: { title: string; photos: { src: string; label: string }[] }) {
+  if (photos.length === 0) return null;
+  return (
+    <Panel className="flex flex-col gap-3">
+      <SectionLabel>{title}</SectionLabel>
+      <ul className="flex flex-wrap gap-4">
+        {photos.map((p) => (
+          <li key={p.src} className="flex w-32 flex-col gap-1.5">
+            <PhotoThumb src={p.src} label={p.label} className="h-40 w-32" />
+            <span className="text-caption text-gk-subtle">{p.label}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

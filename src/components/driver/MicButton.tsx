@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { Icon } from "@/components/ui";
 import { pressOutcome } from "@/lib/speech/stt";
 
@@ -19,6 +19,10 @@ interface MicButtonProps {
   /** "hero": the big centre button; "compact": the small one inside the sheet. */
   size?: "hero" | "compact";
   disabled?: boolean;
+  /** The ring around the hero button, so the screen can grow it with the voice. */
+  ringRef?: RefObject<HTMLSpanElement | null>;
+  /** Set to true while a finger is on the button. */
+  heldRef?: RefObject<boolean>;
 }
 
 /**
@@ -37,6 +41,8 @@ export default function MicButton({
   describedBy,
   size = "hero",
   disabled = false,
+  ringRef,
+  heldRef,
 }: MicButtonProps) {
   // Set while a press that started listening is in progress; null otherwise.
   const pressStart = useRef<number | null>(null);
@@ -45,6 +51,7 @@ export default function MicButton({
   const endPress = (heldMs: number | null) => {
     const startedAt = pressStart.current;
     pressStart.current = null;
+    if (heldRef) heldRef.current = false;
     if (startedAt === null) return;
     // Interrupted presses (heldMs null) and long presses stop and send what was heard.
     if (heldMs === null || pressOutcome(heldMs) === "hold") onStop();
@@ -65,6 +72,7 @@ export default function MicButton({
       return;
     }
     pressStart.current = event.timeStamp;
+    if (heldRef) heldRef.current = true;
     onStart();
   };
 
@@ -134,7 +142,11 @@ export default function MicButton({
   return (
     <div className="relative flex items-center justify-center p-7">
       <span aria-hidden className="absolute inset-0 rounded-full bg-gk-surface/60" />
-      <span aria-hidden className="absolute inset-3.5 rounded-full bg-gk-surface ring-1 ring-white/5" />
+      <span
+        ref={ringRef}
+        aria-hidden
+        className="absolute inset-3.5 rounded-full bg-gk-surface ring-1 ring-white/5 transition-transform duration-100 motion-reduce:transition-none"
+      />
       {button}
     </div>
   );

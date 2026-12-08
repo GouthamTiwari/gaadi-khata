@@ -11,7 +11,7 @@ import type { Ask, DialogueState, Prompt } from "@/lib/dialogue";
 import { NO_VOICE_NOTE, type VoicePlan } from "@/lib/speech/tts";
 import type { AppLang } from "@/lib/langs";
 import type { FieldConfidence, Lang, ParsedEntry } from "@/lib/types";
-import { Button, FieldError, Icon, Sheet, Spinner } from "@/components/ui";
+import { Button, CameraButton, FieldError, Icon, PhotoThumb, Sheet, Spinner } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
 import ChoiceChips from "./ChoiceChips";
 import ConfirmBar, { SpokenLine, StepLine, type ConfirmStep } from "./ConfirmBar";
@@ -37,6 +37,20 @@ export type Outcome =
   | { kind: "saved"; count: number; balanceInr: number | null; audioSaved: boolean; hadAudio: boolean; note?: string }
   | { kind: "discarded" };
 
+/** The photo of the bill that will be saved with the entry under review. */
+export interface BillPhoto {
+  url: string | null;
+  /** The picture is being made smaller; a yes has to wait for it. */
+  busy: boolean;
+  /** The last picture could not be used. */
+  failed: boolean;
+  /** The public sample fleet: warn before a real bill is photographed. */
+  isSample: boolean;
+  onOpen: () => void;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+}
+
 interface DriverSheetProps {
   /** The server speaks with ElevenLabs: no "this phone has no voice" notes. */
   naturalVoice?: boolean;
@@ -57,6 +71,7 @@ interface DriverSheetProps {
   outcome: Outcome | null;
   mic: MicState;
   voiceBlocked: boolean;
+  bill: BillPhoto;
   onYes: () => void;
   onNo: () => void;
   onChip: (id: string) => void;
@@ -174,9 +189,11 @@ function DialogueBody(props: DriverSheetProps) {
       return (
         <>
           <Cards entries={draft.entries} confidence={draft.confidence} />
+          {dlg.phase === "review" && <BillRow bill={props.bill} />}
           <ConfirmBar
             text={shownText(prompt, lang, spoken)}
             step={stepNow}
+            holdYes={props.bill.busy}
             voiceNote={voiceNote}
             unclearReply={dlg.phase === "review" ? dlg.unclear : null}
             error={dlg.phase === "review" ? dlg.error : null}
@@ -260,6 +277,44 @@ function Says({ prompt, lang, spoken = null, icon }: { prompt: Prompt; lang: Lan
         <Icon name={icon} size={22} />
       </span>
       <p className="min-w-0 break-words pt-1.5 text-body font-medium text-gk-text">{message(t, shownText(prompt, lang, spoken))}</p>
+    </div>
+  );
+}
+
+function BillRow({ bill }: { bill: BillPhoto }) {
+  const { t } = useLang();
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-12 items-center gap-3">
+        {bill.busy ? (
+          <Spinner size={22} label={t("common.loading")} />
+        ) : bill.url ? (
+          <>
+            <PhotoThumb src={bill.url} label={t("photo.bill")} className="size-16" />
+            <CameraButton variant="plain" size="md" onOpen={bill.onOpen} onFile={bill.onFile}>
+              {t("photo.retake")}
+            </CameraButton>
+            <button
+              type="button"
+              onClick={bill.onRemove}
+              aria-label={t("photo.remove")}
+              className="ms-auto inline-flex size-12 shrink-0 items-center justify-center rounded-full text-gk-subtle"
+            >
+              <Icon name="xmark" size={20} />
+            </button>
+          </>
+        ) : (
+          <CameraButton variant="secondary" size="md" fullWidth onOpen={bill.onOpen} onFile={bill.onFile}>
+            {t("photo.add")}
+          </CameraButton>
+        )}
+      </div>
+      {bill.isSample && <p className="text-caption text-gk-yellow">{t("photo.sample")}</p>}
+      {bill.failed && (
+        <div role="alert">
+          <FieldError>{t("photo.failed")}</FieldError>
+        </div>
+      )}
     </div>
   );
 }

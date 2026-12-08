@@ -22,14 +22,17 @@ import {
   type LedgerEntry,
   type TruckSummary,
 } from "@/lib/repo";
+import { tripPhotos } from "@/lib/repo-live";
 
 /** A flag reason as sent to the browser. */
 export type FlagReason = Pick<Flag, "rule" | "en" | "hi">;
 
 /** One ledger row for the owner: no file path, but a playable URL when a clip exists. */
-export interface OwnerEntry extends Omit<LedgerEntry, "audio_path"> {
+export interface OwnerEntry extends Omit<LedgerEntry, "audio_path" | "photo_path"> {
   /** `/api/audio/<id>` when the entry has a clip, else null (▶ is hidden). */
   audio_url: string | null;
+  /** `/api/photos/bill/<id>` when there is a photo of the bill. */
+  photo_url: string | null;
   flags: FlagReason[];
 }
 
@@ -40,6 +43,8 @@ export interface OwnerTruck extends TruckSummary {
   dieselLitres: number;
   /** Litres the current trip should need (distance ÷ mileage, rounded down); null without a trip. */
   dieselAllowedLitres: number | null;
+  /** Photos of the delivery slip on the current trip. */
+  slipCount: number;
 }
 
 export interface EntriesQuery {
@@ -79,12 +84,19 @@ export function audioUrlFor(entry: Pick<LedgerEntry, "id" | "audio_path">): stri
   return entry.audio_path ? `/api/audio/${entry.id}` : null;
 }
 
+export function photoUrlFor(entry: Pick<LedgerEntry, "id" | "photo_path">): string | null {
+  return entry.photo_path ? `/api/photos/bill/${entry.id}` : null;
+}
+
+/** A row for the browser: links to its clip and photo instead of the server's file paths. */
+export function withUrls<E extends Pick<LedgerEntry, "id" | "audio_path" | "photo_path">>(entry: E) {
+  const { audio_path, photo_path, ...rest } = entry;
+  return { ...rest, audio_url: audioUrlFor({ id: entry.id, audio_path }), photo_url: photoUrlFor({ id: entry.id, photo_path }) };
+}
+
 function toOwnerEntry(entry: LedgerEntry, flags: Flag[] | undefined): OwnerEntry {
-  const { audio_path: _audioPath, ...rest } = entry;
-  void _audioPath; // the server path is not sent to the browser
   return {
-    ...rest,
-    audio_url: audioUrlFor(entry),
+    ...withUrls(entry),
     flags: (flags ?? []).map(({ rule, en, hi }) => ({ rule, en, hi })),
   };
 }
@@ -108,6 +120,7 @@ export function ownerTrucks(scope: TruckScope = {}, db: DB = getDb()): OwnerTruc
     flagCount: counts.get(t.truck.id) ?? 0,
     dieselLitres: t.trip ? (litres.get(t.trip.id) ?? 0) : 0,
     dieselAllowedLitres: t.trip ? allowedDieselLitres(t.trip.distance_km, t.truck.mileage_kmpl_x10) : null,
+    slipCount: t.trip ? tripPhotos(t.trip.id, db).length : 0,
   }));
 }
 
@@ -163,6 +176,7 @@ const STATUS_BY_CODE: Record<RepoError["code"], number> = {
   plate_taken: 409,
   trip_open: 409,
   driver_removed: 409,
+  photos_full: 409,
 };
 
 /** RepoError → its documented HTTP status (03 changelog); anything else → 500. */

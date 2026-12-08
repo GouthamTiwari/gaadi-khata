@@ -20,11 +20,13 @@ interface ConfirmBarProps {
   unclearReply?: string | null;
   /** Shown when saving failed (cards stay, buttons retry). */
   error?: string | null;
+  /** Something of this entry is not ready yet, so it cannot be saved this moment. */
+  holdYes?: boolean;
   onYes: () => void;
   onNo: () => void;
 }
 
-export default function ConfirmBar({ text, step, voiceNote, unclearReply, error, onYes, onNo }: ConfirmBarProps) {
+export default function ConfirmBar({ text, step, voiceNote, unclearReply, error, holdYes, onYes, onNo }: ConfirmBarProps) {
   const { t } = useLang();
   const saving = step === "saving";
   return (
@@ -42,7 +44,7 @@ export default function ConfirmBar({ text, step, voiceNote, unclearReply, error,
         <Button variant="secondary" size="lg" icon="xmark" onClick={onNo} disabled={saving}>
           {t("confirm.no")}
         </Button>
-        <Button size="lg" icon="check" onClick={onYes} loading={saving} loadingLabel={t("entry.saving")}>
+        <Button size="lg" icon="check" onClick={onYes} disabled={holdYes} loading={saving} loadingLabel={t("entry.saving")}>
           {t("confirm.yes")}
         </Button>
       </div>

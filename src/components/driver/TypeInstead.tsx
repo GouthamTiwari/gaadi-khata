@@ -15,8 +15,6 @@ interface TypeInsteadProps {
   disabled?: boolean;
   /** Show the opener button (the sheet can also be opened from elsewhere). */
   showButton?: boolean;
-  /** Make the opener the main action (voice does not work here). */
-  prominent?: boolean;
 }
 
 export default function TypeInstead({
@@ -25,7 +23,6 @@ export default function TypeInstead({
   onSubmit,
   disabled = false,
   showButton = true,
-  prominent = false,
 }: TypeInsteadProps) {
   const { t } = useLang();
   const [text, setText] = useState("");
@@ -56,12 +53,12 @@ export default function TypeInstead({
     <>
       {showButton && (
         <Button
-          variant={prominent ? "primary" : "plain"}
+          variant="plain"
           size="md"
           icon="keyboard"
           aria-haspopup="dialog"
           onClick={() => onOpenChange(true)}
-          className={prominent ? "" : "text-gk-subtle"}
+          className="text-gk-subtle"
         >
           {t("type.instead")}
         </Button>

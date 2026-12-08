@@ -10,6 +10,7 @@ import { GET as getDriver } from "@/app/api/driver/[truckId]/route";
 import { GET as getLedger } from "@/app/api/entries/list/route";
 import { POST as postEntries } from "@/app/api/entries/route";
 import { MAX_AUDIO_BYTES, resolveClipPath } from "@/lib/audio-store";
+import { MAX_PHOTO_BYTES } from "@/lib/photo-store";
 import { closeDb, getDb } from "@/lib/db";
 import { parse } from "@/lib/parser";
 import { closeTrip, getDriverView, listEntries } from "@/lib/repo";
@@ -259,7 +260,7 @@ describe("POST /api/entries: rejected, and nothing is written", () => {
   });
 
   it("a body declared larger than the cap is refused before it is read → 413", async () => {
-    const res = await post(form(), { "content-length": String(MAX_AUDIO_BYTES + 1024 * 1024) });
+    const res = await post(form(), { "content-length": String(MAX_AUDIO_BYTES + MAX_PHOTO_BYTES + 1024 * 1024) });
     await expectNothingWritten(res, 413);
   });
 

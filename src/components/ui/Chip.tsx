@@ -26,7 +26,7 @@ export function Chip({ selected = false, icon, children, onClick, className = ""
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`${BASE} min-h-12 ${look} active:scale-[0.97] ${className}`.trim()}
+      className={`${BASE} min-h-12 ${look} active:scale-[0.97] disabled:opacity-40 ${className}`.trim()}
       {...rest}
     >
       {content}

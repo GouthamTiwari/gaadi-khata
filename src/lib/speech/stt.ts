@@ -17,6 +17,7 @@ import {
   type ClipRecorder,
   type RecorderEnv,
 } from "@/lib/speech/recorder";
+import { MAX_RECORD_MS, SpeechEnd, startMeter, type LevelMeter, type MeterFactory } from "@/lib/speech/level";
 
 // ---------------------------------------------------------------------------
 // 1. Pure helpers
@@ -229,10 +230,18 @@ export function shouldUseContinuous(userAgent: string): boolean {
 
 /**
  * Android Chrome gives the mic to only one consumer (TECH_NOTES §7): recording there can
- * silence recognition. Recognition is the priority, so Android sessions keep no clip.
+ * silence recognition. With the browser's recogniser, Android sessions keep no clip.
  */
 export function shouldRecordAudio(userAgent: string): boolean {
   return !isAndroid(userAgent);
+}
+
+/**
+ * When the server can turn a clip into text (ElevenLabs), Android records only and leaves
+ * the browser's recogniser off: mixed languages are understood and the voice note is kept.
+ */
+export function shouldRecordOnly(userAgent: string, serverTranscribes: boolean): boolean {
+  return serverTranscribes && isAndroid(userAgent);
 }
 
 /** Press shorter than this = tap (start and keep listening); longer = hold-to-talk. */
@@ -353,6 +362,8 @@ export interface VoiceEnv {
   isSecureContext: boolean;
   userAgent: string;
   recorder: RecorderEnv;
+  /** Loudness of the mic, for a recording without the recogniser. */
+  meter?: MeterFactory;
 }
 
 /** Finds `SpeechRecognition` (standard) or `webkitSpeechRecognition` (Chrome) on a global. */
@@ -374,6 +385,7 @@ export function browserVoiceEnv(): VoiceEnv {
     isSecureContext: window.isSecureContext !== false,
     userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
     recorder: browserRecorderEnv(),
+    meter: startMeter,
   };
 }
 
@@ -418,6 +430,82 @@ export interface VoiceCaptureHandle {
   stop(): void;
   /** Throw the session away (unmount, navigation). Delivers `aborted`. */
   abort(): void;
+}
+
+export interface ClipCaptureOptions {
+  onListening?: () => void;
+  /** How loud the speaker is, 0..1, about ten times a second. */
+  onLevel?: (level: number) => void;
+  /** True while the button is held down: a pause then is only a pause. */
+  isHeld?: () => boolean;
+  /**
+   * Called exactly once, always asynchronously. `ok` carries a clip and no text: the caller
+   * sends the clip to be transcribed.
+   */
+  onDone: (result: VoiceCaptureResult) => void;
+}
+
+/**
+ * Records one clip without the browser's recogniser (see shouldRecordOnly). Ends on
+ * stop(), when the speaker goes quiet, or after MAX_RECORD_MS. A silent clip is `empty`,
+ * so nothing is sent for it. Never throws.
+ */
+export function startClipCapture(options: ClipCaptureOptions, env: VoiceEnv = browserVoiceEnv()): VoiceCaptureHandle {
+  let clip: ClipRecorder | null = null;
+  let meter: LevelMeter | null = null;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  let asked: "stop" | "abort" | null = null;
+  let aborted = false;
+  let done = false;
+  const speech = new SpeechEnd();
+
+  const deliver = (outcome: CaptureOutcome, extra: Partial<VoiceCaptureResult> = {}) => {
+    if (done) return;
+    done = true;
+    options.onDone({ outcome, transcript: "", confidence: null, audio: null, ...extra });
+  };
+
+  const end = async (how: "stop" | "abort") => {
+    if (how === "abort") aborted = true; // also when the clip is already being finished
+    if (asked) return;
+    asked = how;
+    if (!clip) return; // begin() sees `asked` once the mic is open
+    clearTimeout(limit);
+    meter?.stop();
+    if (how === "abort") {
+      clip.cancel();
+      await Promise.resolve();
+      return deliver("aborted");
+    }
+    const audio = await clip.stop();
+    if (aborted) return deliver("aborted");
+    deliver(audio && !speech.silent ? "ok" : "empty", audio && !speech.silent ? { audio } : {});
+  };
+
+  const begin = async () => {
+    if (!env.isSecureContext) {
+      await Promise.resolve();
+      return deliver("insecure");
+    }
+    const started = await startRecorder(env.recorder);
+    if (started.status !== "recording") return deliver(started.status === "unavailable" ? "error" : started.status);
+    clip = started.recorder;
+    if (asked) {
+      // Let go (or aborted) while the mic was opening, e.g. during the permission prompt.
+      clip.cancel();
+      return deliver("aborted", { beforeStart: asked === "stop" });
+    }
+    meter =
+      env.meter?.(started.stream, (level, at) => {
+        options.onLevel?.(level);
+        if (speech.push(level, at) === "stop" && !options.isHeld?.()) void end("stop");
+      }) ?? null;
+    limit = setTimeout(() => void end("stop"), MAX_RECORD_MS);
+    options.onListening?.();
+  };
+
+  void begin();
+  return { stop: () => void end("stop"), abort: () => void end("abort") };
 }
 
 /** If the browser never fires `end` after stop/abort, finish anyway after this long. */

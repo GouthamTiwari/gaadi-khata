@@ -45,8 +45,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!existing) return bad(404, "not_found", `entry ${rawId} not found`);
     const access = truckAccess(me.value, existing.truck_id);
     if (!access.ok) return access.response.status === 404 ? bad(404, "not_found", `entry ${rawId} not found`) : access.response;
-    const { audio_path, ...entry } = cancelEntry(existing.id);
-    return Response.json({ entry: { ...entry, has_audio: audio_path !== null } });
+    const { audio_path, photo_path, ...entry } = cancelEntry(existing.id);
+    return Response.json({ entry: { ...entry, has_audio: audio_path !== null, has_photo: photo_path !== null } });
   } catch (err) {
     return errorResponse(err);
   }

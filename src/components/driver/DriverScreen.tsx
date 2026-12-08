@@ -6,8 +6,9 @@ import type { UnderstandResult } from "@/lib/ai";
 import { finalReplyText, replyText } from "@/lib/confirm-flow";
 import { Button, EmptyState, Icon, Panel, Screen, Spinner, SwitchRow, TruckTitle, useSession } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
+import { formatInr } from "@/lib/money";
 import DriverSheet, { type InputVia, type LastHeard, type Outcome, type Understanding } from "./DriverSheet";
-import { NOTICE_KEY, cancelErrorKey, coreLang, message, saveErrorKey } from "./labels";
+import { NOTICE_KEY, cancelErrorKey, categoryKey, coreLang, message, paymentKey, saveErrorKey } from "./labels";
 import {
   INITIAL_STATE,
   isBusy,
@@ -20,12 +21,16 @@ import {
   type SavedEntry,
 } from "@/lib/dialogue";
 import { parse } from "@/lib/parser";
+import { shrinkPhoto } from "@/lib/photo";
 import { readbackLang } from "@/lib/readback";
+import { FALLBACK_MS, transcribeClip } from "@/lib/speech/transcribe";
 import type { Lang, ParsedEntry } from "@/lib/types";
 import {
   VOICE_NOTICES,
   browserVoiceEnv,
   detectVoiceSupport,
+  shouldRecordOnly,
+  startClipCapture,
   startVoiceCapture,
   type HeardText,
   type NoticeKind,
@@ -40,8 +45,10 @@ import { idleReason, spokenLine } from "./speech";
 import { isEcho } from "./echo";
 import { useShareLocation } from "./useShareLocation";
 import { type ConfirmStep } from "@/components/driver/ConfirmBar";
+import DeliverySlip from "@/components/driver/DeliverySlip";
 import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
+import TapEntry from "@/components/driver/TapEntry";
 import TypeInstead from "@/components/driver/TypeInstead";
 
 export type { InputVia };
@@ -72,6 +79,9 @@ const MAX_CLIP_BYTES = 2 * 1024 * 1024;
 const CONFIRM_LISTEN_MS = 7000;
 /** After a settled answer, wait this long for more words ("sari ... kaadu") before stopping. */
 const CONFIRM_SETTLE_MS = 700;
+
+/** After this many spends in a row that were not understood, the tap screen opens by itself. */
+const MISSES_BEFORE_TAP = 2;
 
 /** How long the "Saved" moment (or the app's last line) stays before the sheet slides away. */
 const SHEET_LINGER_MS = 4000;
@@ -136,6 +146,14 @@ export default function DriverScreen() {
   const [notice, setNotice] = useState<Notice | null>(null);
   // null = follow the default (open when voice is blocked); true/false = the driver's choice.
   const [typingChoice, setTypingChoice] = useState<boolean | null>(null);
+  const [tapOpen, setTapOpen] = useState(false);
+  const [billUrl, setBillUrl] = useState<string | null>(null);
+  const [billFailed, setBillFailed] = useState(false);
+  const [billBusy, setBillBusy] = useState(false);
+  const ring = useRef<HTMLSpanElement>(null);
+  const held = useRef(false);
+  // Recording only: no live words, so the hint says how to finish.
+  const [recordOnly, setRecordOnly] = useState(false);
   const [lastHeard, setLastHeard] = useState<LastHeard | null>(null);
   const [understanding, setUnderstanding] = useState<Understanding | null>(null);
   // Optional ElevenLabs Scribe: when on, the recorded clip is re-transcribed for mixed-language speech.
@@ -178,6 +196,17 @@ export default function DriverScreen() {
     lastSpoken: string | null;
     /** One quiet re-listen per question after an echo; a second echo counts as silence. */
     echoRetried: boolean;
+    /** False after the driver left this screen: late answers must not speak, listen or save. */
+    alive: boolean;
+    /** Bumped whenever the photo or its entry changes; a photo still being made smaller for an older one is dropped. */
+    billSeq: number;
+    billBusy: boolean;
+    /** Photo of the bill for the entry under review. */
+    bill: { blob: Blob; url: string } | null;
+    /** Spends in a row that were not understood. */
+    misses: number;
+    /** ElevenLabs just failed: use the browser's recogniser until this time. */
+    scribeDownUntil: number;
     /** Voice plan per language (voices load once). undefined = not looked up yet. */
     plans: Partial<Record<AppLang, VoicePlan | null>>;
   }>({
@@ -196,18 +225,27 @@ export default function DriverScreen() {
     sayToken: 0,
     lastSpoken: null,
     echoRetried: false,
+    alive: true,
+    billSeq: 0,
+    billBusy: false,
+    bill: null,
+    misses: 0,
+    scribeDownUntil: 0,
     plans: {},
   });
 
   useEffect(() => {
     const current = session.current;
+    current.alive = true;
     return () => {
+      current.alive = false;
       current.capture?.abort();
       current.capture = null;
       clearTimeout(current.confirmTimer);
       current.understand?.abort();
       cancelSpeech();
       if (current.audioUrl) URL.revokeObjectURL(current.audioUrl);
+      if (current.bill) URL.revokeObjectURL(current.bill.url);
     };
   }, []);
 
@@ -293,6 +331,17 @@ export default function DriverScreen() {
 
   // ---- listening ------------------------------------------------------------
 
+  const scribeReady = () => scribeOn.current && Date.now() >= session.current.scribeDownUntil;
+
+  /** One more spend that was not understood; after two, offer big buttons instead of "again". */
+  const missed = useCallback(() => {
+    const s = session.current;
+    s.misses += 1;
+    if (s.misses < MISSES_BEFORE_TAP) return;
+    s.misses = 0;
+    setTapOpen(true);
+  }, []);
+
   const stopConfirmTimer = () => {
     clearTimeout(session.current.confirmTimer);
     clearTimeout(session.current.settleTimer);
@@ -323,7 +372,7 @@ export default function DriverScreen() {
   const beginCapture = useCallback(
     (purpose: CapturePurpose, captureLang: AppLang) => {
       const s = session.current;
-      if (s.capture) return false;
+      if (s.capture || !s.alive) return false;
       cancelSpeech();
       const seq = ++s.captureSeq;
       s.purpose = purpose;
@@ -336,8 +385,26 @@ export default function DriverScreen() {
         stopConfirmTimer();
         setMic("idle");
         setLive("");
+        if (ring.current) ring.current.style.transform = "";
         handlers.current[purpose](result);
       };
+      if (purpose === "spend" && shouldRecordOnly(navigator.userAgent, scribeReady())) {
+        setRecordOnly(true);
+        s.capture = startClipCapture({
+          isHeld: () => held.current,
+          onListening: () => {
+            setMic("listening");
+            // No live words in this mode, so the phone also says "go" in the hand.
+            navigator.vibrate?.(30);
+          },
+          onLevel: (level) => {
+            if (ring.current) ring.current.style.transform = `scale(${1 + Math.min(0.22, level * 1.5)})`;
+          },
+          onDone,
+        });
+        return true;
+      }
+      setRecordOnly(false);
       s.capture = startVoiceCapture(
         {
           lang: captureLang,
@@ -368,20 +435,35 @@ export default function DriverScreen() {
 
   // ---- the dialogue -----------------------------------------------------------
 
+  const setBill = useCallback((blob: Blob | null) => {
+    const s = session.current;
+    if (s.bill) URL.revokeObjectURL(s.bill.url);
+    s.bill = blob && { blob, url: URL.createObjectURL(blob) };
+    s.billSeq += 1;
+    s.billBusy = false;
+    setBillUrl(s.bill?.url ?? null);
+    setBillBusy(false);
+    setBillFailed(false);
+  }, []);
+
   /** Feeds one event to the pure dialogue and runs what it asks for. */
   const dispatch = useCallback(
     (event: DialogueEvent) => {
       const s = session.current;
+      if (!s.alive) return;
       const before = s.dlg;
       const { state, effects } = step(before, event, contextNow());
       // The line in the driver's own language and script (Task 19), shown and spoken.
       const line = spokenLine(state, appLang, idleReason(before, event));
       s.dlg = state;
+      if (state.phase !== "idle") s.misses = 0;
+      // A bill belongs to the entry being reviewed: once that is saved or dropped, so is the photo.
+      if ((s.bill || s.billBusy) && (state.phase === "idle" || state.phase === "saved" || state.phase === "looking")) setBill(null);
       setDlgState(state);
       setSpoken(line);
       handlers.current.effects(effects, state, line);
     },
-    [appLang, contextNow],
+    [appLang, contextNow, setBill],
   );
 
   /** A tap (✓, ✗, a chip): stop talking and listening first, then answer. */
@@ -511,6 +593,8 @@ export default function DriverScreen() {
       }
       const clip = clipToSend(e.audio);
       if (clip) form.append("audio", clip, clipFileName(clip.type));
+      if (s.bill) form.append("photo", s.bill.blob, "bill.jpg");
+      if (e.replaces !== null) form.append("keepPhotoOf", String(e.replaces));
 
       let status = 0;
       let body: { balanceInr?: number | null; balanceText?: string | null; audioSaved?: boolean; message?: string } = {};
@@ -586,7 +670,9 @@ export default function DriverScreen() {
             playChime();
             break;
           case "offer_typing":
-            setTypingChoice(true);
+            // "giveUp" comes after two unclear answers already, so do not wait for another miss.
+            if (state.phase === "idle" && state.message?.key === "giveUp") setTapOpen(true);
+            else missed();
             break;
           case "check_duplicates":
             void checkDuplicates(e.entries);
@@ -605,7 +691,7 @@ export default function DriverScreen() {
       // Waiting for an answer with nothing to say first: the buttons and chips wait.
       if (!listens && isWaitingForDriver(state)) setUiStep("waiting");
     },
-    [cancelSaved, checkDuplicates, lookupEntries, saveEntries, sayThen, t],
+    [cancelSaved, checkDuplicates, lookupEntries, missed, saveEntries, sayThen, t],
   );
 
   const handleConfirmCapture = useCallback(
@@ -678,22 +764,58 @@ export default function DriverScreen() {
     },
     [answer, appLang, dispatch, lang, planFor],
   );
+
+  /** A spend entered by tapping: straight to the read-back, there is nothing to understand. */
+  const handleTapped = useCallback(
+    (entry: ParsedEntry) => {
+      const s = session.current;
+      if (isBusy(s.dlg) || s.understand) return;
+      const text = `${t(categoryKey(entry.category))} ${formatInr(entry.amount_inr)}, ${t(paymentKey(entry.payment_mode))}`;
+      setNotice(null);
+      setOutcome(null);
+      setUnderstanding(null);
+      if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
+      s.audioUrl = null;
+      setLastHeard({ text, via: "typed", audioUrl: null, audioBytes: 0 });
+      void planFor(appLang).then((plan) => {
+        setVoicePlan(plan);
+        dispatch({ type: "reset" });
+        dispatch({
+          type: "utterance",
+          text,
+          audio: null,
+          result: {
+            intent: "expense",
+            entries: [entry],
+            confidence: [{ category: 1, amount_inr: 1, payment_mode: 1 }],
+            needs_clarification: false,
+            clarification_reason: null,
+          },
+        });
+      });
+    },
+    [appLang, dispatch, planFor, t],
+  );
   // ---------------------------------------------------------------------------
 
   const handleSpendCapture = useCallback(
     (result: VoiceCaptureResult) => {
       // ElevenLabs Scribe (when a key is set) re-hears the clip: it understands mixed
       // languages in one sentence, which the browser's one-language recogniser cannot.
-      if ((result.outcome === "ok" || result.outcome === "noisy") && result.audio && scribeOn.current) {
+      if ((result.outcome === "ok" || result.outcome === "noisy") && result.audio && scribeReady()) {
         const audio = result.audio;
         setUnderstanding({ status: "loading" });
         void transcribeClip(audio, appLang).then((text) => {
+          if (!session.current.alive) return;
+          // The service failed: for the next minutes the browser listens instead.
+          if (text === null) session.current.scribeDownUntil = Date.now() + FALLBACK_MS;
           const heard = text ?? result.transcript;
           if (heard.trim()) {
             onTranscript(heard, audio, "voice");
           } else {
             setUnderstanding(null);
-            setNotice({ kind: "empty" });
+            setNotice({ kind: text === null ? "network" : "empty" });
+            missed();
           }
         });
         return;
@@ -712,9 +834,11 @@ export default function DriverScreen() {
       if (result.outcome === "empty" || result.outcome === "noisy") {
         void speakNatural(questionSpeech(result.outcome === "empty" ? "silence" : "noise", appLang), appLang);
       }
-      if (VOICE_NOTICES[result.outcome].offerTyping) setTypingChoice(true);
+      // "Say it again" may help once; a blocked or missing mic will not get better.
+      if (result.outcome === "empty" || result.outcome === "noisy" || result.outcome === "network" || result.outcome === "error") missed();
+      else setTapOpen(true);
     },
-    [appLang, onTranscript],
+    [appLang, missed, onTranscript],
   );
 
   // The capture callbacks read these through a ref, so they always call the latest version.
@@ -725,10 +849,10 @@ export default function DriverScreen() {
   const startListening = useCallback(() => {
     const s = session.current;
     // No new capture while the last utterance is still being understood or saved.
-    if (s.capture || s.understand || isBusy(s.dlg)) return;
+    if (s.capture || s.understand || s.billBusy || isBusy(s.dlg)) return;
     if (voiceBlocked) {
       setNotice({ kind: support });
-      setTypingChoice(true);
+      setTapOpen(true);
       return;
     }
     setNotice(null);
@@ -765,6 +889,38 @@ export default function DriverScreen() {
     },
     [answer, dropCapture, onTranscript],
   );
+
+  const bill = {
+    url: billUrl,
+    failed: billFailed,
+    isSample: Boolean(me?.fleet.isSample),
+    // The camera covers the page: stop talking and listening first.
+    busy: billBusy,
+    onOpen: () => {
+      session.current.sayToken += 1; // a read-back that just ended must not open the mic now
+      cancelSpeech();
+      dropCapture();
+      setUiStep("waiting");
+    },
+    onFile: (file: File) => {
+      const s = session.current;
+      if (s.dlg.phase !== "review") return;
+      const seq = ++s.billSeq;
+      s.billBusy = true;
+      setBillBusy(true);
+      void shrinkPhoto(file).then((blob) => {
+        if (!s.alive || seq !== s.billSeq) return;
+        if (blob) setBill(blob);
+        else {
+          s.billBusy = false;
+          setBillBusy(false);
+          setBillFailed(true);
+        }
+        listenForAnswer();
+      });
+    },
+    onRemove: () => setBill(null),
+  };
 
   const typingOpen = typingChoice === true;
   const busy = mic !== "idle";
@@ -859,7 +1015,7 @@ export default function DriverScreen() {
     mic === "starting"
       ? t("mic.starting")
       : mic === "listening"
-        ? live || t("mic.listening")
+        ? live || (recordOnly ? `${t("mic.listening")} ${t("mic.tapStop")}` : t("mic.listening"))
         : mic === "finishing" || understandingLoading
           ? t("mic.thinking")
           : voiceBlocked
@@ -904,6 +1060,8 @@ export default function DriverScreen() {
           onStop={stopListening}
           label={t("mic.label")}
           describedBy="mic-hint"
+          ringRef={ring}
+          heldRef={held}
           // Disabled while the last utterance is being understood or saved (startListening also refuses).
           disabled={understandingLoading || working}
         />
@@ -925,17 +1083,38 @@ export default function DriverScreen() {
         )}
       </section>
 
-      <footer className="flex flex-col items-center gap-2">
+      <footer className="flex flex-wrap items-center justify-center gap-x-2">
+        <Button
+          variant={voiceBlocked ? "primary" : "plain"}
+          size="md"
+          icon="keypad"
+          aria-haspopup="dialog"
+          onClick={() => setTapOpen(true)}
+          disabled={busy || understandingLoading || inDialogue}
+          className={voiceBlocked ? "" : "text-gk-subtle"}
+        >
+          {t("tap.instead")}
+        </Button>
         <TypeInstead
           open={typingOpen}
           onOpenChange={setTypingChoice}
           onSubmit={handleTyped}
           disabled={(busy && !answerListening) || understandingLoading || working}
-          prominent={voiceBlocked}
         />
       </footer>
+      <TapEntry open={tapOpen} onClose={() => setTapOpen(false)} onSubmit={handleTapped} />
 
       <DriverDetails data={overview} />
+
+      {overview?.trip && (
+        <DeliverySlip
+          key={overview.trip.id}
+          tripId={overview.trip.id}
+          count={overview.trip.slipCount}
+          isSample={Boolean(me.fleet.isSample)}
+          onSent={() => truckId !== null && void loadInfo(truckId)}
+        />
+      )}
 
       <Panel aria-label={t("loc.title")} className="mt-3">
         <SwitchRow
@@ -970,6 +1149,7 @@ export default function DriverScreen() {
         outcome={outcome}
         mic={mic}
         voiceBlocked={voiceBlocked}
+        bill={bill}
         onYes={() => tap({ type: "tap_yes" })}
         onNo={() => tap({ type: "tap_no" })}
         onChip={(id) => tap({ type: "chip", id })}
@@ -979,21 +1159,6 @@ export default function DriverScreen() {
       />
     </Screen>
   );
-}
-
-/** Scribe transcript of the clip, or null on any failure (the browser's text is used instead). */
-async function transcribeClip(audio: Blob, lang: AppLang): Promise<string | null> {
-  try {
-    const form = new FormData();
-    form.append("audio", audio, "clip.webm");
-    form.append("lang", lang);
-    const res = await fetch("/api/stt", { method: "POST", body: form });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { text?: unknown };
-    return typeof data.text === "string" ? data.text : null;
-  } catch {
-    return null;
-  }
 }
 
 /** POST the transcript. Rejects on network or HTTP errors (shown as a "try again" line). */

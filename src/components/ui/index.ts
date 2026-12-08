@@ -7,6 +7,7 @@ export * from "./Icon";
 export * from "./ListRow";
 export * from "./Logo";
 export * from "./NavBar";
+export * from "./Photo";
 export * from "./PinField";
 export * from "./Screen";
 export * from "./SegmentedControl";

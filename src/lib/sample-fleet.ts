@@ -266,18 +266,28 @@ export function ensureSampleHistory(now: number = Date.now(), db: DB = getDb()):
  * trips, entries, papers and positions are replaced, people who joined it are
  * removed, and the sample accounts get their PINs back. The sample users keep
  * their ids, so whoever is looking at it stays signed in. No other fleet is
- * touched. Returns the voice clips that belonged to the removed entries.
+ * touched. Returns the files (voice clips, photos) that belonged to the removed rows.
  */
-export function resetSampleFleet(now: number = Date.now(), db: DB = getDb()): { audioPaths: string[] } {
+export function resetSampleFleet(now: number = Date.now(), db: DB = getDb()): { audioPaths: string[]; photoPaths: string[] } {
   return db.transaction(() => {
     const fleetId = sampleFleetId(db);
-    if (fleetId === null) return { audioPaths: [] };
+    if (fleetId === null) return { audioPaths: [], photoPaths: [] };
     const inFleet = "(SELECT id FROM trucks WHERE fleet_id = ?)";
     const audioPaths = (
       db
         .prepare(`SELECT DISTINCT audio_path FROM entries WHERE audio_path IS NOT NULL AND truck_id IN ${inFleet}`)
         .all(fleetId) as { audio_path: string }[]
     ).map((r) => r.audio_path);
+    const inTrips = `(SELECT id FROM trips WHERE truck_id IN ${inFleet})`;
+    const photoPaths = (
+      db
+        .prepare(
+          `SELECT photo_path AS p FROM entries WHERE photo_path IS NOT NULL AND truck_id IN ${inFleet}
+           UNION SELECT path FROM trip_photos WHERE trip_id IN ${inTrips}`,
+        )
+        .all(fleetId, fleetId) as { p: string }[]
+    ).map((r) => r.p);
+    db.prepare(`DELETE FROM trip_photos WHERE trip_id IN ${inTrips}`).run(fleetId);
     for (const table of ["locations", "truck_docs", "entries", "trips"]) {
       db.prepare(`DELETE FROM ${table} WHERE truck_id IN ${inFleet}`).run(fleetId);
     }
@@ -307,6 +317,6 @@ export function resetSampleFleet(now: number = Date.now(), db: DB = getDb()): { 
     }
     addExtraTrucks(db, fleetId, now);
     addHistory(db, fleetId, now);
-    return { audioPaths };
+    return { audioPaths, photoPaths };
   })();
 }

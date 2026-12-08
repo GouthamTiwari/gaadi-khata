@@ -9,15 +9,15 @@ import { BarList, EmptyState, Icon, Panel, SectionLabel, Stat, timeAgo, type Ico
 import { CATEGORY_ICON, categoryKey } from "@/components/driver/labels";
 import { share } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
-import type { MsgKey } from "@/lib/i18n/core";
 import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
-import type { DocAlert } from "@/lib/owner-feed";
+import AskPanel from "./AskPanel";
 import OwnerFrame from "./OwnerFrame";
 import { useOwner, type Feed } from "./OwnerContext";
 import SummaryButton from "./SummaryButton";
 import TruckCard from "./TruckCard";
 import WeekChart from "./WeekChart";
+import { docAlertText } from "./where";
 
 /** How many entries the activity feed shows. */
 const FEED_ROWS = 6;
@@ -53,6 +53,8 @@ export default function TodayView() {
               <Stat label={t("owner.cashWithDriver")} value={formatInr(cashOut)} />
               <Stat label={t("dash.openTrips")} value={`${openTrips} / ${f.trucks.length}`} />
             </section>
+
+            <AskPanel />
 
             <div className="grid items-start gap-5 lg:grid-cols-3">
               <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">
@@ -93,13 +95,6 @@ export default function TodayView() {
       }}
     </OwnerFrame>
   );
-}
-
-/** "Insurance expires in 12 days" for one paper. */
-export function docAlertText(d: DocAlert, t: (key: MsgKey, vars?: Record<string, string | number>) => string): string {
-  const doc = t(`doc.${d.kind}`);
-  if (d.daysLeft === 0) return t("attention.today", { doc });
-  return d.daysLeft < 0 ? t("attention.expired", { doc, days: -d.daysLeft }) : t("attention.soon", { doc, days: d.daysLeft });
 }
 
 /** Flagged entries and papers about to expire, in one short list. */

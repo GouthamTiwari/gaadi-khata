@@ -3,8 +3,9 @@ import { checkClip, MAX_AUDIO_BYTES, removeClip, saveClip } from "@/lib/audio-st
 import { validateExtraction } from "@/lib/ai/validate";
 import { isLatLng } from "@/lib/geo";
 import { formatInr } from "@/lib/money";
-import { audioUrlFor, errorResponse } from "@/lib/owner-data";
-import { assignedTruck, getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
+import { errorResponse, withUrls } from "@/lib/owner-data";
+import { MAX_PHOTO_BYTES, readPhoto, removePhoto, savePhoto } from "@/lib/photo-store";
+import { assignedTruck, getDriverView, getEntry, getTrip, insertConfirmedEntries } from "@/lib/repo";
 
 // SQLite and the file system are Node-only.
 export const runtime = "nodejs";
@@ -14,8 +15,8 @@ export const dynamic = "force-dynamic";
 const MAX_TRANSCRIPT_CHARS = 2000;
 /** One utterance never holds more than a handful of spends. */
 const MAX_ENTRIES = 20;
-/** Room for the text fields on top of the biggest clip. */
-const MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024;
+/** Room for the text fields on top of the biggest clip and photo. */
+const MAX_BODY_BYTES = MAX_AUDIO_BYTES + MAX_PHOTO_BYTES + 64 * 1024;
 
 /** The position sent with a save, if it is a real one. A bad one is ignored: it must never block a save. */
 function position(form: FormData): { lat: number; lng: number } | null {
@@ -44,11 +45,13 @@ function idField(form: FormData, name: string): number | null {
  *   transcript  what the driver said or typed
  *   truckId, tripId
  *   audio       optional voice clip (audio/*, at most 2 MB)
+ *   photo       optional photo of the bill (JPEG, at most 2 MB)
+ *   keepPhotoOf optional id of the entry this one corrects: its bill photo is kept
  *   lat, lng    optional position; kept only if the driver shares his location
  * Everything is checked BEFORE anything is written: every entry against the
  * schema + whole rupees, the trip belongs to the truck and is open (409 if
- * closed), and the clip's size and type. Then the clip is written and all
- * entries are inserted in one transaction; if the insert fails the clip is removed.
+ * closed), and the size and type of the clip and photo. Then the files are written and
+ * all entries are inserted in one transaction; if the insert fails the files are removed.
  * Returns 201 with the saved rows and the driver's new balance.
  *
  * Session (Task 16): only a signed-in driver, and only for the truck the
@@ -104,6 +107,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!clip.ok) return bad(clip.status, clip.error, clip.message);
     clipExt = clip.ext;
   }
+  const photoFile = form.get("photo");
+  const photo = photoFile === null ? null : await readPhoto(photoFile);
+  if (photo && !photo.ok) return bad(photo.status, photo.error, photo.message);
 
   try {
     // Read the clip first: from here to the insert nothing awaits, so the
@@ -120,6 +126,9 @@ export async function POST(request: Request): Promise<Response> {
 
     let audioPath: string | null = null;
     if (clipBytes && clipExt) audioPath = saveClip(clipBytes, clipExt);
+    const newPhoto = photo ? savePhoto(photo.bytes) : null;
+    const corrected = getEntry(idField(form, "keepPhotoOf") ?? 0);
+    const keptPhoto = corrected?.trip_id === tripId ? corrected.photo_path : null;
     let saved;
     try {
       saved = insertConfirmedEntries(
@@ -129,9 +138,11 @@ export async function POST(request: Request): Promise<Response> {
         audioPath,
         undefined,
         me.value.user.share_location === 1 ? position(form) : null,
+        newPhoto ?? keptPhoto,
       );
     } catch (err) {
       if (audioPath) removeClip(audioPath);
+      if (newPhoto) removePhoto(newPhoto);
       throw err;
     }
 
@@ -139,7 +150,7 @@ export async function POST(request: Request): Promise<Response> {
     const balanceInr = view?.balanceInr ?? null;
     return Response.json(
       {
-        entries: saved.map(({ audio_path, ...row }) => ({ ...row, audio_url: audioUrlFor({ id: row.id, audio_path }) })),
+        entries: saved.map(withUrls),
         audioSaved: audioPath !== null,
         balanceInr,
         balanceText: balanceInr === null ? null : formatInr(balanceInr),

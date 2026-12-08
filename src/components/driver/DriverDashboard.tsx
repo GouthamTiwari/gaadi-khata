@@ -6,7 +6,7 @@
 // re-reads GET /api/driver/overview when the screen's balance info changes.
 
 import { useEffect, useRef, useState } from "react";
-import { BarList, clockTime, Icon, Meter, Panel, SectionLabel } from "@/components/ui";
+import { BarList, clockTime, Icon, Meter, Panel, PhotoThumb, SectionLabel } from "@/components/ui";
 import { share } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
@@ -201,6 +201,7 @@ function RecentRow({ entry, bcp47 }: { entry: RecentEntry; bcp47: string }) {
         </span>
       </span>
       <span className="shrink-0 text-body font-semibold tabular-nums">{formatInr(entry.amountInr)}</span>
+      {entry.photoUrl && <PhotoThumb src={entry.photoUrl} label={t("photo.bill")} className="size-12" />}
       {entry.audioUrl && <ClipButton url={entry.audioUrl} />}
     </li>
   );

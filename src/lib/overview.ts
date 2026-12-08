@@ -14,8 +14,9 @@ import {
   type DayTotal,
 } from "@/lib/dashboard";
 import { allowedDieselLitres, dieselLitresByTrip } from "@/lib/flags";
-import { audioUrlFor } from "@/lib/owner-data";
+import { audioUrlFor, photoUrlFor } from "@/lib/owner-data";
 import { assignedTruck, getTripTotals, listEntries, openTripOf } from "@/lib/repo";
+import { tripPhotos } from "@/lib/repo-live";
 import type { Category } from "@/lib/types";
 
 export interface RecentEntry {
@@ -26,6 +27,7 @@ export interface RecentEntry {
   unit: string | null;
   createdAt: number;
   audioUrl: string | null;
+  photoUrl: string | null;
 }
 
 export interface DriverOverview {
@@ -37,6 +39,8 @@ export interface DriverOverview {
     distanceKm: number;
     openedAt: number;
     day: number;
+    /** Photos of the delivery slip sent so far. */
+    slipCount: number;
   } | null;
   /** Cash: advance at start + top-ups, spent so far, and what is left with the driver. */
   /**
@@ -84,6 +88,7 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
       distanceKm: trip.distance_km,
       openedAt: trip.opened_at,
       day: tripDay(trip.opened_at, now),
+      slipCount: tripPhotos(trip.id, db).length,
     },
     totals: money
       ? {
@@ -110,6 +115,7 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
       unit: e.unit,
       createdAt: e.created_at,
       audioUrl: audioUrlFor(e),
+      photoUrl: photoUrlFor(e),
     })),
     serverTime: now,
   };

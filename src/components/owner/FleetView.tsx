@@ -27,6 +27,7 @@ import { DOC_KINDS } from "@/lib/types";
 import OwnerFrame from "./OwnerFrame";
 import { useOwner, type FleetData } from "./OwnerContext";
 import SettlePanel from "./SettlePanel";
+import TripLinks from "./TripLinks";
 import { cleanPlate, fleetErrorKey, parseMileage, parseWhole } from "./fleet-logic";
 
 type FleetTruck = FleetData["trucks"][number];
@@ -264,12 +265,23 @@ function TruckSheet({ truck, drivers, onClose }: { truck: FleetTruck | null; dri
               <p className="-mt-2 text-callout text-gk-subtle" dir="auto">
                 {truck.openTrip.distanceKm} km · {t("trip.advance")} {formatInr(truck.openTrip.advanceInr)}
               </p>
+              <TripLinks tripId={truck.openTrip.id} />
               {ownerTruck && <SettlePanel truck={ownerTruck} onSettled={() => void refresh()} />}
             </section>
           ) : (
-            <Button fullWidth icon="arrow" onClick={() => setMode("trip")}>
-              {t("trip.start")}
-            </Button>
+            <>
+              <Button fullWidth icon="arrow" onClick={() => setMode("trip")}>
+                {t("trip.start")}
+              </Button>
+              {ownerTruck?.trip && (
+                <section className="flex flex-col gap-3">
+                  <h3 className="text-callout text-gk-subtle">
+                    {t("settle.closed")}: <bdi>{ownerTruck.trip.from_city}</bdi> → <bdi>{ownerTruck.trip.to_city}</bdi>
+                  </h3>
+                  <TripLinks tripId={ownerTruck.trip.id} />
+                </section>
+              )}
+            </>
           )}
           <PapersForm key={`papers${truck.id}`} truckId={truck.id} docs={truck.docs} />
           <RenameForm key={truck.id} truckId={truck.id} name={truck.name} />

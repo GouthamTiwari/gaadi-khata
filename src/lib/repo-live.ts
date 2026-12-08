@@ -128,6 +128,44 @@ export function setTruckDocs(fleetId: number, truckId: number, raw: unknown, db:
 }
 
 // ---------------------------------------------------------------------------
+// Photos of the delivery slip
+// ---------------------------------------------------------------------------
+
+export const MAX_TRIP_PHOTOS = 6;
+
+export interface TripPhoto {
+  id: number;
+  trip_id: number;
+  user_id: number;
+  path: string;
+  created_at: number;
+}
+
+export function getTripPhoto(id: number, db: DB = getDb()): TripPhoto | null {
+  return (db.prepare("SELECT * FROM trip_photos WHERE id = ?").get(id) as TripPhoto | undefined) ?? null;
+}
+
+export function tripPhotos(tripId: number, db: DB = getDb()): TripPhoto[] {
+  return db.prepare("SELECT * FROM trip_photos WHERE trip_id = ? ORDER BY id").all(tripId) as TripPhoto[];
+}
+
+/**
+ * Adds a photo to the driver's open trip and returns how many it has now. The trip is
+ * named, so a slip sent just after the owner closed it cannot land on the next one.
+ */
+export function addTripPhoto(userId: number, tripId: number, path: string, now: number = Date.now(), db: DB = getDb()): number {
+  return db.transaction(() => {
+    const truck = assignedTruck(userId, db);
+    const trip = truck ? openTripOf(truck.id, db) : null;
+    if (trip?.id !== tripId) throw new RepoError("trip_closed", `trip ${tripId} is not open`);
+    const count = tripPhotos(trip.id, db).length;
+    if (count >= MAX_TRIP_PHOTOS) throw new RepoError("photos_full", `a trip has at most ${MAX_TRIP_PHOTOS} photos`);
+    db.prepare("INSERT INTO trip_photos (trip_id, user_id, path, created_at) VALUES (?, ?, ?, ?)").run(trip.id, userId, path, now);
+    return count + 1;
+  })();
+}
+
+// ---------------------------------------------------------------------------
 // PIN reset (the owner, for a driver of his fleet)
 // ---------------------------------------------------------------------------
 

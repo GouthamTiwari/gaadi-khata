@@ -60,7 +60,7 @@ export interface ClipRecorder {
  * - `unavailable`: no clip on this browser (no MediaRecorder, odd error); recognition may still work.
  */
 export type RecorderStart =
-  | { status: "recording"; recorder: ClipRecorder }
+  | { status: "recording"; recorder: ClipRecorder; stream: StreamLike }
   | { status: "not-allowed" | "no-mic" | "unavailable" };
 
 /** Reads the real browser APIs lazily. Returns an empty env on the server. */
@@ -147,7 +147,7 @@ export async function startRecorder(env: RecorderEnv = browserRecorderEnv()): Pr
       if (event.data && event.data.size > 0) chunks.push(event.data);
     };
     recorder.start(TIMESLICE_MS);
-    return { status: "recording", recorder: wrapRecorder(recorder, stream, chunks, mimeType) };
+    return { status: "recording", recorder: wrapRecorder(recorder, stream, chunks, mimeType), stream };
   } catch {
     releaseStream(stream);
     return { status: "unavailable" };

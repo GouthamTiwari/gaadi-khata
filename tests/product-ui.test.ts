@@ -3,9 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { shouldSend } from "@/components/driver/useShareLocation";
 import { shortInr } from "@/components/owner/ColumnChart";
-import { docAlertText } from "@/components/owner/OwnerScreen";
 import { insightText } from "@/components/owner/ReportsView";
-import { whereText } from "@/components/owner/where";
+import { docAlertText, whereText } from "@/components/owner/where";
 import { APP_LANGS } from "@/lib/langs";
 import { DICTS, t, translator } from "@/lib/i18n";
 import type { Insight } from "@/lib/reports";

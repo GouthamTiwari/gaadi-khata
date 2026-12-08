@@ -168,6 +168,17 @@ CREATE TABLE IF NOT EXISTS truck_docs (
   expires_on TEXT NOT NULL CHECK (expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   PRIMARY KEY (truck_id, kind)
 ) STRICT;
+
+-- Photos of the signed delivery slip. The file is in DATA_DIR; rows are only added.
+CREATE TABLE IF NOT EXISTS trip_photos (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id    INTEGER NOT NULL REFERENCES trips(id),
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  path       TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS trip_photos_trip ON trip_photos (trip_id);
 `;
 
 /**
@@ -182,6 +193,7 @@ CREATE TABLE IF NOT EXISTS truck_docs (
  * - users.share_location: the driver's own choice (0 until he turns it on).
  * - users.sessions_from: cookies issued before this time no longer work (PIN reset).
  * - entries.lat / lng: where the spend was recorded, if the driver shares it.
+ * - entries.photo_path: a photo of the bill, relative to DATA_DIR like audio_path.
  */
 const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string }> = [
   { table: "trucks", column: "fleet_id", ddl: "INTEGER REFERENCES fleets(id)" },
@@ -193,6 +205,7 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: "users", column: "sessions_from", ddl: "INTEGER NOT NULL DEFAULT 0" },
   { table: "entries", column: "lat", ddl: "REAL" },
   { table: "entries", column: "lng", ddl: "REAL" },
+  { table: "entries", column: "photo_path", ddl: "TEXT" },
 ];
 
 /** Indexes on the added columns (created after the columns exist). */

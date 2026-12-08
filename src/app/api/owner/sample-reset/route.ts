@@ -2,6 +2,7 @@ import { removeClip } from "@/lib/audio-store";
 import { requireUser } from "@/lib/auth/guard";
 import { jsonError } from "@/lib/auth/http";
 import { errorResponse } from "@/lib/owner-data";
+import { removePhoto } from "@/lib/photo-store";
 import { resetSampleFleet } from "@/lib/sample-fleet";
 import { SEED } from "@/lib/seed-data";
 
@@ -20,7 +21,9 @@ export function POST(request: Request): Response {
     return jsonError(403, "not_sample", "Only the sample fleet can be reset");
   }
   try {
-    for (const clip of resetSampleFleet().audioPaths) removeClip(clip);
+    const { audioPaths, photoPaths } = resetSampleFleet();
+    audioPaths.forEach(removeClip);
+    photoPaths.forEach(removePhoto);
     return Response.json({ ok: true });
   } catch (err) {
     return errorResponse(err);

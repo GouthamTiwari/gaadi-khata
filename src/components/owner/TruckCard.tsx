@@ -75,6 +75,13 @@ export default function TruckCard({ truck, live, nowMs, onOpen }: TruckCardProps
         </span>
       )}
 
+      {truck.slipCount > 0 && (
+        <span className="flex items-center gap-1.5 text-callout text-gk-subtle">
+          <Icon name="camera" size={15} className="text-gk-sky" />
+          {t("pod.title")}: {truck.slipCount}
+        </span>
+      )}
+
       <span className="mt-auto grid w-full grid-cols-2 gap-3 border-t border-gk-text/[0.06] pt-3">
         <Figure label={t("owner.spentToday")} value={formatInr(truck.todaySpendInr)} />
         <Figure

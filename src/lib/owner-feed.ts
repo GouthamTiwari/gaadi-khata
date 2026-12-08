@@ -10,7 +10,7 @@ import { nearestCity, tripProgress } from "@/lib/geo";
 import { ownerEntries, ownerTrucks, type OwnerEntry, type OwnerTruck } from "@/lib/owner-data";
 import { ownerOverview } from "@/lib/overview";
 import { getTripTotals, getUser, listFleetDrivers, listFleetTruckRows, RepoError, type Fleet } from "@/lib/repo";
-import { closedTripEntries, closedTrips, fleetTrip, listFleetDocs, reportEntries, tripTrail } from "@/lib/repo-live";
+import { closedTripEntries, closedTrips, fleetTrip, listFleetDocs, reportEntries, tripPhotos, tripTrail } from "@/lib/repo-live";
 import { buildReport, reportRange, tripLine, type Report, type ReportDays, type TripLine } from "@/lib/reports";
 import { SEED } from "@/lib/seed-data";
 import { computeSettlement, type Settlement } from "@/lib/settle";
@@ -142,6 +142,8 @@ export interface TripSheet {
   settlement: Settlement;
   /** Oldest first, cancelled rows included (shown struck through). */
   entries: OwnerEntry[];
+  /** Photos of the signed delivery slip. */
+  slips: { id: number; url: string; at: number }[];
   fleetName: string;
 }
 
@@ -155,6 +157,7 @@ export function tripSheet(fleet: Fleet, tripId: number, db: DB = getDb()): TripS
     trip: { ...tripLine(trip, entries.filter((e) => e.status === "confirmed")), status: trip.status },
     settlement: computeSettlement(totals),
     entries,
+    slips: tripPhotos(trip.id, db).map((p) => ({ id: p.id, url: `/api/photos/slip/${p.id}`, at: p.created_at })),
     fleetName: fleet.name,
   };
 }

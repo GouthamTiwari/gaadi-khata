@@ -5,6 +5,8 @@ Truck drivers in India already report every rupee they spend as voice notes. Gaa
 - **Driver speaks a spend** ("bara hazar, 80 liters petrol, PhonePe se") and sees it as an entry card: category, amount in Indian format (₹12,000), litres, place, payment mode.
 - **The app reads it back by voice** in the driver's own language and script, and saves only after "haan" / "avunu" / "ok" or a tap on ✓. Nothing is saved without a yes. When something is unclear it asks back ("12,000 or 12,500?").
 - **The owner sees every truck live:** spend today and this week, trip balances, a ledger with the driver's original voice clip, and flags for padded diesel, repeated tolls and very large spends.
+- **The owner asks out loud** ("Lakshmi mein is mahine kitna diesel laga?") and hears the answer, with a card that shows the number and what it is made of. Every answer is a sum over the ledger by fixed rules, so the app can fail to understand a question but cannot invent a number.
+- **Proof with the entry:** the driver can add a photo of the bill before saying yes, and a photo of the signed delivery slip at the end. The owner sees them next to the voice note. One tap writes the trip's account as a WhatsApp message in the driver's language.
 - **Reports that answer "did this truck earn?":** freight, spends and earning over 7, 30 or 90 days, cost per km and real km per litre per truck, every closed trip with a printable trip sheet, and Excel downloads.
 - **Trucks on a map**, only when the driver turns on location himself, and **reminders** before insurance, fitness, permit or PUC runs out.
 - **Fleets with a join code:** the owner creates a fleet and gets a code, drivers join with it, the owner adds trucks, assigns them, starts and settles trips, and removes a driver in one tap.
@@ -28,7 +30,7 @@ Open http://localhost:3000, pick a language, and choose one under **Look around 
 
 Sample sign-ins without the buttons: `ramesh` / PIN `1234`, `raju` / `1111`, `suresh` / `2222`.
 
-Voice input works in **Chrome** (Edge may work) on `http://localhost` or an `https://` address (browsers only give the microphone to secure pages). Firefox has no voice input and Safari's support is partial, so there use **Type instead**: the whole flow works by typing.
+Voice input works in **Chrome** (Edge may work) on `http://localhost` or an `https://` address (browsers only give the microphone to secure pages). Firefox has no voice input and Safari's support is partial, so there use **Tap instead** (big buttons and a number pad) or **Type instead**: the whole flow works without voice.
 
 Stop it with `docker compose down`. Add `-v` (`docker compose down -v`) to delete the database and audio clips and start again from the seed data.
 
@@ -43,6 +45,9 @@ To run without Docker (Node 22.12 or newer): `npm ci`, then `npm run dev`.
 3. Say a spend, for example *"Nagpur cross kiya, 120 litre diesel bhara 11,400 diya UPI se"*.
 4. A card appears (Diesel, ₹11,400, 120 litre, Nagpur, UPI) and the app reads it back: *"डीज़ल, ग्यारह हज़ार चार सौ रुपये, यूपीआई, नागपुर। ठीक है?"*
 5. Say **"haan"** (or "ok", "avunu", "sari") or tap **✓**: a chime, "Saved", and the balance drops. Say **"nahi"** / **"kaadu"** or tap **✗** to discard.
+6. Optional: **Add bill photo** on the card before saying yes. At the end of the trip, **Delivery slip → Take photo**.
+
+If voice fails twice in a row, the app opens **Tap instead** by itself: pick what it was, type the amount on big keys, and it is read back like a spoken spend.
 
 More things you can say (mixing languages is fine):
 
@@ -60,13 +65,28 @@ More things you can say (mixing languages is fine):
 Five sections (a sidebar on a laptop, tabs on a phone): **Today**, **Map**, **Ledger**, **Reports**, **Fleet**.
 
 - **Today:** spend today and in the last 7 days, cash with drivers, what needs attention (flagged entries, papers about to expire), a 7-day chart, one card per truck and the latest entries. **Today's account** speaks a short summary of the day.
+- **Ask your khata** (on Today): tap the mic and ask, or tap a ready question, or type. See [What you can ask](#what-you-can-ask).
 - **Map:** where each truck on a trip is, the route so far, the nearest town and how much of the way is done. A truck appears only after its driver turns on **Share my location**.
 - **Reports:** see [How reports count](#how-reports-count).
-- **Ledger:** the newest 300 entries by day with time, truck, driver, category, amount, payment mode, **▶** to play the driver's original voice note, and its status. The Excel file in Reports has every entry of the period. Cancelled entries stay visible; nothing is ever deleted.
+- **Ledger:** the newest 300 entries by day with time, truck, driver, category, amount, payment mode, **▶** to play the driver's original voice note, the bill photo, and its status. Choose a truck to open its trip sheet or **Send on WhatsApp**: WhatsApp opens with the account written, and you pick the chat. The message has the driver's side only (advance, spends, who owes whom), never the freight or the earning. The Excel file in Reports has every entry of the period. Cancelled entries stay visible; nothing is ever deleted.
 - **Flags with reasons:** diesel litres above trip distance ÷ the truck's mileage (142 L allowed for 500 km at 3.5 km/l), the same toll twice within 10 minutes on one truck, and any single spend above ₹20,000.
 - **Fleet:** the join code to share with drivers, drivers (remove one in one tap; their past entries stay), a new PIN for a driver who forgot his, trucks (add, name, assign to any driver, paper expiry dates), start a trip (from, to, distance, advance) and **Settle trip** (advance, spends, freight, who owes whom; a settled trip is read-only).
 
 The owner screens refresh every 5 seconds with one small request; when nothing changed the server answers with an empty "304".
+
+#### What you can ask
+
+| About | For example |
+|---|---|
+| Spends by truck, driver, category, way of paying and time | "How much diesel did Lakshmi use this month?", "aaj ka kharcha", "How much by UPI yesterday?" |
+| Cash with a driver, or what you owe him | "Raju ke paas kitna cash hai?" |
+| Earning or loss, and freight | "Last month profit", "kitna bhada mila?" |
+| Mileage against what the truck should give | "Bahubali ka mileage" |
+| Entries to check | "kuch gadbad hai kya?" |
+| Where a truck is, if its driver shares it | "Toofan kahan hai?" |
+| Papers about to expire | "Lakshmi ka insurance kab khatam hoga?" |
+
+Times: today, yesterday, the last 7 days, this month (when none is said) and last month. **It never leaves out a part it did not understand:** for a name it does not have, two names, a time it cannot answer ("this year") or two kinds of spend it asks back with buttons, and for anything else it says what it can answer. Each answer also says what it covers ("All trucks · Today"). It understands the main words in all ten languages; Hindi, Telugu and English are the most complete.
 
 #### How reports count
 
@@ -84,7 +104,7 @@ Optional keys go in a `.env` file (copy `.env.example`), then `docker compose up
 
 | Variable | Turns on | When empty |
 |---|---|---|
-| `ELEVENLABS_API_KEY` | **ElevenLabs Scribe** for listening: it understands mixed-language sentences in 90+ languages; the recorded clip is sent to ElevenLabs and its transcript replaces the browser's guess | Browser speech recognition |
+| `ELEVENLABS_API_KEY` | **ElevenLabs Scribe** for listening: it understands mixed-language sentences in 90+ languages; the recorded clip is sent to ElevenLabs and its transcript replaces the browser's guess. On Android it also makes it possible to keep the voice note | Browser speech recognition |
 | `TTS_PROVIDER=elevenlabs` (+ the key) | **ElevenLabs voices** for read-back, questions and the summary, in all ten languages, cached on disk | Browser voice |
 | `ELEVENLABS_VOICE_ID` | Which ElevenLabs voice speaks | A default voice |
 | `STT_PROVIDER=browser` | Keeps the browser recogniser even when a key is set | ElevenLabs listening is on whenever the key is set |
@@ -93,7 +113,7 @@ Optional keys go in a `.env` file (copy `.env.example`), then `docker compose up
 What happens if a paid service is slow, down or too costly:
 
 - **The parser always runs.** The AI is asked only about sentences the parser already reads as an expense, every AI answer is checked against a JSON schema and against the parser, and if the amounts differ the app asks the driver instead of guessing. A 5-second limit, an error or a bad reply means the parser's result is used.
-- **ElevenLabs listening** has a 20-second limit; on any failure the browser's transcript is used. **ElevenLabs speaking** falls back to the browser voice.
+- **ElevenLabs listening** has a 20-second limit; on any failure the browser's transcript is used. On Android only the clip is recorded, so there the driver is asked to say it again and the browser's recogniser listens for the next two minutes. **ElevenLabs speaking** falls back to the browser voice.
 - **Too costly:** empty the variable and restart. Everything keeps working without it.
 
 ## Architecture
@@ -104,7 +124,8 @@ graph TD
     MIC["Mic button: hold or tap"]
     STT["Browser speech recognition"]
     REC["MediaRecorder keeps the clip"]
-    TYPE["Type instead"]
+    TYPE["Tap or type instead"]
+    CAM["Camera: bill, delivery slip"]
     SHEET["Entry cards, read-back, yes or no"]
   end
 
@@ -117,13 +138,15 @@ graph TD
     VOICE["POST /api/tts: ElevenLabs voice, optional"]
     ENT["POST /api/entries, PATCH cancel"]
     DB[("SQLite in a Docker volume")]
-    AUD[("Audio clips in the volume")]
+    AUD[("Audio clips and photos in the volume")]
+    ASK["POST /api/owner/ask: fixed rules, reads only"]
     LOC["POST /api/driver/location, only if he shares it"]
     OWNAPI["One live feed, reports, trip sheets, fleet, settle, audio"]
   end
 
   subgraph OWNER["Owner screen in the browser"]
     OWN["Today, Map, Ledger, Reports, Fleet"]
+    ASKMIC["Ask your khata: mic, tap or type"]
   end
 
   MIC --> STT
@@ -138,6 +161,7 @@ graph TD
   SHEET -.->|"text to speak, if key set"| VOICE
   SHEET -->|"after yes"| ENT
   REC -->|"clip"| ENT
+  CAM -->|"photo, made smaller"| ENT
   ENT --> DB
   ENT --> AUD
   SHEET -.->|"position, if shared"| LOC
@@ -145,6 +169,9 @@ graph TD
   DB --> OWNAPI
   AUD --> OWNAPI
   OWNAPI --> OWN
+  ASKMIC --> ASK
+  DB --> ASK
+  ASK -->|"answer, card and voice"| ASKMIC
   AUTH --> DB
 ```
 
@@ -158,6 +185,7 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 - `src/lib/parser/` the built-in rule parser; `src/lib/dialogue.ts` the confirm-and-clarify state machine
 - `src/lib/voice/`, `src/lib/speech/` native-script speech text for ten languages, browser speech, ElevenLabs
 - `src/lib/i18n/` the ten-language dictionaries; `src/lib/auth/` PINs and sessions
+- `src/lib/ask/` the owner's questions: words in ten languages, the reader and the answers
 - `src/lib/reports.ts` report maths, `src/lib/geo.ts` towns and distances, `src/lib/sample-fleet.ts` the sample history
 - `src/lib/` database, queries, money, flags, summary and settlement
 - `tests/` Vitest tests; `seed/` the 58 parser test cases and the entry schema
@@ -167,7 +195,8 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 | Situation | What the app does |
 |---|---|
 | Silence, nothing recognised | Says so in the user's language; the mic stays ready |
-| Noise or gibberish | Says the voice was not clear and offers typing |
+| Noise or gibberish | Says the voice was not clear; after two misses in a row it opens big buttons and a number pad |
+| A question it does not understand | Says what it can answer; never guesses a number |
 | Amount missing ("diesel bhara") | Saves nothing; asks "डीज़ल के कितने पैसे दिए?"; the next answer fills only the amount |
 | Two possible amounts ("12000 ya 12500 yaad nahi") | Never guesses; asks with two tappable choices |
 | One uncertain field | Marks it "Check" and asks only about that field |
@@ -178,7 +207,7 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 | Personal spend ("ghar pe 3000 bheje") | Asks "trip or personal?"; personal is not saved |
 | No spend ("aaj kuch kharcha nahi hua") | Says no entry; saves nothing |
 | Several languages in one sentence | Understood; with an ElevenLabs key, listening also hears the mix |
-| No microphone or no voice support | Clear message and the typing box; the whole flow works by typing |
+| No microphone or no voice support | Clear message and the tap screen; the whole flow works by tapping or typing |
 | A paid service slow, down or off | Falls back (see above) |
 | Trip already closed, or driver removed | Refuses to save, or refuses the sign-in, with a clear message |
 
@@ -190,11 +219,12 @@ npm test
 npm run check
 ```
 
-`npm test` runs 690 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 855 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 
-- **Audio clips stay on your own server**, in the Docker volume. Without keys they are never sent anywhere.
+- **Audio clips and photos stay on your own server**, in the Docker volume. Photos are never sent anywhere; clips are not either, without keys. A photo is made smaller on the phone first, which also removes the place and phone details a camera writes into the file. Only the fleet's owner and the driver who took it can open it.
+- **The owner's questions** are not stored.
 - **Browser speech recognition:** in Chrome the audio goes to Google's speech service; in Edge, to Microsoft's. Typing avoids this.
 - **With an ElevenLabs key**, the clip is sent to ElevenLabs for transcription and the read-back text is sent for speech. **With a Bedrock key**, only transcript text (never audio) goes to Amazon Bedrock.
 - **Driver location is off until the driver turns it on**, and his phone asks him too. It is read only while the app is open on a trip, seen only by his own fleet's owner, and kept for 30 days. When he turns it off, his saved route is deleted; a spend he recorded with a position keeps it. Town names come from a list inside the app, not from a location service. The sample fleet is public, so its drivers are warned first.
@@ -203,14 +233,15 @@ npm run check
 
 ## Limits and non-goals
 
-- **No WhatsApp yet.** Drivers already send voice notes on WhatsApp; that is the launch path.
+- **WhatsApp is one way:** the app writes a message and the owner sends it. Drivers cannot record a spend by sending a WhatsApp voice note yet.
+- **Photos are only pictures:** the app does not read the bill's amount.
 - No Google sign-in or email, no payments, no native mobile app.
 - **Location is not a GPS tracker:** a web page can read the position only while it is open, so the map shows "last seen", not a constant feed. Distance and progress are straight-line estimates.
 - **An owner who forgets his own PIN** cannot reset it in the app; an owner can reset a driver's.
 - **No offline queue:** a note recorded while the network is down must be said again.
 - **Deep understanding** (number words, every phrase type) is built for Hindi, Telugu and English; for the other seven languages the parser understands digits, and asks for the category with tap choices. With an ElevenLabs key, listening covers all of them.
 - **Browser voices:** some phones and Windows have no voice for some languages (for example Telugu on Chrome for Windows); the app then reads in Hindi with a note, or uses ElevenLabs when a key is set.
-- **Android Chrome keeps no audio clip** with the browser recogniser (the mic cannot be shared there).
+- **Android Chrome keeps no voice note without an ElevenLabs key:** the mic there cannot be shared between recording and the browser's recogniser. With a key the app records and ElevenLabs listens, so no words appear on screen while the driver speaks.
 - Voice input needs `localhost` or HTTPS.
 
 ## Built with
