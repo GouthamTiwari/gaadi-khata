@@ -1,14 +1,18 @@
 "use client";
 
-import { Icon, StatusPill, TruckTitle } from "@/components/ui";
+import { Icon, Meter, StatusPill, TruckTitle } from "@/components/ui";
 import { tripDay } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { cashStanding, formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
+import type { LiveTruck } from "@/lib/owner-feed";
 import { cashLabel } from "./cash-label";
+import { whereText } from "./where";
 
 interface TruckCardProps {
   truck: OwnerTruck;
+  /** Its position, when the driver shares it. */
+  live?: LiveTruck;
   /** Server clock, so "day N" of the trip does not depend on the phone's clock. */
   nowMs: number;
   /** Tap: open this truck's ledger. */
@@ -16,7 +20,7 @@ interface TruckCardProps {
 }
 
 /** One truck on Today: name over plate, driver, route and trip day, cash, today's spend, diesel, flags. */
-export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
+export default function TruckCard({ truck, live, nowMs, onOpen }: TruckCardProps) {
   const { t } = useLang();
   const { trip } = truck;
   const balance = truck.balanceInr;
@@ -26,7 +30,7 @@ export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
     <button
       type="button"
       onClick={() => onOpen(truck.truck.id)}
-      className="flex w-full min-w-0 flex-col gap-3 rounded-[20px] border border-gk-text/[0.08] bg-gk-surface p-4 text-start transition-transform duration-150 ease-gk-spring active:scale-[0.985] motion-reduce:transition-none"
+      className="flex size-full min-w-0 flex-col gap-3 rounded-[20px] border border-gk-text/[0.08] bg-gk-surface p-4 text-start transition-[transform,border-color] duration-150 hover:border-gk-text/20 ease-gk-spring active:scale-[0.985] motion-reduce:transition-none"
     >
       <span className="flex w-full items-start gap-3">
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-gk-raised text-gk-text">
@@ -35,13 +39,9 @@ export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
         <span className="min-w-0 flex-1">
           <TruckTitle name={truck.truck.name} plate={truck.truck.plate} />
         </span>
-        {truck.flagCount > 0 ? (
+        {truck.flagCount > 0 && (
           <StatusPill tone="flag" className="shrink-0">
             {t("flag.count", { count: truck.flagCount })}
-          </StatusPill>
-        ) : (
-          <StatusPill tone="saved" className="shrink-0">
-            {t("flag.none")}
           </StatusPill>
         )}
       </span>
@@ -65,7 +65,17 @@ export default function TruckCard({ truck, nowMs, onOpen }: TruckCardProps) {
         )}
       </span>
 
-      <span className="grid w-full grid-cols-2 gap-3 border-t border-gk-text/[0.06] pt-3">
+      {live?.last && (
+        <span className="flex w-full flex-col gap-2">
+          <span className="flex items-center gap-1.5 text-callout text-gk-subtle">
+            <Icon name="pin" size={15} className="text-gk-sky" />
+            <span className="truncate">{whereText(live, t)}</span>
+          </span>
+          {live.progress !== null && <Meter value={live.progress} tone="muted" />}
+        </span>
+      )}
+
+      <span className="mt-auto grid w-full grid-cols-2 gap-3 border-t border-gk-text/[0.06] pt-3">
         <Figure label={t("owner.spentToday")} value={formatInr(truck.todaySpendInr)} />
         <Figure
           label={cashLabel(balance, truck.driver?.name ?? null, t)}

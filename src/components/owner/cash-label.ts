@@ -1,6 +1,6 @@
 // Owner-side wording for a driver's cash (task 22). Pure, so tests can check it.
 
-import type { Translate } from "@/lib/i18n";
+import type { Translate } from "@/lib/i18n/core";
 
 /**
  * The owner's label for a driver's cash: "Cash with driver" at zero or above,

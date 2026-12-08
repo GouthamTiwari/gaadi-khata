@@ -5,11 +5,11 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
-/** Small, quiet heading above a block ("SPENT TODAY"). */
+/** Heading of a block ("Spent today"). */
 export function SectionLabel({ children, trailing, id }: { children: ReactNode; trailing?: ReactNode; id?: string }) {
   return (
     <div className="flex min-h-6 items-center justify-between gap-2">
-      <h2 id={id} className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle">
+      <h2 id={id} className="text-callout font-semibold text-gk-text">
         {children}
       </h2>
       {trailing}
@@ -34,6 +34,24 @@ export function Panel({
     <Tag className={`rounded-[20px] border border-gk-text/[0.08] bg-gk-surface p-4 ${className}`.trim()} {...rest}>
       {children}
     </Tag>
+  );
+}
+
+/** A grey block that stands in for content while it loads. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <span aria-hidden className={`block rounded-[18px] bg-gk-surface motion-safe:animate-gk-shimmer ${className}`.trim()} />;
+}
+
+/** One headline number: label, value and an optional line under it. */
+export function Stat({ label, value, note, tone }: { label: string; value: string; note?: ReactNode; tone?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-[18px] border border-gk-text/[0.08] bg-gk-surface px-4 py-3.5">
+      <span className="truncate text-callout text-gk-subtle">{label}</span>
+      <span className={`truncate text-title2 font-semibold leading-tight tracking-tight tabular-nums lg:text-title ${tone ?? "text-gk-text"}`}>
+        {value}
+      </span>
+      {note && <span className="flex items-center gap-1 text-caption text-gk-subtle">{note}</span>}
+    </div>
   );
 }
 

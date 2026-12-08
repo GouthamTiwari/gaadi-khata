@@ -6,11 +6,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Card, FieldError, Icon, LanguageList, ListGroup, ListRow, NavBar, PinField, Screen, Spinner, TextField } from "@/components/ui";
+import { CATEGORY_ICON, categoryKey } from "@/components/driver/labels";
+import { Button, Card, FieldError, Icon, LanguageList, LogoMark, NavBar, PinField, Screen, Spinner, TextField } from "@/components/ui";
 import { apiErrorKey, checkAccountForm, homeFor, normalizeJoinCode, normalizeUsername, type FieldErrors } from "@/components/ui/account-checks";
 import { api, type MeResponse } from "@/components/ui/api";
-import type { MsgKey } from "@/lib/i18n";
+import type { MsgKey } from "@/lib/i18n/core";
 import { useLang } from "@/lib/i18n/LangProvider";
+import { formatInr } from "@/lib/money";
 
 type Step = "lang" | "home" | "login" | "owner" | "driver";
 type Mode = "login" | "owner" | "driver";
@@ -89,65 +91,118 @@ function Home({ onStep }: { onStep: (s: Step) => void }) {
   }
 
   return (
-    <Screen className="gap-6">
-      <div className="flex justify-end">
-        <Button variant="plain" size="md" icon="globe" aria-label={t("lang.change")} onClick={() => onStep("lang")} />
+    <div className="gk-screen grid min-h-dvh text-gk-text lg:grid-cols-[1.15fr_1fr]">
+      <Showcase />
+      <main className="mx-auto flex w-full max-w-md flex-col gap-7 px-4 pb-8 pt-4 lg:max-w-lg lg:justify-center lg:px-10">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-3 text-title2 font-semibold">
+            <LogoMark size={40} />
+            {t("app.name")}
+          </span>
+          <Button variant="plain" size="md" icon="globe" aria-label={t("lang.change")} onClick={() => onStep("lang")} />
+        </div>
+
+        <header className="flex flex-col gap-2">
+          <h1 className="text-balance text-title font-semibold tracking-tight lg:text-large-title">{t("welcome.hero")}</h1>
+          <p className="text-body text-gk-subtle">{t("app.tagline")}</p>
+        </header>
+
+        <div className="flex flex-col gap-3">
+          <Button fullWidth onClick={() => onStep("login")}>
+            {t("welcome.signIn")}
+          </Button>
+          <div className="grid gap-3 min-[400px]:grid-cols-2">
+            <Choice title={t("welcome.createFleet")} hint={t("welcome.createFleetHint")} onClick={() => onStep("owner")} />
+            <Choice title={t("welcome.joinFleet")} hint={t("welcome.joinFleetHint")} onClick={() => onStep("driver")} />
+          </div>
+        </div>
+
+        <section aria-labelledby="sample-title" className="flex flex-col gap-3 border-t border-gk-text/[0.08] pt-6">
+          <div>
+            <h2 id="sample-title" className="text-body font-semibold">
+              {t("demo.title")}
+            </h2>
+            <p className="text-callout text-gk-subtle">{t("demo.hint")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(["owner", "raju", "suresh"] as const).map((as) => (
+              <Button
+                key={as}
+                variant="secondary"
+                size="md"
+                icon={as === "owner" ? "person" : "truck"}
+                loading={busy === as}
+                disabled={busy !== null}
+                onClick={() => demo(as)}
+              >
+                {t(`demo.${as}`)}
+              </Button>
+            ))}
+          </div>
+          {error && <FieldError>{t(error)}</FieldError>}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+/** Create or join: two equal choices under the main button. */
+function Choice({ title, hint, onClick }: { title: string; hint: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-20 flex-col justify-center gap-0.5 rounded-[18px] border border-gk-muted/70 px-4 py-3 text-start transition-colors duration-150 hover:border-gk-subtle hover:bg-gk-surface"
+    >
+      <span className="text-body font-semibold">{title}</span>
+      <span className="text-caption text-gk-subtle">{hint}</span>
+    </button>
+  );
+}
+
+/** Laptops only: what the app does, as one spoken spend turning into ledger rows. */
+function Showcase() {
+  const { t } = useLang();
+  const rows: { cat: "diesel" | "toll" | "food"; amount: number }[] = [
+    { cat: "diesel", amount: 11400 },
+    { cat: "toll", amount: 460 },
+    { cat: "food", amount: 320 },
+  ];
+  return (
+    <aside className="relative hidden flex-col justify-center gap-10 overflow-hidden bg-gk-surface px-14 lg:flex">
+      <div aria-hidden className="flex max-w-md flex-col gap-4">
+        <p className="flex items-center gap-3 self-start rounded-[22px] rounded-es-md bg-gk-raised px-5 py-4 text-body">
+          <Icon name="mic" size={22} className="text-gk-sky" />
+          {t("mic.example")}
+        </p>
+        <ul className="ms-10 rounded-[22px] border border-gk-text/[0.08] bg-gk-ink px-5">
+          {rows.map((r) => (
+            <li key={r.cat} className="flex min-h-16 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0">
+              <span className="inline-flex size-9 items-center justify-center rounded-[11px] bg-gk-raised">
+                <Icon name={CATEGORY_ICON[r.cat]} size={19} />
+              </span>
+              <span className="flex-1 text-body">{t(categoryKey(r.cat))}</span>
+              <span className="text-body font-semibold tabular-nums">{formatInr(r.amount)}</span>
+              <Icon name="check" size={18} className="text-gk-green" />
+            </li>
+          ))}
+        </ul>
       </div>
-
-      <header className="flex flex-col items-center gap-3 pt-2 text-center">
-        <span className="flex size-20 items-center justify-center rounded-[24px] bg-gk-surface text-gk-text shadow-gk-soft">
-          <Icon name="truck" size={44} />
-        </span>
-        <h1 className="text-large-title font-semibold">{t("app.name")}</h1>
-        <p className="text-callout text-gk-subtle">{t("app.tagline")}</p>
-      </header>
-
-      <Card className="flex flex-col gap-3">
-        <div>
-          <h2 className="text-title2 font-semibold">{t("demo.title")}</h2>
-          <p className="text-caption text-gk-subtle">{t("demo.hint")}</p>
-        </div>
-        <Button fullWidth icon="person" loading={busy === "owner"} disabled={busy !== null} onClick={() => demo("owner")}>
-          {t("demo.owner")}
-        </Button>
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="secondary" icon="truck" loading={busy === "raju"} disabled={busy !== null} onClick={() => demo("raju")}>
-            {t("demo.raju")}
-          </Button>
-          <Button variant="secondary" icon="truck" loading={busy === "suresh"} disabled={busy !== null} onClick={() => demo("suresh")}>
-            {t("demo.suresh")}
-          </Button>
-        </div>
-        {error && <FieldError>{t(error)}</FieldError>}
-      </Card>
-
-      <ListGroup>
-        <ListRow icon="lock" label={t("welcome.signIn")} onClick={() => onStep("login")} trailing={<Chevron />} />
-        <ListRow icon="people" label={t("welcome.createFleet")} detail={t("welcome.createFleetHint")} onClick={() => onStep("owner")} trailing={<Chevron />} />
-        <ListRow icon="plus" label={t("welcome.joinFleet")} detail={t("welcome.joinFleetHint")} onClick={() => onStep("driver")} trailing={<Chevron />} />
-      </ListGroup>
-
-      <section aria-labelledby="how-title" className="flex flex-col gap-3 px-1 pb-4">
-        <h2 id="how-title" className="text-caption font-semibold uppercase tracking-wide text-gk-subtle">
+      <section aria-labelledby="how-title" className="flex max-w-md flex-col gap-4">
+        <h2 id="how-title" className="text-title2 font-semibold">
           {t("how.title")}
         </h2>
-        <ol className="flex flex-col gap-3">
+        <ol className="flex flex-col gap-3 text-body text-gk-subtle">
           {(["how.step1", "how.step2", "how.step3"] as const).map((key, i) => (
-            <li key={key} className="flex items-start gap-3 text-callout text-gk-text">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gk-raised text-caption font-semibold tabular-nums">
-                {i + 1}
-              </span>
-              <span className="pt-0.5">{t(key)}</span>
+            <li key={key} className="flex gap-3">
+              <span className="font-semibold tabular-nums text-gk-text">{i + 1}.</span>
+              {t(key)}
             </li>
           ))}
         </ol>
       </section>
-    </Screen>
+    </aside>
   );
-}
-
-function Chevron() {
-  return <Icon name="chevron" size={18} className="me-4 self-center text-gk-muted" />;
 }
 
 const ROUTE: Record<Mode, string> = {

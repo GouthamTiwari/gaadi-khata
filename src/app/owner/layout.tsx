@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { OwnerProvider } from "@/components/owner/OwnerContext";
-import OwnerTabs from "@/components/owner/OwnerTabs";
+import OwnerNav from "@/components/owner/OwnerNav";
 
-// Owner tabs share one session check and one 5 s poll (OwnerProvider), and the tab bar.
+// Owner sections share one session check and one live feed (OwnerProvider), and the navigation.
 export default function OwnerLayout({ children }: { children: ReactNode }) {
   return (
     <OwnerProvider>
-      {children}
-      <OwnerTabs />
+      <div className="lg:ps-60 print:ps-0">{children}</div>
+      <OwnerNav />
     </OwnerProvider>
   );
 }

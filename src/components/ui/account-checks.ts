@@ -2,7 +2,7 @@
 // The server checks everything again (V2_CONTRACT §3); these only give quick,
 // friendly messages before sending.
 
-import type { MsgKey } from "@/lib/i18n";
+import type { MsgKey } from "@/lib/i18n/core";
 import { sanitizePin } from "./pin-logic";
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;

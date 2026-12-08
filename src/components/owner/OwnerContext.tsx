@@ -1,39 +1,21 @@
 "use client";
 
-// Shared state of the owner's tabs (Today, Ledger, Fleet): the session, one
-// 5-second poll of the owner APIs (paused while the tab is hidden), and the
-// ledger's truck filter. Lives in src/app/owner/layout.tsx, so switching tabs
-// keeps the data and the poll running.
+// Shared state of the owner's sections: the session, one 5-second poll of
+// GET /api/owner/feed (paused while the tab is hidden; a 304 when nothing
+// changed) and the ledger's truck filter. Lives in src/app/owner/layout.tsx,
+// so switching sections keeps the data and the poll running.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSession, type MeFull } from "@/components/ui";
-import type { OwnerOverview } from "@/lib/overview";
-import type { OwnerEntry, OwnerTruck } from "@/lib/owner-data";
+import type { OwnerFeed } from "@/lib/owner-feed";
 
 /** How often the owner screen asks the server for new entries. */
 export const POLL_MS = 5000;
 
-/** GET /api/fleet (V2_CONTRACT §3). */
-export interface FleetData {
-  fleet: { id: number; name: string; joinCode: string };
-  drivers: { id: number; name: string; username: string; lang: string; status: "active" | "removed"; truckId: number | null }[];
-  trucks: {
-    id: number;
-    plate: string;
-    name: string | null;
-    mileageKmpl: number;
-    driverId: number | null;
-    openTrip: { id: number; fromCity: string; toCity: string; distanceKm: number; advanceInr: number } | null;
-  }[];
-}
+export type FleetData = OwnerFeed["fleet"];
 
-export interface Feed {
-  trucks: OwnerTruck[];
-  entries: OwnerEntry[];
-  fleet: FleetData;
-  /** Fleet-wide spend today, this week and by category (GET /api/owner/overview). */
-  overview: OwnerOverview;
-  /** Server clock at the last successful refresh (used for "today"). */
+export interface Feed extends OwnerFeed {
+  /** Server clock at the last refresh (used for "today" and "5 min ago"). */
   serverTime: number;
 }
 
@@ -51,11 +33,20 @@ const OwnerContext = createContext<OwnerState | null>(null);
 
 class SignedOut extends Error {}
 
-async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  const res = await fetch(url, { cache: "no-store", signal });
-  if (res.status === 401 || res.status === 403) throw new SignedOut(url);
-  if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
-  return (await res.json()) as T;
+/** The feed, or null when nothing changed since `etag`. */
+async function getFeed(etag: string | null, signal: AbortSignal) {
+  const res = await fetch("/api/owner/feed", {
+    cache: "no-store",
+    signal,
+    headers: etag ? { "If-None-Match": etag } : undefined,
+  });
+  if (res.status === 401 || res.status === 403) throw new SignedOut();
+  if (!res.ok && res.status !== 304) throw new Error(`feed: HTTP ${res.status}`);
+  return {
+    data: res.status === 304 ? null : ((await res.json()) as OwnerFeed),
+    etag: res.headers.get("etag"),
+    serverTime: Number(res.headers.get("x-server-time")) || Date.now(),
+  };
 }
 
 export function OwnerProvider({ children }: { children: ReactNode }) {
@@ -64,19 +55,16 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [truckFilter, setTruckFilter] = useState<number | null>(null);
   const inFlight = useRef<AbortController | null>(null);
+  const etag = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
     const ctrl = new AbortController();
     inFlight.current = ctrl;
     try {
-      const [t, e, f, o] = await Promise.all([
-        getJson<{ trucks: OwnerTruck[]; serverTime: number }>("/api/trucks", ctrl.signal),
-        getJson<{ entries: OwnerEntry[]; serverTime: number }>("/api/entries/list", ctrl.signal),
-        getJson<FleetData>("/api/fleet", ctrl.signal),
-        getJson<OwnerOverview>("/api/owner/overview", ctrl.signal),
-      ]);
-      setFeed({ trucks: t.trucks, entries: e.entries, fleet: f, overview: o, serverTime: e.serverTime });
+      const { data, etag: next, serverTime } = await getFeed(etag.current, ctrl.signal);
+      etag.current = next;
+      setFeed((old) => (data ? { ...data, serverTime } : old && { ...old, serverTime }));
       setFailed(false);
     } catch (err) {
       if (err instanceof SignedOut) signedOut();

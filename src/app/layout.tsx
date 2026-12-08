@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { LANG_COOKIE, parseLang, t } from "@/lib/i18n";
+import { DICTS, LANG_COOKIE, parseLang, t } from "@/lib/i18n";
 import { LangProvider } from "@/lib/i18n/LangProvider";
 import { DEFAULT_LANG, dirFor } from "@/lib/langs";
+import "@fontsource-variable/anek-latin/index.css";
 import "./globals.css";
 
 /** The language picked on this device (cookie set by LangProvider), or null before the first pick. */
@@ -14,7 +15,7 @@ async function cookieLang() {
 export async function generateMetadata(): Promise<Metadata> {
   const lang = (await cookieLang()) ?? "en";
   return {
-    title: t("app.name", lang),
+    title: { default: t("app.name", lang), template: `%s · ${t("app.name", lang)}` },
     description: t("app.tagline", lang),
   };
 }
@@ -34,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // LangProvider updates lang/dir on the client when the user switches language.
     <html lang={lang} dir={dirFor(lang)} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
-        <LangProvider initial={chosen}>{children}</LangProvider>
+        <LangProvider initial={chosen} dict={DICTS[lang]}>{children}</LangProvider>
       </body>
     </html>
   );

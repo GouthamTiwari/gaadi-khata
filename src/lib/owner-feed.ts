@@ -3,7 +3,7 @@
 // the maths is in reports.ts, geo.ts and dashboard.ts.
 
 import { createHash } from "node:crypto";
-import { driverJson, publicFleet, truckJson } from "@/lib/auth/views";
+import { driverJson, truckJson } from "@/lib/auth/views";
 import { DAY_MS, istDayStart } from "@/lib/dashboard";
 import { getDb, type DB } from "@/lib/db";
 import { nearestCity, tripProgress } from "@/lib/geo";
@@ -92,7 +92,7 @@ export function ownerFeed(fleet: Fleet, now: number = Date.now(), db: DB = getDb
     trucks,
     entries: ownerEntries({ fleetId: fleet.id, limit: FEED_ENTRIES }, db),
     fleet: {
-      fleet: publicFleet(fleet, true),
+      fleet: { id: fleet.id, name: fleet.name, joinCode: fleet.join_code },
       drivers: listFleetDrivers(fleet.id, db).map(driverJson),
       trucks: listFleetTruckRows(fleet.id, db).map((t) => ({
         ...truckJson(t, db),

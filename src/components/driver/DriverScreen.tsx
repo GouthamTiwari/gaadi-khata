@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { UnderstandResult } from "@/lib/ai";
 import { finalReplyText, replyText } from "@/lib/confirm-flow";
-import { EmptyState, Icon, Screen, Spinner, Button, TruckTitle, useSession } from "@/components/ui";
+import { Button, EmptyState, Icon, Panel, Screen, Spinner, SwitchRow, TruckTitle, useSession } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
 import DriverSheet, { type InputVia, type LastHeard, type Outcome, type Understanding } from "./DriverSheet";
 import { NOTICE_KEY, cancelErrorKey, coreLang, message, saveErrorKey } from "./labels";
@@ -13,7 +13,6 @@ import {
   isBusy,
   isWaitingForDriver,
   step,
-
   type DialogueContext,
   type DialogueEvent,
   type DialogueState,
@@ -39,15 +38,16 @@ import { questionSpeech } from "@/lib/voice";
 import type { AppLang } from "@/lib/langs";
 import { idleReason, spokenLine } from "./speech";
 import { isEcho } from "./echo";
-
-/** Pause between the app finishing a sentence and the mic opening for the answer. */
-const ECHO_GAP_MS = 350;
+import { useShareLocation } from "./useShareLocation";
 import { type ConfirmStep } from "@/components/driver/ConfirmBar";
 import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
 import TypeInstead from "@/components/driver/TypeInstead";
 
 export type { InputVia };
+
+/** Pause between the app finishing a sentence and the mic opening for the answer. */
+const ECHO_GAP_MS = 350;
 
 /**
  * The one seam for driver input: every finished utterance (spoken, typed, and later the
@@ -138,8 +138,6 @@ export default function DriverScreen() {
   const [typingChoice, setTypingChoice] = useState<boolean | null>(null);
   const [lastHeard, setLastHeard] = useState<LastHeard | null>(null);
   const [understanding, setUnderstanding] = useState<Understanding | null>(null);
-  // null until /api/config answers; false shows the "AI key not set" banner.
-  const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
   // Optional ElevenLabs Scribe: when on, the recorded clip is re-transcribed for mixed-language speech.
   const scribeOn = useRef(false);
   // ElevenLabs speaks (server-side voice): the phone's own voice list does not matter then.
@@ -153,6 +151,8 @@ export default function DriverScreen() {
   const [spoken, setSpoken] = useState<string | null>(null);
   // Dashboard numbers around the mic; re-read whenever the balance info is re-read.
   const overview = useDriverOverview(info);
+  const location = useShareLocation(me?.user.shareLocation, Boolean(me?.trip));
+  const whereNow = location.current;
 
   // Mutable session bits that must not trigger renders. One stable object, so the
   // unmount cleanup and async callbacks always see the latest values.
@@ -211,18 +211,17 @@ export default function DriverScreen() {
     };
   }, []);
 
-  // Optional AI mode: the server only says yes or no, never sends a key.
+  // Which optional voice features are on: the server only says yes or no, never sends a key.
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/config", { signal: controller.signal, cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { aiEnabled?: unknown; sttProvider?: unknown; ttsProvider?: unknown } | null) => {
+      .then((data: { sttProvider?: unknown; ttsProvider?: unknown } | null) => {
         setNaturalVoice(data?.ttsProvider === "elevenlabs");
-        if (typeof data?.aiEnabled === "boolean") setAiEnabled(data.aiEnabled);
         scribeOn.current = data?.sttProvider === "elevenlabs";
       })
       .catch(() => {
-        // Unknown is fine: the parser works either way, there is just no banner.
+        // Unknown is fine: the browser's own voice and ears are used.
       });
     return () => controller.abort();
   }, []);
@@ -505,6 +504,11 @@ export default function DriverScreen() {
       form.append("transcript", e.transcript);
       form.append("truckId", String(driver.truck.id));
       form.append("tripId", String(driver.trip.id));
+      const where = whereNow();
+      if (where) {
+        form.append("lat", String(where.lat));
+        form.append("lng", String(where.lng));
+      }
       const clip = clipToSend(e.audio);
       if (clip) form.append("audio", clip, clipFileName(clip.type));
 
@@ -552,7 +556,7 @@ export default function DriverScreen() {
       void loadInfo(driver.truck.id);
       if (op === s.opSeq) dispatch({ type: "save_done", count: e.entries.length });
     },
-    [dispatch, loadInfo],
+    [dispatch, loadInfo, whereNow],
   );
 
   const cancelSaved = useCallback(
@@ -866,7 +870,7 @@ export default function DriverScreen() {
     <Screen className="overflow-x-hidden">
       <header className="flex items-start justify-between gap-3 pt-1">
         <div className="min-w-0">
-          <p className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle">{me.user.name}</p>
+          <p className="text-callout text-gk-subtle">{me.user.name}</p>
           <h1 className="mt-0.5 min-w-0">
             <TruckTitle name={overview?.truck?.name ?? me.truck.name} plate={me.truck.plate} size="lg" />
           </h1>
@@ -929,15 +933,26 @@ export default function DriverScreen() {
           disabled={(busy && !answerListening) || understandingLoading || working}
           prominent={voiceBlocked}
         />
-        {aiEnabled === false && (
-          <p className="flex items-center gap-1.5 text-caption text-gk-muted">
-            <Icon name="sparkle" size={14} />
-            {t("key.aiOff")}
-          </p>
-        )}
       </footer>
 
       <DriverDetails data={overview} />
+
+      <Panel aria-label={t("loc.title")} className="mt-3">
+        <SwitchRow
+          icon="pin"
+          label={t("loc.title")}
+          hint={t("loc.hint")}
+          checked={location.sharing}
+          disabled={location.busy}
+          onChange={(on) => void location.setSharing(on)}
+        />
+        {me.fleet.isSample && <p className="mt-2 text-caption text-gk-yellow">{t("loc.sample")}</p>}
+        {location.problem && (
+          <p role="alert" className="mt-2 text-caption text-gk-yellow">
+            {t(location.problem === "blocked" ? "loc.blocked" : "loc.failed")}
+          </p>
+        )}
+      </Panel>
 
       <DriverSheet
         open={sheetOpen}

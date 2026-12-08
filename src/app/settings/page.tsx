@@ -1,6 +1,7 @@
 "use client";
 
-// Settings: who is signed in, the language (saved on this phone and to the account), sign out.
+// Settings: who is signed in, the language (saved on this phone and to the
+// account), which optional voice features are on, the sample fleet's reset, sign out.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,6 +19,8 @@ export default function SettingsPage() {
   const [me, setMe] = useState<MeResponse | null | undefined>(undefined);
   const [note, setNote] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  // Which optional, key-based features the server has on. Never the keys themselves.
+  const [config, setConfig] = useState<{ aiEnabled: boolean; ttsProvider: string } | null>(null);
 
   useEffect(() => {
     api<MeResponse>("/api/me").then((res) => {
@@ -25,6 +28,7 @@ export default function SettingsPage() {
       if (data) adoptLang(data.user.lang);
       setMe(data);
     });
+    void api<{ aiEnabled: boolean; ttsProvider: string }>("/api/config").then((res) => setConfig(res.data));
   }, [adoptLang]);
 
   async function pick(code: AppLang) {
@@ -42,12 +46,14 @@ export default function SettingsPage() {
   }
 
   const back = me ? homeFor(me.user.role) : "/";
+  const owner = me?.user.role === "owner";
   return (
-    <Screen className={`gap-6 ${me?.user.role === "owner" ? "pb-[calc(env(safe-area-inset-bottom)+96px)]" : ""}`}>
+    <div className={owner ? "lg:ps-60" : ""}>
+    <Screen className={`gap-6 lg:max-w-2xl lg:pt-6 ${owner ? "pb-[calc(env(safe-area-inset-bottom)+96px)]" : ""}`}>
       <NavBar
         title={t("settings.title")}
         leading={
-          <ButtonLink href={back} variant="plain" size="md" icon="chevron-back">
+          <ButtonLink href={back} variant="plain" size="md" icon="chevron-back" className={owner ? "lg:hidden" : ""}>
             {t("common.back")}
           </ButtonLink>
         }
@@ -85,12 +91,57 @@ export default function SettingsPage() {
         </p>
       )}
 
+      {config && (
+        <ListGroup header={t("settings.voice")}>
+          <ListRow icon="speaker" label={t("settings.naturalVoice")} value={t(config.ttsProvider === "elevenlabs" ? "settings.on" : "key.notSet")} />
+          <ListRow icon="sparkle" label={t("settings.ai")} value={t(config.aiEnabled ? "settings.on" : "key.notSet")} />
+        </ListGroup>
+      )}
+
+      {owner && me?.fleet.isSample && <SampleReset />}
+
       {me && (
         <Button variant="destructive" icon="logout" fullWidth loading={leaving} onClick={signOut}>
           {t("settings.signOut")}
         </Button>
       )}
-      {me?.user.role === "owner" && <OwnerTabs />}
+      {owner && <OwnerTabs fleetName={me?.fleet.name} />}
     </Screen>
+    </div>
+  );
+}
+
+/** The public sample fleet only: put its data back, after a second tap. */
+function SampleReset() {
+  const { t } = useLang();
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function reset() {
+    setBusy(true);
+    setFailed(false);
+    const res = await api("/api/owner/sample-reset", "POST");
+    setBusy(false);
+    if (res.ok) router.push("/owner");
+    else setFailed(true);
+  }
+
+  return (
+    <ListGroup header={t("sample.name")} footer={failed ? t("err.server") : t("sample.resetHint")}>
+      {asking ? (
+        <li className="grid grid-cols-2 gap-2 p-3">
+          <Button variant="secondary" size="md" onClick={() => setAsking(false)} disabled={busy}>
+            {t("common.cancel")}
+          </Button>
+          <Button variant="destructive" size="md" loading={busy} onClick={() => void reset()}>
+            {t("common.yes")}
+          </Button>
+        </li>
+      ) : (
+        <ListRow icon="refresh" label={t("sample.reset")} onClick={() => setAsking(true)} />
+      )}
+    </ListGroup>
   );
 }

@@ -78,7 +78,7 @@ export function DriverTopStrip({
       )}
 
       <div>
-        <p className="text-caption font-semibold uppercase tracking-[0.06em] text-gk-subtle" data-testid="driver-balance-label">
+        <p className="text-callout text-gk-subtle" data-testid="driver-balance-label">
           {t(owed ? "cash.ownerOwesYou" : "driver.balance")}
         </p>
         <p

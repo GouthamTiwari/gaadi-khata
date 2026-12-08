@@ -163,6 +163,25 @@ const PATHS = {
       <path d="M3.5 20c.8-3.6 3.3-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.3M16 17.5h5.5" />
     </>
   ),
+  map: <path d="M9 5.2L3.5 7.4v12.2L9 17.4l6 2.2 5.5-2.2V5.2L15 7.4 9 5.2zM9 5.2v12.2M15 7.4v12.2" />,
+  pin: (
+    <>
+      <path d="M12 21s6.5-5.8 6.5-11a6.5 6.5 0 1 0-13 0c0 5.2 6.5 11 6.5 11z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
+  chart: <path d="M4 20h16M7 16.5v-5M12 16.5V6.5M17 16.5v-8" />,
+  download: <path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 19.5h14" />,
+  printer: (
+    <>
+      <path d="M7.5 8V4h9v4M7.5 17H5a1 1 0 0 1-1-1V9.5A1.5 1.5 0 0 1 5.5 8h13A1.5 1.5 0 0 1 20 9.5V16a1 1 0 0 1-1 1h-2.5" />
+      <path d="M7.5 14h9v6h-9z" />
+    </>
+  ),
+  paper: <path d="M7 3.5h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM13.5 3.5V8H18M9 12.5h6M9 16h4" />,
+  refresh: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15" />,
+  "trend-up": <path d="M4 16.5l5.5-5.5 3.5 3.5 7-7M15 7.5h5v5" />,
+  "trend-down": <path d="M4 7.5L9.5 13 13 9.5l7 7M15 16.5h5v-5" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

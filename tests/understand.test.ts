@@ -10,7 +10,7 @@ import { GET as getConfig } from "@/app/api/config/route";
 import { MAX_TEXT_LENGTH, POST } from "@/app/api/understand/route";
 import EntryCard, { EntryCardList, isLowConfidence } from "@/components/driver/EntryCard";
 import { CATEGORY_ICON, categoryKey, paymentKey } from "@/components/driver/labels";
-import { t as translate } from "@/lib/i18n";
+import { DICTS, t as translate, type Dict } from "@/lib/i18n";
 import { LangProvider } from "@/lib/i18n/LangProvider";
 import { AI_ONLY_CONFIDENCE, aiEnabled, understand, type UnderstandResult } from "@/lib/ai";
 import { DEFAULT_MODEL_ID, DEFAULT_REGION, readBedrockConfig } from "@/lib/ai/bedrock";
@@ -563,9 +563,9 @@ describe("validateExtraction / extractJson", () => {
 describe("EntryCard", () => {
   // Rendered in English (the provider's language); every label comes from the dictionary.
   const render = (el: Parameters<typeof renderToStaticMarkup>[0]) =>
-    renderToStaticMarkup(createElement(EnglishProvider, { initial: "en" }, el));
+    renderToStaticMarkup(createElement(EnglishProvider, { initial: "en", dict: DICTS.en }, el));
   // children arrive as createElement's third argument (react/no-children-prop), so make them optional here.
-  const EnglishProvider = LangProvider as (props: { initial: "en"; children?: ReactNode }) => ReactNode;
+  const EnglishProvider = LangProvider as (props: { initial: "en"; dict: Dict; children?: ReactNode }) => ReactNode;
 
   it("has an icon and a translated label for every category and payment mode", () => {
     for (const c of CATEGORIES) {

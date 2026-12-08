@@ -18,6 +18,7 @@
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@fontsource-variable/anek-latin": "^5.3.1",
     "ajv": "^8.20.0",
     "better-sqlite3": "^13.2.0",
     "leaflet": "^1.9.4",

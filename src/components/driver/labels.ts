@@ -3,7 +3,7 @@
 
 import type { IconName } from "@/components/ui/Icon";
 import type { Chip } from "@/lib/dialogue";
-import type { Translate, MsgKey } from "@/lib/i18n";
+import type { Translate, MsgKey } from "@/lib/i18n/core";
 import { en } from "@/lib/i18n/dict/en";
 import type { AppLang } from "@/lib/langs";
 import { formatInr } from "@/lib/money";

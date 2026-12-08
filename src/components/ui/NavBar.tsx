@@ -1,4 +1,4 @@
-// iOS-style header: an optional small bar (back + trailing action) above a large title.
+// Page header: an optional back button above a title, with actions beside the title.
 
 import type { ReactNode } from "react";
 
@@ -8,19 +8,22 @@ export interface NavBarProps {
   leading?: ReactNode;
   trailing?: ReactNode;
   subtitle?: ReactNode;
+  /** Wider controls (a period switch, a print button): under the title on phones, beside it on laptops. */
+  controls?: ReactNode;
 }
 
-export function NavBar({ title, leading, trailing, subtitle }: NavBarProps) {
+export function NavBar({ title, leading, trailing, subtitle, controls }: NavBarProps) {
   return (
-    <header className="flex flex-col gap-1 pt-2 pb-4">
-      {(leading || trailing) && (
-        <div className="-mx-2 flex min-h-12 items-center justify-between">
-          <div>{leading}</div>
-          <div>{trailing}</div>
+    <header className="flex flex-col gap-1 pt-2 pb-2">
+      {leading && <div className="-mx-2 flex min-h-12 items-center">{leading}</div>}
+      <div className="flex min-h-12 flex-wrap items-start gap-x-4 gap-y-3 md:items-center">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-title font-semibold tracking-tight text-gk-text lg:text-large-title">{title}</h1>
+          {subtitle && <p className="text-callout text-gk-subtle">{subtitle}</p>}
         </div>
-      )}
-      <h1 className="text-large-title font-semibold text-gk-text">{title}</h1>
-      {subtitle && <p className="text-callout text-gk-subtle">{subtitle}</p>}
+        {trailing && <div className="flex shrink-0 items-center gap-2 max-md:-me-2">{trailing}</div>}
+        {controls && <div className="max-md:w-full">{controls}</div>}
+      </div>
     </header>
   );
 }

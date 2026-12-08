@@ -5,8 +5,10 @@
 // Cancelled rows stay visible, struck through (audit trail).
 
 import { useEffect, useRef, useState } from "react";
-import { Chip, EmptyState, Icon, StatusPill } from "@/components/ui";
+import { Chip, clockTime, EmptyState, Icon, StatusPill } from "@/components/ui";
 import { CATEGORY_ICON, categoryKey, flagKey, paymentKey } from "@/components/driver/labels";
+import { istDayStart, spendTotal } from "@/lib/dashboard";
+import { mapsUrl } from "@/lib/geo";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
@@ -18,14 +20,22 @@ export default function LedgerView() {
   const { t } = useLang();
   const { truckFilter, setTruckFilter } = useOwner();
   const audio = useAudioPlayer();
+  const [onlyFlagged, setOnlyFlagged] = useState(false);
   return (
     <OwnerFrame title={t("tab.ledger")}>
       {(feed) => {
-        const shown = feed.entries.filter((e) => truckFilter === null || e.truck_id === truckFilter);
+        const shown = feed.entries.filter(
+          (e) =>
+            (truckFilter === null || e.truck_id === truckFilter) &&
+            (!onlyFlagged || (e.status === "confirmed" && e.flags.length > 0)),
+        );
         return (
           <>
-            {feed.trucks.length > 1 && (
-              <div role="group" aria-label={t("ledger.truck")} className="-mt-2 flex flex-wrap gap-2">
+            {feed.trucks.length > 0 && (
+              <div role="group" aria-label={t("ledger.truck")} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>*]:shrink-0">
+                <Chip icon="flag" selected={onlyFlagged} onClick={() => setOnlyFlagged((v) => !v)}>
+                  {t("dash.toCheck")}
+                </Chip>
                 <Chip selected={truckFilter === null} onClick={() => setTruckFilter(null)}>
                   {t("ledger.allTrucks")}
                 </Chip>
@@ -37,13 +47,15 @@ export default function LedgerView() {
               </div>
             )}
             {shown.length === 0 ? (
-              <EmptyState icon="list" title={t("empty.noEntries")} hint={t("empty.noEntriesHint")} />
+              onlyFlagged ? (
+                <EmptyState icon="check" title={t("flag.none")} />
+              ) : (
+                <EmptyState icon="list" title={t("empty.noEntries")} hint={t("empty.noEntriesHint")} />
+              )
             ) : (
-              <ul className="overflow-hidden rounded-gk-card bg-gk-surface">
-                {shown.map((e) => (
-                  <LedgerRow key={e.id} entry={e} nowMs={feed.serverTime} audio={audio} />
-                ))}
-              </ul>
+              byDay(shown).map(({ day, rows }) => (
+                <DaySection key={day} day={day} rows={rows} audio={audio} clips={shown.some((e) => e.audio_url !== null)} />
+              ))
             )}
           </>
         );
@@ -52,18 +64,49 @@ export default function LedgerView() {
   );
 }
 
-function useWhen() {
-  const { lang } = useLang();
-  const locale = langInfo(lang).bcp47;
-  // Times are always India time, whatever the viewer's laptop is set to.
-  const time = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
-  const day = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
-  return (ms: number, nowMs: number) => (day.format(ms) === day.format(nowMs) ? time.format(ms) : `${day.format(ms)}, ${time.format(ms)}`);
+/** Entries (newest first) grouped by India day. */
+function byDay(entries: OwnerEntry[]): { day: number; rows: OwnerEntry[] }[] {
+  const days: { day: number; rows: OwnerEntry[] }[] = [];
+  for (const e of entries) {
+    const day = istDayStart(e.created_at);
+    const last = days.at(-1);
+    if (last?.day === day) last.rows.push(e);
+    else days.push({ day, rows: [e] });
+  }
+  return days;
 }
 
-function LedgerRow({ entry, nowMs, audio }: { entry: OwnerEntry; nowMs: number; audio: AudioPlayer }) {
-  const { t } = useLang();
-  const when = useWhen();
+interface DaySectionProps {
+  day: number;
+  rows: OwnerEntry[];
+  audio: AudioPlayer;
+  /** Some entry in the list has a voice clip: every row then keeps room for ▶, so amounts line up. */
+  clips: boolean;
+}
+
+/** One day: its date and spend total, then its entries. */
+function DaySection({ day, rows, audio, clips }: DaySectionProps) {
+  const { lang } = useLang();
+  const date = new Intl.DateTimeFormat(langInfo(lang).bcp47, { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "long" });
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="flex items-baseline justify-between gap-3 px-1 text-callout">
+        <span className="font-semibold">{date.format(day)}</span>
+        <span className="tabular-nums text-gk-subtle">{formatInr(spendTotal(rows))}</span>
+      </h2>
+      <ul className="overflow-hidden rounded-[20px] border border-gk-text/[0.08] bg-gk-surface">
+        {rows.map((e) => (
+          <LedgerRow key={e.id} entry={e} audio={audio} clips={clips} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function LedgerRow({ entry, audio, clips }: { entry: OwnerEntry; audio: AudioPlayer; clips: boolean }) {
+  const { t, lang } = useLang();
+  const time = clockTime(entry.created_at, langInfo(lang).bcp47);
+  const position = entry.lat !== null && entry.lng !== null ? { lat: entry.lat, lng: entry.lng } : null;
   const [open, setOpen] = useState(false);
   const cancelled = entry.status === "cancelled";
   const flagged = !cancelled && entry.flags.length > 0;
@@ -77,7 +120,7 @@ function LedgerRow({ entry, nowMs, audio }: { entry: OwnerEntry; nowMs: number; 
 
   return (
     <li className="group border-b border-gk-muted/30 last:border-b-0">
-      <div className="flex items-center gap-3 ps-4 pe-2">
+      <div className={`flex items-center gap-3 ps-4 ${clips ? "pe-2" : "pe-4"}`}>
         <button
           type="button"
           aria-expanded={open}
@@ -89,34 +132,48 @@ function LedgerRow({ entry, nowMs, audio }: { entry: OwnerEntry; nowMs: number; 
               flagged ? "bg-gk-red/15 text-gk-red" : "bg-gk-raised text-gk-text"
             }`}
           >
-            <Icon name={CATEGORY_ICON[entry.category] ?? "receipt"} size={22} />
+            <Icon name={CATEGORY_ICON[entry.category] ?? "receipt"} size={21} />
           </span>
-          <span className="min-w-0 flex-1">
-            <span
-              className={`block text-body font-semibold tabular-nums ${cancelled ? "text-gk-subtle line-through" : "text-gk-text"}`}
-            >
-              {formatInr(entry.amount_inr)}
-            </span>
+          <span className="min-w-0 flex-1 lg:flex-[1.4]">
+            <span className="block truncate text-callout font-medium">{t(categoryKey(entry.category))}</span>
             <span className="block truncate text-caption text-gk-subtle">
-              <bdi>{entry.truck_name ?? entry.truck_plate}</bdi> · {when(entry.created_at, nowMs)}
+              <bdi>{entry.truck_name ?? entry.truck_plate}</bdi> · {time}
             </span>
           </span>
-          {cancelled ? (
-            <StatusPill tone="neutral">{t("status.cancelled")}</StatusPill>
-          ) : flagged ? (
-            <StatusPill tone="flag">{t("status.check")}</StatusPill>
-          ) : (
-            <StatusPill tone="saved" className="max-[380px]:hidden">
-              {t("status.saved")}
-            </StatusPill>
-          )}
+          {/* Laptops have room for the facts a phone shows after a tap. */}
+          <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{entry.driver_name}</span>
+          <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{t(paymentKey(entry.payment_mode))}</span>
+          <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{entry.place}</span>
+          <span className="flex shrink-0 justify-end empty:hidden lg:w-32 lg:empty:flex">
+            {cancelled ? (
+              <StatusPill tone="neutral">{t("status.cancelled")}</StatusPill>
+            ) : flagged ? (
+              <>
+                <StatusPill tone="flag" className="max-sm:hidden">
+                  {t("status.check")}
+                </StatusPill>
+                <Icon name="flag" size={18} label={t("status.check")} className="text-gk-red sm:hidden" />
+              </>
+            ) : null}
+          </span>
+          <span
+            className={`shrink-0 text-end text-body font-semibold tabular-nums lg:w-28 ${cancelled ? "text-gk-subtle line-through" : "text-gk-text"}`}
+          >
+            {formatInr(entry.amount_inr)}
+          </span>
         </button>
-        {/* Hidden when there is no clip (seed rows, Android, tiny clips). */}
-        {entry.audio_url ? <PlayButton entry={entry} audio={audio} /> : <span aria-hidden className="size-12 shrink-0" />}
+        {entry.audio_url ? <PlayButton entry={entry} audio={audio} /> : clips && <span aria-hidden className="size-12 shrink-0" />}
       </div>
       {open && (
         <div className="flex flex-col gap-2 pb-4 pe-4 ps-[4.25rem] motion-safe:animate-gk-fade-in">
           <p className="text-callout text-gk-subtle">{details.join(" · ")}</p>
+          {entry.transcript && <p className="text-callout text-gk-text">“{entry.transcript}”</p>}
+          {position && (
+            <a href={mapsUrl(position)} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-1.5 self-start text-callout text-gk-sky hover:underline">
+              <Icon name="pin" size={16} />
+              {t("map.open")}
+            </a>
+          )}
           {flagged && (
             <ul className="flex flex-col gap-1.5">
               {entry.flags.map((f) => {

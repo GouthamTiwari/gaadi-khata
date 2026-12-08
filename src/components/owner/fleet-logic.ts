@@ -1,7 +1,7 @@
 // Pure helpers for the Fleet tab's forms (tested in tests/ui-screens.test.ts).
 // The server checks everything again; these only give a quick, friendly answer.
 
-import type { MsgKey } from "@/lib/i18n";
+import type { MsgKey } from "@/lib/i18n/core";
 
 /** "3.5" / "3,5" → 3.5; outside 0.5–30 km per litre (the server's range) → null. */
 export function parseMileage(text: string): number | null {

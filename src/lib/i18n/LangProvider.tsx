@@ -13,9 +13,23 @@
 // wins over the account's: a judge who picks English and taps "Driver Raju"
 // (a Telugu account) keeps English.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_LANG, dirFor, type AppLang } from "@/lib/langs";
-import { LANG_COOKIE, LANG_STORAGE_KEY, parseLang, translator, type Translate } from "./index";
+import { LANG_COOKIE, LANG_STORAGE_KEY, parseLang, translatorFor, type Dict, type Translate } from "./core";
+
+/** Each language is its own small download, fetched only when someone picks it. */
+const LOAD: Record<AppLang, () => Promise<Dict>> = {
+  hi: () => import("./dict/hi").then((m) => m.hi),
+  bn: () => import("./dict/bn").then((m) => m.bn),
+  mr: () => import("./dict/mr").then((m) => m.mr),
+  te: () => import("./dict/te").then((m) => m.te),
+  ta: () => import("./dict/ta").then((m) => m.ta),
+  gu: () => import("./dict/gu").then((m) => m.gu),
+  ur: () => import("./dict/ur").then((m) => m.ur),
+  kn: () => import("./dict/kn").then((m) => m.kn),
+  ml: () => import("./dict/ml").then((m) => m.ml),
+  en: () => import("./dict/en").then((m) => m.en),
+};
 
 export interface LangState {
   lang: AppLang;
@@ -32,7 +46,7 @@ const fallback: LangState = {
   lang: DEFAULT_LANG,
   chosen: false,
   dir: dirFor(DEFAULT_LANG),
-  t: translator(DEFAULT_LANG),
+  t: translatorFor({}),
   setLang: () => {},
   adoptLang: () => {},
 };
@@ -65,28 +79,41 @@ function applyToDocument(lang: AppLang) {
   root.dir = dirFor(lang);
 }
 
-export function LangProvider({ initial, children }: { initial: AppLang | null; children: React.ReactNode }) {
-  const [lang, setLangState] = useState<AppLang>(initial ?? DEFAULT_LANG);
+interface LangProviderProps {
+  initial: AppLang | null;
+  /** The texts of `initial` (or the default language), sent with the page by the server layout. */
+  dict: Dict;
+  children: React.ReactNode;
+}
+
+export function LangProvider({ initial, dict, children }: LangProviderProps) {
+  // Language and texts change together, so a screen never mixes two languages.
+  const [{ lang, texts }, setCurrent] = useState<{ lang: AppLang; texts: Dict }>({ lang: initial ?? DEFAULT_LANG, texts: dict });
+  const newest = useRef(0);
   const [chosen, setChosen] = useState(initial !== null);
+
+  const setLang = useCallback((next: AppLang) => {
+    const request = ++newest.current;
+    persistLang(next);
+    setChosen(true);
+    LOAD[next]()
+      .then((loaded) => {
+        if (request !== newest.current) return; // another language was picked meanwhile
+        applyToDocument(next);
+        setCurrent({ lang: next, texts: loaded });
+      })
+      .catch(() => {
+        // No network: the choice is saved and the next page load shows it.
+      });
+  }, []);
 
   // No cookie: fall back to localStorage after mount (it does not exist on the server).
   useEffect(() => {
     if (initial !== null) return;
     const stored = readStoredLang();
-    if (!stored) return;
-    persistLang(stored); // restore the cookie for the next server render
-    applyToDocument(stored);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only storage
-    setLangState(stored);
-    setChosen(true);
-  }, [initial]);
-
-  const setLang = useCallback((next: AppLang) => {
-    persistLang(next);
-    applyToDocument(next);
-    setLangState(next);
-    setChosen(true);
-  }, []);
+    if (stored) setLang(stored);
+  }, [initial, setLang]);
 
   const adoptLang = useCallback(
     (account: unknown) => {
@@ -97,8 +124,8 @@ export function LangProvider({ initial, children }: { initial: AppLang | null; c
   );
 
   const value = useMemo<LangState>(
-    () => ({ lang, chosen, dir: dirFor(lang), t: translator(lang), setLang, adoptLang }),
-    [lang, chosen, setLang, adoptLang],
+    () => ({ lang, chosen, dir: dirFor(lang), t: translatorFor(texts), setLang, adoptLang }),
+    [lang, texts, chosen, setLang, adoptLang],
   );
 
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>;

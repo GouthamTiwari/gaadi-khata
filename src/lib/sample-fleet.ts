@@ -96,7 +96,7 @@ function tripLines(start: number, days: number, km: number, plan: Plan, from: st
     const l = i === 0 ? Math.ceil(litres / fills) : litres - Math.ceil(litres / fills);
     const amount = l * DIESEL_INR;
     const mode: PaymentMode = rnd() < 0.55 ? "card" : "upi";
-    const place = i === 0 ? from : to;
+    const place = i === 0 ? from : undefined;
     lines.push({ at: at(0.06 + i * 0.5), category: "diesel", amount, mode, litres: l, place, said: `${l} litre diesel ${amount} ${mode === "card" ? "card" : "UPI"}` });
   }
 

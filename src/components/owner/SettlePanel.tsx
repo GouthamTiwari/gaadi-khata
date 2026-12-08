@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, FieldError, Icon, TextField } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
-import type { Translate } from "@/lib/i18n";
+import type { Translate } from "@/lib/i18n/core";
 import { cashStanding, formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
 import { computeSettlement, parseFreightInput, type Settlement } from "@/lib/settle";
