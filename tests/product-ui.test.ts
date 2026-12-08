@@ -22,6 +22,13 @@ describe("English counts", () => {
   });
 });
 
+describe("amounts in Urdu", () => {
+  it("are kept left-to-right inside the sentence, and only there", () => {
+    expect(t("settle.ownerPays", "ur", { amount: "₹500" })).toContain("⁦₹500⁩");
+    expect(t("settle.ownerPays", "hi", { amount: "₹500" })).not.toContain("⁦");
+  });
+});
+
 describe("where a truck is", () => {
   const last = { lat: 18.1, lng: 78.2, accuracyM: 10, speedKmph: 40, at: 0 };
   it("names the town, the distance, or says why not", () => {

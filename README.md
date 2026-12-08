@@ -5,11 +5,13 @@ Truck drivers in India already report every rupee they spend as voice notes. Gaa
 - **Driver speaks a spend** ("bara hazar, 80 liters petrol, PhonePe se") and sees it as an entry card: category, amount in Indian format (₹12,000), litres, place, payment mode.
 - **The app reads it back by voice** in the driver's own language and script, and saves only after "haan" / "avunu" / "ok" or a tap on ✓. Nothing is saved without a yes. When something is unclear it asks back ("12,000 or 12,500?").
 - **The owner sees every truck live:** spend today and this week, trip balances, a ledger with the driver's original voice clip, and flags for padded diesel, repeated tolls and very large spends.
+- **Reports that answer "did this truck earn?":** freight, spends and earning over 7, 30 or 90 days, cost per km and real km per litre per truck, every closed trip with a printable trip sheet, and Excel downloads.
+- **Trucks on a map**, only when the driver turns on location himself, and **reminders** before insurance, fitness, permit or PUC runs out.
 - **Fleets with a join code:** the owner creates a fleet and gets a code, drivers join with it, the owner adds trucks, assigns them, starts and settles trips, and removes a driver in one tap.
 - **Ten languages:** हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, മലയാളം and English. The whole screen and the voice use the language the user picks.
 
 Demo video (2:54): https://github.com/GouthamTiwari/gaadi-khata/blob/main/docs/demo/GaadiKhata_Demo.mp4
-Live link: https://gaadi-khata-production.up.railway.app (tap **Try the demo**)
+Live link: https://gaadi-khata-production.up.railway.app (pick a language, then tap **Owner Ramesh** under "Look around a sample fleet")
 
 ## Quick start
 
@@ -19,12 +21,12 @@ You need Docker (with Compose). No `.env` file and no keys.
 docker compose up --build
 ```
 
-Open http://localhost:3000, pick a language, and tap **Try the demo**:
+Open http://localhost:3000, pick a language, and choose one under **Look around a sample fleet**:
 
 - **Owner Ramesh**: the fleet owner (Ramesh Transport, join code `DEMO42`)
 - **Driver Raju** (Telugu) or **Driver Suresh** (Hindi): a driver with a truck and an open trip
 
-Demo sign-ins without the buttons: `ramesh` / PIN `1234`, `raju` / `1111`, `suresh` / `2222`.
+Sample sign-ins without the buttons: `ramesh` / PIN `1234`, `raju` / `1111`, `suresh` / `2222`.
 
 Voice input works in **Chrome** (Edge may work) on `http://localhost` or an `https://` address (browsers only give the microphone to secure pages). Firefox has no voice input and Safari's support is partial, so there use **Type instead**: the whole flow works by typing.
 
@@ -36,7 +38,7 @@ To run without Docker (Node 22.12 or newer): `npm ci`, then `npm run dev`.
 
 ### Driver (phone first)
 
-1. Sign in (or **Try the demo → Driver**). The screen shows the truck, the trip, the cash in hand and today's spends.
+1. Sign in (or open the sample fleet as a driver). The screen shows the truck, the trip, the cash in hand and today's spends.
 2. **Hold the big mic button and speak**, then let go. Or tap once to start and once to stop.
 3. Say a spend, for example *"Nagpur cross kiya, 120 litre diesel bhara 11,400 diya UPI se"*.
 4. A card appears (Diesel, ₹11,400, 120 litre, Nagpur, UPI) and the app reads it back: *"डीज़ल, ग्यारह हज़ार चार सौ रुपये, यूपीआई, नागपुर। ठीक है?"*
@@ -55,16 +57,24 @@ More things you can say (mixing languages is fine):
 
 ### Owner (laptop or phone)
 
-Four tabs: **Today**, **Ledger**, **Fleet**, **Settings**.
+Five sections (a sidebar on a laptop, tabs on a phone): **Today**, **Map**, **Ledger**, **Reports**, **Fleet**.
 
-- **Today:** spend today and this week, open trips, entries to check, a 7-day chart, spend by category, one card per truck (driver, route, cash with the driver, today's spend, flags) and a live activity feed. **Today's account** speaks a short summary of the day.
-- **Ledger:** every entry with time, truck, driver, category, amount, payment mode, **▶** to play the driver's original voice note, and its status. Cancelled entries stay visible; nothing is ever deleted.
+- **Today:** spend today and in the last 7 days, cash with drivers, what needs attention (flagged entries, papers about to expire), a 7-day chart, one card per truck and the latest entries. **Today's account** speaks a short summary of the day.
+- **Map:** where each truck on a trip is, the route so far, the nearest town and how much of the way is done. A truck appears only after its driver turns on **Share my location**.
+- **Reports:** see [How reports count](#how-reports-count).
+- **Ledger:** the newest 300 entries by day with time, truck, driver, category, amount, payment mode, **▶** to play the driver's original voice note, and its status. The Excel file in Reports has every entry of the period. Cancelled entries stay visible; nothing is ever deleted.
 - **Flags with reasons:** diesel litres above trip distance ÷ the truck's mileage (142 L allowed for 500 km at 3.5 km/l), the same toll twice within 10 minutes on one truck, and any single spend above ₹20,000.
-- **Fleet:** the join code to share with drivers, drivers (remove one in one tap; their past entries stay), trucks (add, name, assign to any driver), start a trip (from, to, distance, advance) and **Settle trip** (advance, spends, freight, who owes whom; a settled trip is read-only).
+- **Fleet:** the join code to share with drivers, drivers (remove one in one tap; their past entries stay), a new PIN for a driver who forgot his, trucks (add, name, assign to any driver, paper expiry dates), start a trip (from, to, distance, advance) and **Settle trip** (advance, spends, freight, who owes whom; a settled trip is read-only).
 
-The owner screens refresh every 5 seconds.
+The owner screens refresh every 5 seconds with one small request; when nothing changed the server answers with an empty "304".
 
-Seed data: owner Ramesh Transport; truck TS08 UA 4521 (driver Raju, Hyderabad → Nagpur, 500 km, 3.5 km/l) and truck AP39 TB 7788 (driver Suresh, Nizamabad → Vijayawada, 420 km, 3.0 km/l), each with a ₹10,000 advance. All fictional.
+#### How reports count
+
+- **Freight, spends, earning, the chart and categories go by date:** what was recorded in the period. Freight typed in when a trip is settled counts on the day it was closed. Earning = freight − spends.
+- **Trips, cost per km and km per litre go by trip:** only trips closed in the period, each with all its entries, so a half-finished trip never looks cheap. Km per litre uses only trips where the litres of every diesel fill were said.
+- **What stands out** lists plain facts by fixed rules: trips that lost money, a truck more than 10 % under its own mileage, a truck at least 15 % above the fleet's cost per km, spends 10 % up or down on the period before, and the biggest category. No AI is involved.
+
+Seed data: owner Ramesh Transport; truck TS08 UA 4521 (driver Raju, Hyderabad → Nagpur, 500 km, 3.5 km/l) and truck AP39 TB 7788 (driver Suresh, Nizamabad → Vijayawada, 420 km, 3.0 km/l), each with a ₹10,000 advance. When the server starts it also gives this sample fleet two more trucks and about 13 weeks of past trips, so reports and the map have something to show. All fictional, including the two trucks' positions. The sample owner can put it back to fresh data in Settings → **Reset sample data**; other fleets are never touched.
 
 ## No-key mode and optional keys
 
@@ -108,11 +118,12 @@ graph TD
     ENT["POST /api/entries, PATCH cancel"]
     DB[("SQLite in a Docker volume")]
     AUD[("Audio clips in the volume")]
-    OWNAPI["Fleet, trucks, ledger, summary, settle, audio"]
+    LOC["POST /api/driver/location, only if he shares it"]
+    OWNAPI["One live feed, reports, trip sheets, fleet, settle, audio"]
   end
 
   subgraph OWNER["Owner screen in the browser"]
-    OWN["Today, Ledger, Fleet, Settings"]
+    OWN["Today, Map, Ledger, Reports, Fleet"]
   end
 
   MIC --> STT
@@ -129,6 +140,8 @@ graph TD
   REC -->|"clip"| ENT
   ENT --> DB
   ENT --> AUD
+  SHEET -.->|"position, if shared"| LOC
+  LOC --> DB
   DB --> OWNAPI
   AUD --> OWNAPI
   OWNAPI --> OWN
@@ -139,12 +152,13 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 
 ### Project layout
 
-- `src/app/` pages (welcome and sign-in `/`, `/driver`, `/owner`, `/owner/ledger`, `/owner/fleet`, `/settings`) and API routes (`src/app/api/`)
+- `src/app/` pages (welcome and sign-in `/`, `/driver`, `/owner`, `/owner/map`, `/owner/ledger`, `/owner/reports`, `/owner/fleet`, `/settings`) and API routes (`src/app/api/`)
 - `src/components/ui/` the design system (buttons, sheets, PIN field, charts, icons)
 - `src/components/driver/`, `src/components/owner/` the two apps
 - `src/lib/parser/` the built-in rule parser; `src/lib/dialogue.ts` the confirm-and-clarify state machine
 - `src/lib/voice/`, `src/lib/speech/` native-script speech text for ten languages, browser speech, ElevenLabs
 - `src/lib/i18n/` the ten-language dictionaries; `src/lib/auth/` PINs and sessions
+- `src/lib/reports.ts` report maths, `src/lib/geo.ts` towns and distances, `src/lib/sample-fleet.ts` the sample history
 - `src/lib/` database, queries, money, flags, summary and settlement
 - `tests/` Vitest tests; `seed/` the 58 parser test cases and the entry schema
 
@@ -176,19 +190,23 @@ npm test
 npm run check
 ```
 
-`npm test` runs 660 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 690 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 
 - **Audio clips stay on your own server**, in the Docker volume. Without keys they are never sent anywhere.
 - **Browser speech recognition:** in Chrome the audio goes to Google's speech service; in Edge, to Microsoft's. Typing avoids this.
 - **With an ElevenLabs key**, the clip is sent to ElevenLabs for transcription and the read-back text is sent for speech. **With a Bedrock key**, only transcript text (never audio) goes to Amazon Bedrock.
+- **Driver location is off until the driver turns it on**, and his phone asks him too. It is read only while the app is open on a trip, seen only by his own fleet's owner, and kept for 30 days. When he turns it off, his saved route is deleted; a spend he recorded with a position keeps it. Town names come from a list inside the app, not from a location service. The sample fleet is public, so its drivers are warned first.
+- **The owner's map** loads its pictures from OpenStreetMap, which therefore sees which area is being looked at. No key is needed and no truck data is sent.
 - PINs are stored only as scrypt hashes. All seed data is fictional.
 
 ## Limits and non-goals
 
 - **No WhatsApp yet.** Drivers already send voice notes on WhatsApp; that is the launch path.
-- No Google sign-in or email, no payments, no GPS, no native mobile app.
+- No Google sign-in or email, no payments, no native mobile app.
+- **Location is not a GPS tracker:** a web page can read the position only while it is open, so the map shows "last seen", not a constant feed. Distance and progress are straight-line estimates.
+- **An owner who forgets his own PIN** cannot reset it in the app; an owner can reset a driver's.
 - **No offline queue:** a note recorded while the network is down must be said again.
 - **Deep understanding** (number words, every phrase type) is built for Hindi, Telugu and English; for the other seven languages the parser understands digits, and asks for the category with tap choices. With an ElevenLabs key, listening covers all of them.
 - **Browser voices:** some phones and Windows have no voice for some languages (for example Telugu on Chrome for Windows); the app then reads in Hindi with a note, or uses ElevenLabs when a key is set.
@@ -199,12 +217,13 @@ npm run check
 
 - Next.js 16.4.6, React 19.3.0, TypeScript 5.9, Tailwind CSS 4.3.5
 - better-sqlite3 13.2.0 (SQLite), Ajv 8.20.0 (JSON schema check), Node `crypto` (scrypt, HMAC)
+- Leaflet 1.9.4 with OpenStreetMap tiles (map), Anek Latin font (OFL, self-hosted)
 - Vitest 5.1.2, ESLint 9.39.5
 - Browser Web Speech API, speechSynthesis and MediaRecorder
-- Optional: ElevenLabs (Scribe v3 speech-to-text, eleven_v4 voices), Amazon Bedrock (Nova Lite), all called with plain `fetch`
+- Optional: ElevenLabs (Scribe v3 speech-to-text, eleven_flash_v2_5 and eleven_v4_turbo voices), Amazon Bedrock (Nova Lite), all called with plain `fetch`
 
 Licence: MIT (see `LICENSE`).
 
 ---
 
-Built by Goutham Tiwari for Build for Bharat (Scaler × Wispr Flow), November 2026.
+Built by Goutham Tiwari for Build for Bharat (Scaler × Wispr Flow), November–December 2026.

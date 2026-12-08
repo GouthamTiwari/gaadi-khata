@@ -48,7 +48,7 @@ export default function ColumnChart({ columns, series, caption, height = 168 }: 
 
   return (
     // Time runs left to right in every language, Urdu included.
-    <figure dir="ltr" className="m-0 flex flex-col gap-3">
+    <figure dir="ltr" className="relative m-0 flex flex-col gap-3">
       {series.length > 1 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-gk-subtle">
           {series.map((s) => (
@@ -113,7 +113,9 @@ export default function ColumnChart({ columns, series, caption, height = 168 }: 
           )}
         </div>
       </div>
-      <table className="sr-only">
+      {/* The wrapper is what gets clipped: a table itself ignores a 1 px width and would widen the page. */}
+      <div className="sr-only">
+      <table>
         <caption>{caption}</caption>
         <thead>
           <tr>
@@ -136,6 +138,7 @@ export default function ColumnChart({ columns, series, caption, height = 168 }: 
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

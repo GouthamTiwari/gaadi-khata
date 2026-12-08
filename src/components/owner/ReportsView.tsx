@@ -9,7 +9,7 @@ import { BarList, Button, buttonClasses, EmptyState, Icon, Panel, SectionLabel, 
 import { CATEGORY_ICON, categoryKey } from "@/components/driver/labels";
 import { api } from "@/components/ui/api";
 import { share } from "@/lib/dashboard";
-import type { Translate } from "@/lib/i18n/core";
+import { ltr, type Translate } from "@/lib/i18n/core";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
@@ -86,8 +86,8 @@ function ReportBody({ report: r }: { report: Report }) {
   const bcp47 = langInfo(lang).bcp47;
   const day = new Intl.DateTimeFormat(bcp47, { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
   const before = (n: number) => t("report.before", { amount: signedInr(n), days: r.days });
-  // A date under every column for a week, under every fifth for a month.
-  const every = r.buckets.length > 14 ? 5 : r.buckets.length > 7 ? 2 : 1;
+  // A date under every column for a week, one a week for a month, every fourth week for 90 days.
+  const every = r.buckets.length > 14 ? 7 : r.buckets.length > 7 ? 4 : 1;
 
   return (
     <>
@@ -153,7 +153,7 @@ function ReportBody({ report: r }: { report: Report }) {
                   t("report.tripCount", { count: tr.trips }),
                   t("dash.km", { km: tr.km.toLocaleString("en-IN") }),
                   tr.kmpl !== null ? t("report.kmpl", { kmpl: tr.kmpl }) : null,
-                  tr.costPerKmInr !== null ? `${t("report.costPerKm")} ${formatInr(tr.costPerKmInr)}` : null,
+                  tr.costPerKmInr !== null ? `${t("report.costPerKm")} ${ltr(formatInr(tr.costPerKmInr))}` : null,
                 ]}
                 amountInr={tr.freightInr - tr.spendInr}
               />

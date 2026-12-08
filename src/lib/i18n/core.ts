@@ -20,6 +20,17 @@ export function format(template: string, vars?: Vars): string {
   );
 }
 
+/** Keeps an amount in one piece inside right-to-left text: "₹500", never "500₹". Invisible characters. */
+export function ltr(text: string): string {
+  return `⁦${text}⁩`;
+}
+
+/** Urdu texts are right-to-left, so the amounts put into them need ltr(). */
+function forRtl(vars: Vars | undefined): Vars | undefined {
+  if (!vars) return vars;
+  return Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "string" && v.includes("₹") ? ltr(v) : v]));
+}
+
 const SINGULAR: Record<string, string> = { days: "day", trips: "trip", entries: "entry" };
 
 /** Only English needs this: "1 days" → "1 day". */
@@ -31,9 +42,10 @@ export type Translate = (key: MsgKey, vars?: Vars) => string;
 
 /** A t() over one dictionary; a missing or empty text falls back to English. */
 export function translatorFor(dict: Partial<Dict>): Translate {
+  const rtl = /[؀-ۿ]/.test(dict["app.name"] ?? "");
   return (key, vars) => {
     const own = dict[key];
-    return own && own.trim() !== "" && own !== en[key] ? format(own, vars) : tidyEnglish(format(en[key], vars));
+    return own && own.trim() !== "" && own !== en[key] ? format(own, rtl ? forRtl(vars) : vars) : tidyEnglish(format(en[key], vars));
   };
 }
 

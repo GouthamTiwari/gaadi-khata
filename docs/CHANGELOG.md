@@ -19,3 +19,4 @@ One line per merged task.
 - 2026-11-29 Task 18 redesign: Apple-style driver and owner screens, fleet management, voice wired (605 tests). Review: orchestrator, APPROVED.
 - 2026-11-30 Task 21 dashboards + truck names: informative driver and owner screens (646 tests). Review: orchestrator, APPROVED.
 - 2026-11-30 Task 22 driver cash rules: only cash/UPI reduce driver cash, 'owner owes you' instead of negatives (660 tests). Review: orchestrator, APPROVED.
+- 2026-12-08 Task 23 reports, map and a finished look: laptop layout, Reports, Map with driver consent, paper reminders, PIN reset, one live feed, sample history (690 tests). On branch finals/prep.
