@@ -400,4 +400,10 @@ export const ta: Dict = {
   "pod.count": "{count} அனுப்பப்பட்டது",
   "pod.full": "இந்த ட்ரிப்பில் ஏற்கனவே 6 போட்டோக்கள் உள்ளன.",
   "wa.send": "WhatsApp-ல் அனுப்பு",
+  // Changing a saved entry
+  "edit.title": "பதிவை மாற்று",
+  "edit.hint": "மாற்ற, பதிவைத் தட்டுங்கள்.",
+  "edit.remove": "இந்தப் பதிவை ரத்து செய்",
+  // A saved entry that is no longer there to change
+  "edit.gone": "இந்தப் பதிவு ஏற்கனவே மாற்றப்பட்டது. பட்டியலை மீண்டும் பாருங்கள்.",
 };

@@ -432,6 +432,12 @@ export const en = {
   "pod.count": "{count} sent",
   "pod.full": "This trip already has 6 photos.",
   "wa.send": "Send on WhatsApp",
+  // Changing a saved entry
+  "edit.title": "Change entry",
+  "edit.hint": "Tap an entry to change it.",
+  "edit.remove": "Cancel this entry",
+  // A saved entry that is no longer there to change
+  "edit.gone": "This entry was already changed. Look at the list again.",
 } as const;
 
 export type MsgKey = keyof typeof en;

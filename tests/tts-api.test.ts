@@ -1,5 +1,6 @@
 // POST /api/tts (optional ElevenLabs voice), GET /api/config's ttsProvider and
 // the client's speakNatural fallback. No real network: fetch is always faked.
+import { APP_LANGS } from "@/lib/langs";
 import { signedIn } from "./support/session";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -10,7 +11,7 @@ import { POST as postTts } from "@/app/api/tts/route";
 import { closeDb } from "@/lib/db";
 import { resetTtsProvider, speakNatural, type AudioLike } from "@/lib/speech/natural";
 import { cancelSpeech, type SpeakResult } from "@/lib/speech/tts";
-import { chooseModel, DEFAULT_VOICE_ID, requestBody, TTS_TIMEOUT_MS } from "@/lib/voice/elevenlabs";
+import { chooseModel, DEFAULT_VOICE_ID, VOICE_SETTINGS, requestBody, TTS_TIMEOUT_MS } from "@/lib/voice/elevenlabs";
 
 const KEY = "sk_test_never_leak_this_123";
 const MP3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 1, 2, 3]);
@@ -93,26 +94,68 @@ describe("POST /api/tts", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain(`/v1/text-to-speech/${DEFAULT_VOICE_ID}`);
     expect((init.headers as Record<string, string>)["xi-api-key"]).toBe(KEY);
-    expect(JSON.parse(String(init.body))).toEqual({ text: body.text, model_id: "eleven_v4_turbo", language_code: "te" });
+    expect(url).toContain("/stream?");
+    expect(JSON.parse(String(init.body))).toEqual({ text: body.text, model_id: "eleven_v4", language_code: "te", voice_settings: VOICE_SETTINGS });
+  });
+
+  it("sends the sound on while it is still being made, and keeps it only when it is whole", async () => {
+    enable();
+    const pieces: ReadableStreamDefaultController<Uint8Array>[] = [];
+    const upstream = () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void pieces.push(c) }), { headers: { "Content-Type": "audio/mpeg" } });
+    const fetchMock = vi.fn(async () => upstream());
+    vi.stubGlobal("fetch", fetchMock);
+    const cached = () => (existsSync(path.join(dir, "tts-cache")) ? readdirSync(path.join(dir, "tts-cache")) : []);
+    const waitFor = async (n: number) => {
+      while (pieces.length < n) await new Promise((r) => setTimeout(r, 1));
+    };
+
+    const going = postTts(ttsRequest({ text: "One sentence.", lang: "en" }));
+    await waitFor(1);
+    pieces[0].enqueue(new Uint8Array([1, 2]));
+    const reader = (await going).body!.getReader();
+    expect((await reader.read()).value).toEqual(new Uint8Array([1, 2])); // heard before the rest exists
+    // The same sentence asked again waits for this one instead of being paid for twice.
+    const again = postTts(ttsRequest({ text: "One sentence.", lang: "en" }));
+    pieces[0].enqueue(new Uint8Array([3]));
+    pieces[0].close();
+    expect((await reader.read()).value).toEqual(new Uint8Array([3]));
+    expect((await reader.read()).done).toBe(true);
+    expect((await again).headers.get("x-tts-cache")).toBe("hit");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(cached()).toHaveLength(1);
+
+    // Two at the very same moment are also made once.
+    const pair = [postTts(ttsRequest({ text: "Twins.", lang: "en" })), postTts(ttsRequest({ text: "Twins.", lang: "en" }))];
+    await waitFor(2);
+    pieces[1].enqueue(new Uint8Array([7]));
+    pieces[1].close();
+    await Promise.all(pair.map(async (r) => expect(new Uint8Array(await (await r).arrayBuffer())).toEqual(new Uint8Array([7]))));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const broken = postTts(ttsRequest({ text: "Another one.", lang: "en" }));
+    await waitFor(3);
+    pieces[2].enqueue(new Uint8Array([9]));
+    const half = (await broken).body!.getReader();
+    await half.read();
+    pieces[2].error(new Error("gone"));
+    await expect(half.read()).rejects.toThrow();
+    expect(cached()).toHaveLength(2);
   });
 
   it("an 8 s timeout → 504 tts_timeout (the client then uses the browser voice)", async () => {
     enable();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        (_url: string, init: RequestInit) =>
-          new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted")))),
-      ),
+    const silent = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted")))),
     );
+    vi.stubGlobal("fetch", silent);
     let res: Response | null = null;
     void postTts(ttsRequest({ text: "Saved.", lang: "en" })).then((r) => (res = r));
     // Let the cache read (real disk I/O) finish, then jump past the 8 s limit.
-    for (let i = 0; i < 50 && !res; i++) {
-      await new Promise((r) => setImmediate(r));
-      await vi.advanceTimersByTimeAsync(TTS_TIMEOUT_MS / 4);
-    }
+    await vi.waitFor(() => expect(silent).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(TTS_TIMEOUT_MS);
+    await vi.waitFor(() => expect(res).not.toBeNull());
     if (!res) throw new Error("no answer");
     res = res as Response;
     expect(res.status).toBe(504);
@@ -134,12 +177,12 @@ describe("POST /api/tts", () => {
   });
 
   it("model choice: v4 by default, a known override only for languages it speaks", () => {
-    expect(chooseModel("ml")).toBe("eleven_v4_turbo");
-    expect(chooseModel("hi")).toBe("eleven_flash_v2_5");
+    for (const { code } of APP_LANGS) expect(chooseModel(code)).toBe("eleven_v4");
+    expect(chooseModel("te", "eleven_v4_turbo")).toBe("eleven_v4_turbo");
     expect(chooseModel("hi", "eleven_flash_v2_5")).toBe("eleven_flash_v2_5");
-    expect(chooseModel("te", "eleven_flash_v2_5")).toBe("eleven_v4_turbo");
+    expect(chooseModel("te", "eleven_flash_v2_5")).toBe("eleven_v4");
     expect(chooseModel("te", "eleven_v5_future")).toBe("eleven_v5_future");
-    expect(requestBody("x", "hi", "eleven_multilingual_v2")).toEqual({ text: "x", model_id: "eleven_multilingual_v2" });
+    expect(requestBody("x", "hi", "eleven_multilingual_v2")).toEqual({ text: "x", model_id: "eleven_multilingual_v2", voice_settings: VOICE_SETTINGS });
   });
 });
 
@@ -221,6 +264,21 @@ describe("speakNatural", () => {
     const { browser, deps } = clientDeps("elevenlabs", async () => Response.json({ error: "tts_timeout" }, { status: 504 }));
     expect(await speakNatural("சரியா?", "ta", {}, deps)).toMatchObject({ provider: "browser" });
     expect(browser).toHaveBeenCalledWith({ text: "சரியா?" }, "ta", {});
+  });
+
+  it("cancelled while the sound is still arriving → it never starts", async () => {
+    let send: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const slow = () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void (send = c) }), { headers: { "Content-Type": "audio/mpeg" } });
+    const { browser, deps } = clientDeps("elevenlabs", async () => slow());
+    const done = speakNatural("Old sentence.", "en", {}, deps);
+    while (!send) await tick();
+    await tick();
+    cancelSpeech();
+    send.enqueue(MP3);
+    send.close();
+    expect(await done).toMatchObject({ outcome: "cancelled" });
+    expect(FakeAudio.all).toHaveLength(0);
+    expect(browser).not.toHaveBeenCalled();
   });
 
   it("cancelSpeech() stops the audio and settles as cancelled", async () => {

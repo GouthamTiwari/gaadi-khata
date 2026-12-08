@@ -93,8 +93,26 @@ export const SHARE_WORDS = ["dono", "donon", "both", "sab", "sabhi", "saare", "s
 export const YES_WORDS = ["haan", "han", "ha", "haa", "haanji", "hanji", "ok", "okay", "okey", "okk", "theek",
   "thik", "thek", "sahi", "bilkul", "yes", "yeah", "yep", "yup", "correct", "right", "done", "confirm", "avunu",
   "avnu", "aunu", "sari", "sare", "save", "हाँ", "हां", "ठीक", "అవును", "సరే", "సరి"];
-export const NO_WORDS = ["nahi", "nahin", "nai", "na", "naa", "no", "nope", "galat", "wrong", "kaadu", "kadu",
+export const NO_WORDS = ["nahi", "nahin", "nai", "nhi", "nhin", "na", "naa", "no", "nope", "galat", "wrong", "kaadu", "kadu",
   "vaddu", "mat", "nako", "नहीं", "गलत", "కాదు", "వద్దు"];
+/** "not 500": English puts the "no" before the wrong value, the Indian languages after it. */
+export const NOT_BEFORE = ["not", "wasnt", "isnt", "instead of", "rather than"];
+/** "500 ki jagah 200": the value before these words is the wrong one. */
+export const INSTEAD_AFTER = ["ki jagah", "ke jagah", "ki jagha", "ke badle", "badulu", "की जगह", "के बदले", "బదులు"];
+/** Orders to change what was saved. "change" alone is a repair ("clutch plate change"), so it needs an "it". */
+export const EDIT_WORDS = ["change it", "change that", "change this", "change to", "change the amount", "correction", "make it", "correct it", "correct karo", "badlo", "badal do", "sudharo",
+  "sudhar do", "theek karo", "thik karo", "marchu", "marchandi", "बदलो", "बदल दो", "सुधारो", "सुधार दो", "ठीक करो", "మార్చు", "మార్చండి"];
+/** Words of regret: a correction when only the new value follows ("sorry, 200"), not with a whole new spend. */
+export const SORRY_WORDS = ["sorry", "mistake", "galti", "actually", "porapatu", "गलती", "सॉरी", "పొరపాటు"];
+/** "maine 500 bola lekin 200 tha": the driver's own words, not a price someone else asked for. */
+export const I_WORDS = ["maine", "mene", "mainne", "i", "nenu", "मैंने", "నేను"];
+/** "hamali 1000 bola lekin 800 diya": money that changed hands, so a spend and not a slip. */
+export const GAVE_WORDS = ["diya", "diye", "di", "de", "dediya", "gave", "paid", "liya", "took", "ichanu", "ichchanu", "दिया", "दिए", "ఇచ్చాను"];
+/** The only words that may stand beside a bare new value: "isko 200 karo", "amount 200 kar do". */
+export const SET_WORDS = ["isko", "ise", "isme", "usko", "amount", "kar", "karo", "kardo", "do", "kijiye", "please", "chey", "cheyi", "cheyyi", "इसको", "इसे", "దీన్ని"];
+/** "I said 500 but it was 200": the second value is the right one. */
+export const SAID_WORDS = ["said", "told", "bola", "boli", "kaha", "likha", "cheppanu", "बोला", "कहा", "చెప్పాను"];
+export const BUT_WORDS = ["but", "lekin", "magar", "kani", "लेकिन", "मगर", "కానీ"];
 /** Words that can sit beside yes/no without changing it ("haan ji", "galat hai"). */
 export const POLITE_WORDS = ["ji", "hai", "bhai", "sir", "sahab", "boss", "yaar", "please", "karo", "kar", "do",
   "bilkul", "ekdum", "andi", "garu", "है", "जी"];
@@ -281,6 +299,10 @@ export const pumpLexicon = Lexicon.fromList(PUMP_WORDS);
 export const strongPlaceLexicon = Lexicon.fromList(STRONG_PLACE_AFTER);
 export const cancelLexicon = Lexicon.fromList(CANCEL_WORDS);
 export const noneLexicon = Lexicon.fromList(NONE_WORDS);
+export const notBeforeLexicon = Lexicon.fromList(NOT_BEFORE);
+export const insteadAfterLexicon = Lexicon.fromList(INSTEAD_AFTER);
+export const editLexicon = Lexicon.fromList(EDIT_WORDS);
+export const sorryLexicon = Lexicon.fromList(SORRY_WORDS);
 export const personalLexicon = Lexicon.fromList(PERSONAL_WORDS);
 
 /** Single-word sets keyed by phonetic key. */
@@ -300,6 +322,11 @@ export const SETS = {
   fillers: keySet(FILLER_WORDS),
   expense: keySet(EXPENSE_NOUNS),
   past: keySet(PAST_WORDS),
+  said: keySet(SAID_WORDS),
+  but: keySet(BUT_WORDS),
+  me: keySet(I_WORDS),
+  gave: keySet(GAVE_WORDS),
+  setTo: keySet(SET_WORDS),
   currency: keySet(CURRENCY_WORDS),
   roles: keySet(ROLE_WORDS),
   personNouns: keySet(PERSON_NOUNS),

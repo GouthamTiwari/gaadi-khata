@@ -177,6 +177,7 @@ const STATUS_BY_CODE: Record<RepoError["code"], number> = {
   trip_open: 409,
   driver_removed: 409,
   photos_full: 409,
+  already_changed: 409,
 };
 
 /** RepoError → its documented HTTP status (03 changelog); anything else → 500. */

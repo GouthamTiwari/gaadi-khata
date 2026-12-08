@@ -4,6 +4,7 @@
 // both read this, so the transcript is only interpreted once.
 import type { Category, PaymentMode } from "@/lib/types";
 import { findVehicle } from "./extract";
+import { swapNativeWords } from "./native";
 import {
   cancelLexicon, categoryHintLexicon, categoryLexicon, isKnownWord, isNonMoneyUnitAt, paymentLexicon,
   personalLexicon, strongPlaceLexicon, unitAt, unitLexicon, whenLexicon, brandLexicon, pumpLexicon,
@@ -48,7 +49,7 @@ export interface Analysis {
 const MAX_AMOUNT = 100_000_000;
 
 export function analyse(transcript: string): Analysis {
-  const vehicle = findVehicle(transcript);
+  const vehicle = findVehicle(swapNativeWords(transcript));
   const tokens = tokenize(vehicle.rest);
   const isUnitAt = (i: number) => unitAt(tokens, i) !== null || isNonMoneyUnitAt(tokens, i);
   const spans = findNumberSpans(tokens, isUnitAt);

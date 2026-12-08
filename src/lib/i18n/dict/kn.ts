@@ -400,4 +400,10 @@ export const kn: Dict = {
   "pod.count": "{count} ಕಳುಹಿಸಲಾಗಿದೆ",
   "pod.full": "ಈ ಟ್ರಿಪ್‌ನಲ್ಲಿ ಈಗಾಗಲೇ 6 ಫೋಟೋಗಳಿವೆ.",
   "wa.send": "WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಿ",
+  // Changing a saved entry
+  "edit.title": "ಎಂಟ್ರಿ ಬದಲಾಯಿಸಿ",
+  "edit.hint": "ಬದಲಾಯಿಸಲು ಎಂಟ್ರಿ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.",
+  "edit.remove": "ಈ ಎಂಟ್ರಿ ರದ್ದು ಮಾಡಿ",
+  // A saved entry that is no longer there to change
+  "edit.gone": "ಈ ಎಂಟ್ರಿ ಈಗಾಗಲೇ ಬದಲಾಗಿದೆ. ಪಟ್ಟಿಯನ್ನು ಮತ್ತೆ ನೋಡಿ.",
 };

@@ -28,7 +28,7 @@ export default function TripSheetView({ tripId }: { tripId: string }) {
   }, [tripId]);
 
   return (
-    <Screen wide className="gap-5 pb-[calc(env(safe-area-inset-bottom)+96px)] lg:max-w-4xl lg:pb-10">
+    <Screen wide tabBar className="gap-5 lg:max-w-4xl">
       <NavBar
         title={t("sheet.title")}
         subtitle={sheet?.fleetName}

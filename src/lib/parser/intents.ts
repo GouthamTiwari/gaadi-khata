@@ -4,7 +4,7 @@
 // amount but must not become a new entry.
 import type { Category, Lang, ParsedEntry, ParseResult, PaymentMode } from "@/lib/types";
 import { nameProbe, type Analysis } from "./analysis";
-import { cancelLexicon, noneLexicon, SETS, whenLexicon, type Hit } from "./keywords";
+import { cancelLexicon, editLexicon, insteadAfterLexicon, noneLexicon, notBeforeLexicon, SETS, sorryLexicon, unitAt, whenLexicon, type Hit } from "./keywords";
 import { askCancel } from "./questions";
 import type { Token } from "./tokens";
 
@@ -30,6 +30,8 @@ function content(a: Analysis): Token[] {
 function confirmation(a: Analysis): ParseResult | null {
   const words = content(a);
   if (!words.length || words.some((t) => t.kind === "num")) return null;
+  // "theek karo", "correct karo" ask for a change; they are made of yes words but are not a yes.
+  if (editLexicon.findAll(a.tokens).length) return null;
   // A trailing "na" is a tag ("theek hai na"), not a "no".
   const keys = words.map((t, i) => (i > 0 && t.key === "na" ? "ji" : t.key));
   const only = (set: Set<string>) => keys.every((k) => set.has(k) || SETS.polite.has(k));
@@ -67,12 +69,17 @@ interface Valued<V> {
 type Correction = NonNullable<ParseResult["correction"]>;
 
 function correction(a: Analysis): ParseResult | null {
-  const fix = swappedValue(a) ?? negatedOrPastValue(a);
+  const fix = swappedValue(a) ?? negatedOrPastValue(a) ?? editedValue(a);
   return fix ? { ...emptyResult("correction"), correction: fix } : null;
 }
 
 function categoriesOf(a: Analysis): Array<Valued<Category>> {
   return a.categories.filter((c) => !c.weak);
+}
+
+function quantitiesOf(a: Analysis): Array<Valued<number>> {
+  // "80 litre nahi": the "no" comes after the unit.
+  return a.quantities.map((q) => ({ value: q.value, start: q.span.start, end: unitAt(a.tokens, q.span.end)?.end ?? q.span.end }));
 }
 
 function amountsOf(a: Analysis): Array<Valued<number>> {
@@ -88,23 +95,110 @@ function nextContentAt(tokens: Token[], i: number): Token | undefined {
   return undefined;
 }
 
+/** Is this value the wrong one? "500 nahi", "500 ki jagah", "not 500", "was not a 500". */
+function isRejected(a: Analysis, v: Valued<string | number>): boolean {
+  const next = nextContentAt(a.tokens, v.end);
+  if (next && insteadAfterLexicon.matchAt(a.tokens, next.i)) return true;
+  // "not 500": right before the value, or with only small words between.
+  for (let i = v.start - 1; i >= 0 && i >= v.start - 3; i--) {
+    for (const start of [i, i - 1]) {
+      const not = start >= 0 ? notBeforeLexicon.matchAt(a.tokens, start) : null;
+      if (not && not.end === i + 1) return true;
+    }
+    if (a.tokens[i].kind !== "word" || !SETS.stop.has(a.tokens[i].key)) break;
+  }
+  // "200, not 500": that "not" is about the next value, so only the Indian order counts here.
+  return isNegation(next) && !notBeforeLexicon.matchAt(a.tokens, next!.i);
+}
+
+interface Swap {
+  field: keyof ParsedEntry;
+  wrong: string | number;
+  right: string | number;
+}
+
 /**
- * "diesel nahi toll tha", "cash nahi UPI", "11000 nahi 12000": two values of
- * one field, one followed by a negation. The other one is the fix.
+ * "diesel nahi toll tha", "cash nahi UPI", "11000 nahi 12000", "it was not 500 it
+ * was 200": two values of one field, one of them rejected. The other is the fix.
  */
-function swappedValue(a: Analysis): Correction | null {
+function findSwap(a: Analysis): Swap | null {
   const fields: Array<[keyof ParsedEntry, Array<Valued<string | number>>]> = [
     ["category", categoriesOf(a)],
     ["payment_mode", a.payments as Array<Hit<PaymentMode>>],
     ["amount_inr", amountsOf(a)],
+    ["quantity", quantitiesOf(a)],
   ];
   for (const [field, values] of fields) {
-    if (values.length < 2) continue;
-    const negated = values.filter((v) => isNegation(nextContentAt(a.tokens, v.end)));
-    const kept = values.filter((v) => !negated.includes(v));
-    if (negated.length && kept.length === 1) return { field, value: kept[0].value };
+    const wrong = new Set(values.filter((v) => isRejected(a, v)).map((v) => v.value));
+    const right = new Set(values.map((v) => v.value).filter((v) => !wrong.has(v)));
+    if (wrong.size === 1 && right.size === 1) return { field, wrong: [...wrong][0], right: [...right][0] };
   }
-  return null;
+  return saidBut(a);
+}
+
+/**
+ * "maine 500 bola lekin 200 tha", "I said 500 but it was 200". Only the driver's own
+ * slip: "hamali 1000 bola lekin 800 diya" is a price that was bargained down.
+ */
+function saidBut(a: Analysis): Swap | null {
+  const amounts = amountsOf(a);
+  const but = a.tokens.find((t) => t.kind === "word" && SETS.but.has(t.key));
+  const has = (set: Set<string>, from = 0) => a.tokens.some((t) => t.i >= from && t.kind === "word" && set.has(t.key));
+  if (amounts.length !== 2 || !but || !has(SETS.said) || !has(SETS.me) || has(SETS.gave, but.i)) return null;
+  const [first, second] = amounts;
+  return first.end <= but.i && second.start > but.i ? { field: "amount_inr", wrong: first.value, right: second.value } : null;
+}
+
+function swappedValue(a: Analysis): Correction | null {
+  const swap = findSwap(a);
+  return swap && { field: swap.field, value: swap.right };
+}
+
+/**
+ * Which saved entry a correction is about, from the words around the new value:
+ * "diesel 800 nahi 100 tha" means a diesel entry of ₹800.
+ */
+export function correctionTarget(a: Analysis): { category?: Category; amount_inr?: number } {
+  const swap = findSwap(a);
+  const target: { category?: Category; amount_inr?: number } = {};
+  if (swap?.field === "category") target.category = swap.wrong as Category;
+  // "no, it was toll": toll is what it should become, not what it was.
+  else if (swap || correction(a)?.correction?.field !== "category") {
+    const named = new Set(categoriesOf(a).map((c) => c.value));
+    if (named.size === 1) target.category = [...named][0];
+  }
+  if (swap?.field === "amount_inr") target.amount_inr = swap.wrong as number;
+  return target;
+}
+
+/**
+ * "change it to 200", "sorry, 200", "isko UPI karo", "200 kar do": words that only make
+ * sense about the last entry, with exactly one new value. With a kind of spend AND an
+ * amount it is a new spend: "battery badal do 5500", "sorry, diesel 500". And "kar do"
+ * counts only around a bare value, never "Raju ko 500 do" or "500 likh do".
+ */
+function editedValue(a: Analysis): Correction | null {
+  const amounts = new Set(amountsOf(a).map((m) => m.value));
+  const categories = new Set(categoriesOf(a).map((c) => c.value));
+  if (amounts.size > 0 && categories.size > 0) return null;
+  const order = editLexicon.findAll(a.tokens).length > 0 || sorryLexicon.findAll(a.tokens).length > 0;
+  if (!order && !isBareSet(a)) return null;
+  if (amounts.size === 1) return { field: "amount_inr", value: [...amounts][0] };
+  if (amounts.size > 1) return null;
+  if (a.quantities.length === 1) return { field: "quantity", value: a.quantities[0].value };
+  if (a.payments.length === 1) return { field: "payment_mode", value: a.payments[0].value };
+  // "brake theek karo" is a repair, not "change it to repair".
+  const [category] = categories;
+  return order && categories.size === 1 && category !== "repair" ? { field: "category", value: category } : null;
+}
+
+/** "200 kar do", "isko UPI karo": nothing but a value and the words that set it. */
+function isBareSet(a: Analysis): boolean {
+  const values = [...amountsOf(a), ...quantitiesOf(a), ...(a.payments as Array<Valued<string>>)];
+  const rest = content(a).filter((t) => !values.some((v) => t.i >= v.start && t.i < v.end) && !SETS.currency.has(t.key));
+  const keys = rest.map((t) => t.key);
+  const sets = keys.some((k) => ["karo", "kardo", "kijiye", "chey", "cheyi"].includes(k)) || (keys.includes("kar") && keys.includes("do"));
+  return values.length > 0 && sets && keys.every((k) => SETS.setTo.has(k));
 }
 
 /**

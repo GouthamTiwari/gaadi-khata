@@ -5,11 +5,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, Spinner } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, Sheet, Spinner } from "@/components/ui";
 import { homeFor } from "@/components/ui/account-checks";
 import OwnerTabs from "@/components/owner/OwnerTabs";
 import { api, type MeResponse } from "@/components/ui/api";
-import type { AppLang } from "@/lib/langs";
+import { langInfo, type AppLang } from "@/lib/langs";
 import { useLang } from "@/lib/i18n/LangProvider";
 
 export default function SettingsPage() {
@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [me, setMe] = useState<MeResponse | null | undefined>(undefined);
   const [note, setNote] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   // Which optional, key-based features the server has on. Never the keys themselves.
   const [config, setConfig] = useState<{ aiEnabled: boolean; ttsProvider: string } | null>(null);
 
@@ -32,6 +33,7 @@ export default function SettingsPage() {
   }, [adoptLang]);
 
   async function pick(code: AppLang) {
+    setLangOpen(false);
     setLang(code);
     setNote(null);
     if (!me) return;
@@ -49,7 +51,7 @@ export default function SettingsPage() {
   const owner = me?.user.role === "owner";
   return (
     <div className={owner ? "lg:ps-60" : ""}>
-    <Screen className={`gap-6 lg:max-w-2xl lg:pt-6 ${owner ? "pb-[calc(env(safe-area-inset-bottom)+96px)]" : ""}`}>
+    <Screen tabBar={owner} className="gap-6 lg:max-w-2xl lg:pt-6">
       <NavBar
         title={t("settings.title")}
         leading={
@@ -84,7 +86,12 @@ export default function SettingsPage() {
         </ListGroup>
       )}
 
-      <LanguageList header={t("lang.title")} value={lang} onPick={pick} />
+      <ListGroup header={t("lang.title")}>
+        <ListRow icon="globe" label={<span lang={lang}>{langInfo(lang).name}</span>} value={t("lang.change")} onClick={() => setLangOpen(true)} />
+      </ListGroup>
+      <Sheet open={langOpen} onClose={() => setLangOpen(false)} title={t("lang.choose")} closeLabel={t("common.close")}>
+        <LanguageList value={lang} onPick={pick} />
+      </Sheet>
       {note && (
         <p role="status" className="-mt-4 px-4 text-caption text-gk-yellow">
           {note}

@@ -8,15 +8,16 @@
 // - speech:  amounts as the voice should say them (words in Hindi/Telugu,
 //            "18,300 টাকা" elsewhere) and the truck's short number spelled digit
 //            by digit ("चार पाँच दो एक"), never "four thousand five hundred…".
-// The spoken form is kept to about 60 words (20–30 s), see MAX_SPEECH_WORDS.
+// The spoken form is kept to about 90 words (half a minute or so), see MAX_SPEECH_WORDS.
 // Sentence templates live in voice/summary-phrases.ts.
 
 import { APP_LANGS, type AppLang } from "@/lib/langs";
 import { categoryEffect, formatInr } from "@/lib/money";
 import { CATEGORIES, type Category, type EntryStatus } from "@/lib/types";
 import { lexicon } from "@/lib/voice/lexicon";
-import { spokenAmount, spokenCount, spokenNumber } from "@/lib/voice/numbers";
+import { spokenAmount, spokenCount } from "@/lib/voice/numbers";
 import { speakCode } from "@/lib/voice/plate";
+import { ASK_PHRASES } from "@/lib/voice/ask-phrases";
 import { SUMMARY_PHRASES, type SummaryPhrases } from "@/lib/voice/summary-phrases";
 
 /** Any app language (Task 19 widened this from "hi" | "te"). */
@@ -24,11 +25,13 @@ export type SummaryLang = AppLang;
 export const SUMMARY_LANGS: readonly SummaryLang[] = APP_LANGS.map((l) => l.code);
 
 /** Spoken text stops adding trucks once it would go past this many words. */
-export const MAX_SPEECH_WORDS = 60;
+export const MAX_SPEECH_WORDS = 90;
 
 export interface SummaryTruck {
   id: number;
   plate: string;
+  /** What people call it; said and shown instead of the number when there is one. */
+  name?: string | null;
 }
 
 /** The fields of a ledger row the summary needs (LedgerEntry satisfies this). */
@@ -51,6 +54,7 @@ export interface SummaryInput {
 export interface TruckDay {
   truckId: number;
   plate: string;
+  name: string | null;
   spendInr: number;
   /** Biggest spend category today (ties go to the earlier category in schema order). */
   topCategory: { category: Category; amountInr: number } | null;
@@ -92,7 +96,7 @@ export function truckDays(input: SummaryInput): TruckDay[] {
         topCategory = { category, amountInr };
       }
     }
-    return { truckId: truck.id, plate: truck.plate, spendInr, topCategory, flagCount };
+    return { truckId: truck.id, plate: truck.plate, name: truck.name ?? null, spendInr, topCategory, flagCount };
   });
 }
 
@@ -111,9 +115,7 @@ interface Form {
   say: SummaryPhrases;
   /** A total with its currency ("₹18,300" / "अठारह हज़ार तीन सौ रुपये"). */
   money: (n: number) => string;
-  /** A category amount, kept short ("₹11,400" / "ग्यारह हज़ार चार सौ"). */
-  amount: (n: number) => string;
-  /** Full plate on screen, short number spelled digit by digit when spoken. */
+  /** The truck's name; without one the full plate on screen, or its short number digit by digit when spoken. */
   plate: (t: TruckDay) => string;
   /** A small count ("1" on screen, "एक" / "ఒక" / "একটা" spoken). */
   count: (n: number) => string;
@@ -126,8 +128,7 @@ function makeForm(lang: SummaryLang, spoken: boolean): Form {
     lang,
     say: SUMMARY_PHRASES[lang] ?? SUMMARY_PHRASES.hi,
     money: spoken ? (n) => spokenAmount(n, lang) : formatInr,
-    amount: spoken ? (n) => spokenNumber(n, lang) : formatInr,
-    plate: spoken ? (t) => speakCode(shortPlate(t.plate), lang) : (t) => t.plate,
+    plate: (t) => t.name ?? (spoken ? speakCode(shortPlate(t.plate), lang) : t.plate),
     count: spoken ? (n) => spokenCount(n, lang) : (n) => String(n),
     category: (c) => lex.categories[c],
   };
@@ -144,7 +145,11 @@ function joinList(items: string[], f: Form): string {
 /** Sentences for one truck that spent money (or has a flag) today. */
 function truckSentences(t: TruckDay, f: Form): string[] {
   const out = [t.spendInr > 0 ? f.say.spent(f.plate(t), f.money(t.spendInr)) : f.say.none(f.plate(t), false)];
-  if (t.topCategory) out.push(f.say.top(f.category(t.topCategory.category), f.amount(t.topCategory.amountInr)));
+  // A whole sentence ("the biggest part is diesel, with…"): a bare "Diesel 11,400." sounds cut off.
+  if (t.topCategory) {
+    const { category, amountInr } = t.topCategory;
+    out.push(ASK_PHRASES[f.lang].most.replace("{name}", f.category(category)).replace("{amount}", f.money(amountInr)));
+  }
   if (t.flagCount > 0) out.push(f.say.flags(f.count(t.flagCount), t.flagCount));
   return out;
 }

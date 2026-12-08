@@ -47,6 +47,8 @@ To run without Docker (Node 22.12 or newer): `npm ci`, then `npm run dev`.
 5. Say **"haan"** (or "ok", "avunu", "sari") or tap **✓**: a chime, "Saved", and the balance drops. Say **"nahi"** / **"kaadu"** or tap **✗** to discard.
 6. Optional: **Add bill photo** on the card before saying yes. At the end of the trip, **Delivery slip → Take photo**.
 
+**Said it wrong?** Within two minutes of saving, tap the mic and say *"nahi nahi, diesel 800 nahi 100 tha"* or *"it was not 500, it was 200"*. The app shows the old and the new entry and changes it only after a yes. Later, **tap the entry** in the list to change or cancel it while the trip is running. The old entry stays in the owner's ledger as cancelled; the corrected one keeps its date, voice note and bill.
+
 If voice fails twice in a row, the app opens **Tap instead** by itself: pick what it was, type the amount on big keys, and it is read back like a spoken spend.
 
 More things you can say (mixing languages is fine):
@@ -201,7 +203,8 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 | Two possible amounts ("12000 ya 12500 yaad nahi") | Never guesses; asks with two tappable choices |
 | One uncertain field | Marks it "Check" and asks only about that field |
 | Several spends in one sentence | Separate cards, one read-back, one confirm |
-| Correction ("nahi, 11,000 tha") | Fixes the entry waiting for a yes and reads it back again |
+| Correction ("nahi, 11,000 tha") before the yes | Fixes the entry waiting for a yes and reads it back again |
+| Correction after saving | Within two minutes by voice, later from the list; always asks for a yes first |
 | Cancel ("kal wala advance cancel karo") | Asks to confirm, then marks the entry cancelled |
 | Possible duplicate (same category and amount within 2 minutes) | Asks if it is the same one |
 | Personal spend ("ghar pe 3000 bheje") | Asks "trip or personal?"; personal is not saved |
@@ -219,7 +222,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 855 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 943 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 
@@ -239,7 +242,7 @@ npm run check
 - **Location is not a GPS tracker:** a web page can read the position only while it is open, so the map shows "last seen", not a constant feed. Distance and progress are straight-line estimates.
 - **An owner who forgets his own PIN** cannot reset it in the app; an owner can reset a driver's.
 - **No offline queue:** a note recorded while the network is down must be said again.
-- **Deep understanding** (number words, every phrase type) is built for Hindi, Telugu and English; for the other seven languages the parser understands digits, and asks for the category with tap choices. With an ElevenLabs key, listening covers all of them.
+- **Deep understanding** (number words, every phrase type) is built for Hindi, Telugu and English; for the other seven languages the parser understands digits, the names of spends and ways of paying, yes, no and corrections. With an ElevenLabs key, listening covers all of them.
 - **Browser voices:** some phones and Windows have no voice for some languages (for example Telugu on Chrome for Windows); the app then reads in Hindi with a note, or uses ElevenLabs when a key is set.
 - **Android Chrome keeps no voice note without an ElevenLabs key:** the mic there cannot be shared between recording and the browser's recogniser. With a key the app records and ElevenLabs listens, so no words appear on screen while the driver speaks.
 - Voice input needs `localhost` or HTTPS.
@@ -251,7 +254,7 @@ npm run check
 - Leaflet 1.9.4 with OpenStreetMap tiles (map), Anek Latin font (OFL, self-hosted)
 - Vitest 5.1.2, ESLint 9.39.5
 - Browser Web Speech API, speechSynthesis and MediaRecorder
-- Optional: ElevenLabs (Scribe v3 speech-to-text, eleven_flash_v2_5 and eleven_v4_turbo voices), Amazon Bedrock (Nova Lite), all called with plain `fetch`
+- Optional: ElevenLabs (Scribe v3 speech-to-text, Eleven v4 voices), Amazon Bedrock (Nova Lite), all called with plain `fetch`
 
 Licence: MIT (see `LICENSE`).
 

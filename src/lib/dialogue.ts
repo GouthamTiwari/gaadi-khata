@@ -30,6 +30,7 @@ import {
   askPersonal,
   askWhichAmount,
   categoryLabel,
+  correctionOf,
   reply,
 } from "@/lib/parser";
 import { buildReadback, buildReask, DISCARDED_LINE, entryPhrase, paymentWord, readbackLang, type ReadbackLang } from "@/lib/readback";
@@ -81,7 +82,8 @@ export type Ask =
   /** `draft` was already confirmed in review; `indexes` are the entries that look saved already. */
   | { kind: "duplicate"; draft: Draft; indexes: number[] }
   | { kind: "cancel"; entry: SavedEntry; when?: string }
-  | { kind: "edit_saved"; entry: SavedEntry; fixed: ParsedEntry; transcript: string };
+  /** `audio` is the driver saying the correction; it is kept with the corrected copy. */
+  | { kind: "edit_saved"; entry: SavedEntry; fixed: ParsedEntry; transcript: string; audio: Blob | null };
 
 export type AskKind = Ask["kind"];
 
@@ -113,7 +115,7 @@ export type DialogueState =
   | { phase: "saving"; draft: Draft; replaces: number | null }
   /** Waiting for the truck's recent entries (to find what to cancel or correct). */
   | { phase: "looking"; purpose: "cancel"; target: CancelTarget }
-  | { phase: "looking"; purpose: "correction"; correction: Correction; text: string }
+  | { phase: "looking"; purpose: "correction"; correction: Correction; text: string; audio: Blob | null }
   | { phase: "cancelling"; entry: SavedEntry };
 
 export type DialogueEvent =
@@ -124,6 +126,9 @@ export type DialogueEvent =
   | { type: "tap_yes" }
   | { type: "tap_no" }
   | { type: "chip"; id: string }
+  /** The driver opened a saved entry from the list and changed it, or wants it cancelled. */
+  | { type: "edit"; entry: SavedEntry; fixed: ParsedEntry; text: string }
+  | { type: "remove"; entry: SavedEntry }
   /** Result of a `check_duplicates` effect: indexes of draft entries that match a recent save. */
   | { type: "duplicates_checked"; indexes: number[] }
   /** Result of a `lookup_entries` effect: the truck's recent rows, newest first. */
@@ -141,7 +146,7 @@ export type Effect =
   | { type: "say"; text: string; listen: boolean }
   | { type: "check_duplicates"; entries: ParsedEntry[] }
   | { type: "lookup_entries" }
-  /** POST /api/entries. With `replaces`, PATCH that row to cancelled after the save worked. */
+  /** POST /api/entries. With `replaces`, the server cancels that row in the same step. */
   | { type: "save"; entries: ParsedEntry[]; transcript: string; audio: Blob | null; replaces: number | null }
   | { type: "cancel_entry"; entryId: number }
   | { type: "offer_typing" }
@@ -171,6 +176,11 @@ export const LOW_CONFIDENCE = 0.7;
 const ANSWERED = 0.95;
 /** Duplicate window from PROJECT_CONTEXT §4. */
 export const DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
+/**
+ * A spoken "nahi, 100 tha" changes only an entry saved in the last two minutes (and a little
+ * time to say it). Later it is too easy to change the wrong one; those are opened from the list.
+ */
+export const VOICE_EDIT_WINDOW_MS = 2 * 60 * 1000 + 20_000;
 
 // ---------------------------------------------------------------------------
 // Fixed lines (romanised Hindi / Telugu, like the parser's questions)
@@ -192,6 +202,10 @@ const LINES = {
   personalReask: { hi: "Trip boliye ya personal boliye.", te: "Trip aa, personal aa cheppandi." },
   dupSkipped: { hi: "Theek hai, dobara save nahi kiya.", te: "Sare, malli save cheyyaledu." },
   notFound: { hi: "Aisi koi entry nahi mili.", te: "Alanti entry dorakaledu." },
+  tooOld: {
+    hi: "Ye entry purani hai. Badalne ke liye list mein us par tap kijiye.",
+    te: "Aa entry paatadi. Marchadaniki list lo daanni tap cheyyandi.",
+  },
   nothingToFix: { hi: "Badalne ke liye koi entry nahi mili.", te: "Marchadaniki entry emi ledu." },
   lookupFailed: { hi: "Abhi entry dekh nahi paaye, phir se boliye.", te: "Ippudu entries chudalekapoyam, malli cheppandi." },
   cancelKept: { hi: "Theek hai, cancel nahi kiya.", te: "Sare, cancel cheyyaledu." },
@@ -287,7 +301,7 @@ export function applyCorrection(entry: ParsedEntry, fix: Correction): ParsedEntr
     case "amount_inr":
       return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? { ...entry, amount_inr: v } : null;
     case "quantity":
-      return typeof v === "number" && v > 0 ? { ...entry, quantity: v } : null;
+      return typeof v === "number" && v > 0 ? { ...entry, quantity: v, unit: entry.unit ?? (entry.category === "diesel" ? "litre" : null) } : null;
     case "category":
       return typeof v === "string" ? { ...entry, category: v as Category } : null;
     case "payment_mode":
@@ -343,9 +357,44 @@ export function findCancelMatch(
   return newest(matches);
 }
 
-/** The newest confirmed row on this trip (what an idle correction edits). */
-export function latestConfirmed(rows: readonly SavedEntry[], tripId: number | null): SavedEntry | null {
-  return newest(rows.filter((r) => r.status === "confirmed" && (tripId === null || r.trip_id === tripId)));
+/**
+ * The entry a spoken correction is about: saved in the last two minutes on this trip, and the
+ * one that was named ("diesel 800 nahi 100 tha"), else the newest. "old" = there are entries,
+ * but none that recent, or none of the kind that was named; null = none at all.
+ */
+export function findCorrected(
+  rows: readonly SavedEntry[],
+  said: { category?: Category; amount_inr?: number },
+  nowMs: number,
+  tripId: number | null,
+): SavedEntry | "old" | null {
+  const confirmed = rows.filter((r) => r.status === "confirmed" && (tripId === null || r.trip_id === tripId));
+  const recent = confirmed.filter((r) => nowMs - r.created_at <= VOICE_EDIT_WINDOW_MS);
+  if (!recent.length) return confirmed.length ? "old" : null;
+  const byAmount = (r: SavedEntry) => said.amount_inr === undefined || r.amount_inr === said.amount_inr;
+  const byCategory = (r: SavedEntry) => said.category === undefined || r.category === said.category;
+  return (
+    newest(recent.filter((r) => byAmount(r) && byCategory(r))) ??
+    (said.amount_inr !== undefined ? newest(recent.filter(byAmount)) : null) ??
+    (said.category !== undefined ? (newest(recent.filter(byCategory)) ?? "old") : newest(recent))
+  );
+}
+
+/** Which of several entries in a read-back a correction means; the last one when it does not say. */
+function draftIndex(entries: readonly ParsedEntry[], said: { category?: Category; amount_inr?: number }): number {
+  const { category, amount_inr } = said;
+  const last = (test: (e: ParsedEntry) => boolean) => entries.map(test).lastIndexOf(true);
+  const found = [
+    category !== undefined && amount_inr !== undefined ? last((e) => e.category === category && e.amount_inr === amount_inr) : -1,
+    amount_inr !== undefined ? last((e) => e.amount_inr === amount_inr) : -1,
+    category !== undefined ? last((e) => e.category === category) : -1,
+  ].find((i) => i >= 0);
+  return found ?? entries.length - 1;
+}
+
+/** The transcript kept with a corrected copy: what was said first, then the correction. */
+function correctedTranscript(entry: SavedEntry, text: string): string {
+  return `${entry.transcript} | sudhar: ${text}`.slice(0, 2000);
 }
 
 function newest(rows: SavedEntry[]): SavedEntry | null {
@@ -356,7 +405,7 @@ function newest(rows: SavedEntry[]): SavedEntry | null {
 }
 
 /** Just the ParsedEntry fields of a ledger row. */
-function entryOfRow(row: SavedEntry): ParsedEntry {
+export function entryOfRow(row: SavedEntry): ParsedEntry {
   const { category, amount_inr, quantity, unit, place, vehicle, payment_mode, counterparty } = row;
   return { category, amount_inr, quantity, unit, place, vehicle, payment_mode, counterparty };
 }
@@ -540,7 +589,9 @@ export function step(state: DialogueState, event: DialogueEvent, ctx: DialogueCo
   switch (state.phase) {
     case "idle":
     case "saved":
-      return event.type === "utterance" ? fromIdle(event, ctx) : { state, effects: [] };
+      if (event.type === "utterance") return fromIdle(event, ctx);
+      if (event.type === "edit" || event.type === "remove") return fromList(event, ctx);
+      return { state, effects: [] };
     case "review":
       return inReview(state, event, ctx);
     case "asking":
@@ -567,6 +618,14 @@ export function run(state: DialogueState, events: DialogueEvent[], ctx: Dialogue
   return { ...cur, all };
 }
 
+/** A saved entry opened from the list: the same "change it?" / "cancel it?" question as by voice. */
+function fromList(event: Extract<DialogueEvent, { type: "edit" | "remove" }>, ctx: DialogueContext): Step {
+  if (!ctx.tripOpen) return toIdle(ctx, line("tripClosed", ctx));
+  if (event.type === "remove") return ask({ kind: "cancel", entry: event.entry }, ctx);
+  const { entry, fixed, text } = event;
+  return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, text), audio: null }, ctx);
+}
+
 /** A new utterance with nothing pending. */
 function fromIdle(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: DialogueContext): Step {
   const { result, text } = event;
@@ -584,7 +643,7 @@ function fromIdle(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: Dia
       return fromClarify(result, draft, ctx);
     case "correction":
       if (!result.correction) break;
-      return { state: { phase: "looking", purpose: "correction", correction: result.correction, text }, effects: [{ type: "lookup_entries" }] };
+      return { state: { phase: "looking", purpose: "correction", correction: result.correction, text, audio: event.audio ?? null }, effects: [{ type: "lookup_entries" }] };
     case "cancel":
       return { state: { phase: "looking", purpose: "cancel", target: result.target ?? {} }, effects: [{ type: "lookup_entries" }] };
     case "no_expense":
@@ -632,7 +691,7 @@ function inReview(state: Extract<DialogueState, { phase: "review" }>, event: Dia
   // "nahi, 11,000 tha" / "diesel nahi toll tha": edit the unconfirmed entry, read it back again.
   const fix = event.result.intent === "correction" ? event.result.correction : undefined;
   if (fix) {
-    const index = state.draft.entries.length - 1;
+    const index = draftIndex(state.draft.entries, correctionOf(event.text));
     const edited = applyCorrection(state.draft.entries[index], fix);
     if (edited) {
       const entries = state.draft.entries.map((e, i) => (i === index ? edited : e));
@@ -714,7 +773,7 @@ function inAsking(state: Extract<DialogueState, { phase: "asking" }>, event: Dia
     case "edit_saved": {
       if (answer === "yes") {
         if (!ctx.tripOpen) return toIdle(ctx, line("tripClosed", ctx));
-        const draft: Draft = { entries: [a.fixed], confidence: [{}], transcript: a.transcript, audio: null, fieldChecked: true };
+        const draft: Draft = { entries: [a.fixed], confidence: [{}], transcript: a.transcript, audio: a.audio, fieldChecked: true };
         return toSaving(draft, a.entry.id);
       }
       if (answer === "no") return toIdle(ctx, line("unchanged", ctx));
@@ -806,11 +865,12 @@ function inLooking(state: Extract<DialogueState, { phase: "looking" }>, event: D
     const match = findCancelMatch(event.rows, state.target, event.now, ctx.tripId);
     return match ? ask({ kind: "cancel", entry: match, when: state.target.when }, ctx) : toIdle(ctx, line("notFound", ctx));
   }
-  const latest = latestConfirmed(event.rows, ctx.tripId);
-  const fixed = latest ? applyCorrection(entryOfRow(latest), state.correction) : null;
-  if (!latest || !fixed) return toIdle(ctx, line("nothingToFix", ctx));
-  const transcript = `${latest.transcript} | sudhar: ${state.text}`.slice(0, 2000);
-  return ask({ kind: "edit_saved", entry: latest, fixed, transcript }, ctx);
+  const entry = findCorrected(event.rows, correctionOf(state.text), event.now, ctx.tripId);
+  if (entry === "old") return toIdle(ctx, line("tooOld", ctx));
+  const fixed = entry ? applyCorrection(entryOfRow(entry), state.correction) : null;
+  if (!entry || !fixed) return toIdle(ctx, line("nothingToFix", ctx));
+  if (JSON.stringify(fixed) === JSON.stringify(entryOfRow(entry))) return toIdle(ctx, line("unchanged", ctx)); // already so
+  return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, state.text), audio: state.audio }, ctx);
 }
 
 function inCancelling(state: Extract<DialogueState, { phase: "cancelling" }>, event: DialogueEvent, ctx: DialogueContext): Step {

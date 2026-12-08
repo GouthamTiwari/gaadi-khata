@@ -400,4 +400,10 @@ export const te: Dict = {
   "pod.count": "{count} పంపారు",
   "pod.full": "ఈ ట్రిప్‌లో ఇప్పటికే 6 ఫోటోలు ఉన్నాయి.",
   "wa.send": "WhatsApp లో పంపండి",
+  // Changing a saved entry
+  "edit.title": "ఎంట్రీ మార్చండి",
+  "edit.hint": "మార్చడానికి ఎంట్రీ మీద నొక్కండి.",
+  "edit.remove": "ఈ ఎంట్రీ రద్దు చేయండి",
+  // A saved entry that is no longer there to change
+  "edit.gone": "ఈ ఎంట్రీ ఇప్పటికే మారింది. లిస్ట్ మళ్ళీ చూడండి.",
 };

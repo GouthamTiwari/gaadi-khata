@@ -21,8 +21,7 @@ export default function OwnerFrame({ title, subtitle, controls, children }: Owne
   const { t } = useLang();
   const { feed, failed, refresh } = useOwner();
   return (
-    // Bottom padding keeps the last row clear of the phone's tab bar.
-    <Screen wide className="gap-5 overflow-x-clip pb-[calc(env(safe-area-inset-bottom)+96px)] lg:pb-10">
+    <Screen wide tabBar className="gap-5 overflow-x-clip">
       <NavBar
         title={title}
         subtitle={subtitle}

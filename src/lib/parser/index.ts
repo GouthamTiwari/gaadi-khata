@@ -4,7 +4,7 @@
 import type { Lang, ParseResult } from "@/lib/types";
 import { analyse } from "./analysis";
 import { buildEntries, type Pending } from "./entries";
-import { detectIntent, emptyResult } from "./intents";
+import { correctionTarget, detectIntent, emptyResult } from "./intents";
 import { askAmount, askCategory, askPersonal, askWhichAmount } from "./questions";
 
 /** Most urgent question first: personal money must never land in the trip ledger. */
@@ -23,6 +23,11 @@ export function parse(transcript: string, lang: Lang = "hi"): ParseResult {
   if (ask) return clarify(ask, built.entries, built.confidence, lang);
   if (!built.entries.length) return emptyResult("unrecognised");
   return { ...emptyResult("expense"), entries: built.entries, confidence: built.confidence };
+}
+
+/** The saved entry a correction talks about ("diesel 800 nahi 100 tha" → diesel, ₹800); empty when it does not say. */
+export function correctionOf(text: string): ReturnType<typeof correctionTarget> {
+  return correctionTarget(analyse(text));
 }
 
 /** Entries that are already complete are kept; the question is about the missing piece. */

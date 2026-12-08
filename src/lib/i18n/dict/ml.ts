@@ -400,4 +400,10 @@ export const ml: Dict = {
   "pod.count": "{count} അയച്ചു",
   "pod.full": "ഈ ട്രിപ്പിൽ ഇപ്പോൾത്തന്നെ 6 ഫോട്ടോകളുണ്ട്.",
   "wa.send": "WhatsApp-ൽ അയയ്ക്കുക",
+  // Changing a saved entry
+  "edit.title": "എൻട്രി മാറ്റുക",
+  "edit.hint": "മാറ്റാൻ എൻട്രിയിൽ ടാപ്പ് ചെയ്യൂ.",
+  "edit.remove": "ഈ എൻട്രി റദ്ദാക്കുക",
+  // A saved entry that is no longer there to change
+  "edit.gone": "ഈ എൻട്രി ഇതിനകം മാറ്റിയതാണ്. ലിസ്റ്റ് വീണ്ടും നോക്കൂ.",
 };

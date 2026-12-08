@@ -48,6 +48,7 @@ import { type ConfirmStep } from "@/components/driver/ConfirmBar";
 import DeliverySlip from "@/components/driver/DeliverySlip";
 import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
+import EditEntry from "@/components/driver/EditEntry";
 import TapEntry from "@/components/driver/TapEntry";
 import TypeInstead from "@/components/driver/TypeInstead";
 
@@ -147,6 +148,7 @@ export default function DriverScreen() {
   // null = follow the default (open when voice is blocked); true/false = the driver's choice.
   const [typingChoice, setTypingChoice] = useState<boolean | null>(null);
   const [tapOpen, setTapOpen] = useState(false);
+  const [editing, setEditing] = useState<SavedEntry | null>(null);
   const [billUrl, setBillUrl] = useState<string | null>(null);
   const [billFailed, setBillFailed] = useState(false);
   const [billBusy, setBillBusy] = useState(false);
@@ -594,33 +596,23 @@ export default function DriverScreen() {
       const clip = clipToSend(e.audio);
       if (clip) form.append("audio", clip, clipFileName(clip.type));
       if (s.bill) form.append("photo", s.bill.blob, "bill.jpg");
-      if (e.replaces !== null) form.append("keepPhotoOf", String(e.replaces));
+      if (e.replaces !== null) form.append("replaces", String(e.replaces));
 
       let status = 0;
-      let body: { balanceInr?: number | null; balanceText?: string | null; audioSaved?: boolean; message?: string } = {};
+      let body: { balanceInr?: number | null; balanceText?: string | null; audioSaved?: boolean; error?: string } = {};
       try {
         const res = await fetch("/api/entries", { method: "POST", body: form });
         status = res.status;
         body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
       } catch {
-        if (op === s.opSeq) dispatch({ type: "save_failed", message: saveErrorKey(status) });
+        const gone = body.error === "already_changed";
+        if (gone) void loadInfo(driver.truck.id); // the list was out of date
+        if (op === s.opSeq) dispatch({ type: "save_failed", message: gone ? "edit.gone" : saveErrorKey(status) });
         return;
       }
 
-      // A correction of a saved entry: the corrected copy is saved first, then the old row
-      // is marked cancelled. If that step fails nothing is lost; the driver is told.
-      let note: string | undefined;
-      if (e.replaces !== null) {
-        const patched = await patchCancelled(e.replaces);
-        note = patched === 200 ? "entry.oldCancelled" : "entry.oldNotCancelled";
-        // The POST reply's balance still counts the old row; read the balance again after the cancel.
-        await loadInfo(driver.truck.id);
-        const fresh = s.info;
-        if (fresh && fresh.truck.id === driver.truck.id) {
-          body = { ...body, balanceInr: fresh.balanceInr, balanceText: fresh.balanceText };
-        }
-      }
+      const note = e.replaces === null ? undefined : "entry.oldCancelled";
       setNotice(null);
       setOutcome({
         kind: "saved",
@@ -795,6 +787,23 @@ export default function DriverScreen() {
       });
     },
     [appLang, dispatch, planFor, t],
+  );
+
+  /** A saved entry from the list: the app shows old and new and asks for a yes. */
+  const handleFromList = useCallback(
+    (event: Extract<DialogueEvent, { type: "edit" | "remove" }>) => {
+      const s = session.current;
+      if (isBusy(s.dlg) || isWaitingForDriver(s.dlg) || s.understand || s.capture) return;
+      setNotice(null);
+      setOutcome(null);
+      setUnderstanding(null);
+      setLastHeard(null);
+      void planFor(appLang).then((plan) => {
+        setVoicePlan(plan);
+        dispatch(event);
+      });
+    },
+    [appLang, dispatch, planFor],
   );
   // ---------------------------------------------------------------------------
 
@@ -1102,9 +1111,17 @@ export default function DriverScreen() {
           disabled={(busy && !answerListening) || understandingLoading || working}
         />
       </footer>
+      <EditEntry
+        entry={editing}
+        onClose={() => setEditing(null)}
+        onChange={(entry, fixed) =>
+          handleFromList({ type: "edit", entry, fixed, text: `${t(categoryKey(fixed.category))} ${formatInr(fixed.amount_inr)}, ${t(paymentKey(fixed.payment_mode))}` })
+        }
+        onRemove={(entry) => handleFromList({ type: "remove", entry })}
+      />
       <TapEntry open={tapOpen} onClose={() => setTapOpen(false)} onSubmit={handleTapped} />
 
-      <DriverDetails data={overview} />
+      <DriverDetails data={overview} onOpen={setEditing} disabled={busy || understandingLoading || inDialogue} />
 
       {overview?.trip && (
         <DeliverySlip

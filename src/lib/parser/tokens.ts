@@ -54,6 +54,7 @@ const SCALE_SUFFIXES: Record<string, number> = { k: 1000, lakh: 100000, lac: 100
 function preclean(text: string): string {
   return toLatin(text)
     .replace(/\/-/g, " ") // "500/-"
+    .replace(/\b(was|is)n['’]?t\b/gi, "$1nt") // "it wasn't 500"
     .replace(/&/g, " and ")
     .replace(/\+/g, " aur ")
     .replace(/\brs\.\s*/gi, "rs ")

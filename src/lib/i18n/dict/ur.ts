@@ -400,4 +400,10 @@ export const ur: Dict = {
   "pod.count": "{count} بھیجی گئیں",
   "pod.full": "اس ٹرپ میں پہلے ہی 6 تصویریں ہیں۔",
   "wa.send": "WhatsApp پر بھیجیں",
+  // Changing a saved entry
+  "edit.title": "اندراج بدلیں",
+  "edit.hint": "بدلنے کے لیے اندراج پر ٹیپ کریں۔",
+  "edit.remove": "یہ اندراج منسوخ کریں",
+  // A saved entry that is no longer there to change
+  "edit.gone": "یہ اندراج پہلے ہی بدل چکا ہے۔ فہرست دوبارہ دیکھیں۔",
 };

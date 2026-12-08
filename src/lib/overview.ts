@@ -17,18 +17,16 @@ import { allowedDieselLitres, dieselLitresByTrip } from "@/lib/flags";
 import { audioUrlFor, photoUrlFor } from "@/lib/owner-data";
 import { assignedTruck, getTripTotals, listEntries, openTripOf } from "@/lib/repo";
 import { tripPhotos } from "@/lib/repo-live";
-import type { Category } from "@/lib/types";
+import { entryOfRow, type SavedEntry } from "@/lib/dialogue";
 
-export interface RecentEntry {
-  id: number;
-  category: Category;
-  amountInr: number;
-  quantity: number | null;
-  unit: string | null;
-  createdAt: number;
+/** One of the driver's own entries: what the list shows, and everything needed to change it. */
+export interface RecentEntry extends SavedEntry {
   audioUrl: string | null;
   photoUrl: string | null;
 }
+
+/** Entries of the trip sent to the driver; he sees five until he asks for more. */
+const RECENT_ROWS = 100;
 
 export interface DriverOverview {
   truck: { id: number; plate: string; name: string | null } | null;
@@ -107,13 +105,13 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
       used: Math.round((dieselLitresByTrip(confirmed).get(trip.id) ?? 0) * 10) / 10,
       allowed: allowedDieselLitres(trip.distance_km, truck.mileage_kmpl_x10),
     },
-    recent: confirmed.slice(0, 5).map((e) => ({
+    recent: confirmed.slice(0, RECENT_ROWS).map((e) => ({
+      ...entryOfRow(e),
       id: e.id,
-      category: e.category,
-      amountInr: e.amount_inr,
-      quantity: e.quantity,
-      unit: e.unit,
-      createdAt: e.created_at,
+      trip_id: e.trip_id,
+      status: e.status,
+      created_at: e.created_at,
+      transcript: e.transcript,
       audioUrl: audioUrlFor(e),
       photoUrl: photoUrlFor(e),
     })),

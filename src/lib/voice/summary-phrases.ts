@@ -13,8 +13,6 @@ export interface SummaryPhrases {
   spent(t: string, m: string): string;
   /** Truck(s) `t` spent nothing today; `many` when `t` is a list. */
   none(t: string, many: boolean): string;
-  /** Top category line: "<category> <amount>." */
-  top(c: string, a: string): string;
   /** `c` entries to check (`n` decides singular or plural). */
   flags(c: string, n: number): string;
   total(m: string): string;
@@ -29,7 +27,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "आज का हिसाब।",
     spent: (t, m) => `ट्रक ${t} ने आज ${m} खर्च किए।`,
     none: (t) => `ट्रक ${t} का आज कोई खर्चा नहीं।`,
-    top: (c, a) => `${c} ${a}।`,
     flags: (c, n) => `${c} एंट्री चेक करनी ${n === 1 ? "है" : "हैं"}।`,
     total: (m) => `कुल खर्चा ${m}।`,
     noFlags: "कोई एंट्री चेक नहीं करनी।",
@@ -40,7 +37,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "आजचा हिशोब.",
     spent: (t, m) => `ट्रक ${t} ने आज ${m} खर्च केले.`,
     none: (t, many) => `ट्रक ${t} ${many ? "यांचा" : "चा"} आज काही खर्च नाही.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c, n) => (n === 1 ? `${c} नोंद तपासायची आहे.` : `${c} नोंदी तपासायच्या आहेत.`),
     total: (m) => `एकूण खर्च ${m}.`,
     noFlags: "तपासायची कोणतीही नोंद नाही.",
@@ -51,7 +47,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "আজকের হিসাব।",
     spent: (t, m) => `ট্রাক ${t} আজ ${m} খরচ করেছে।`,
     none: (t) => `ট্রাক ${t} এর আজ কোনো খরচ নেই।`,
-    top: (c, a) => `${c} ${a}।`,
     flags: (c) => `${c} এন্ট্রি দেখে নিতে হবে।`,
     total: (m) => `মোট খরচ ${m}।`,
     noFlags: "দেখে নেওয়ার মতো কোনো এন্ট্রি নেই।",
@@ -62,7 +57,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "ఈరోజు లెక్క.",
     spent: (t, m) => `ట్రక్ ${t} ఈరోజు ${m} ఖర్చు చేసింది.`,
     none: (t) => `ట్రక్ ${t} కి ఈరోజు ఖర్చు లేదు.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c, n) => (n === 1 ? `${c} ఎంట్రీ చెక్ చేయాలి.` : `${c} ఎంట్రీలు చెక్ చేయాలి.`),
     total: (m) => `మొత్తం ఖర్చు ${m}.`,
     noFlags: "చెక్ చేయాల్సిన ఎంట్రీ ఏదీ లేదు.",
@@ -74,7 +68,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "இன்றைய கணக்கு.",
     spent: (t, m) => `லாரி ${t} இன்று ${m} செலவு செய்தது.`,
     none: (t) => `லாரி ${t}: இன்று செலவு இல்லை.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c, n) => (n === 1 ? `${c} பதிவைச் சரிபார்க்க வேண்டும்.` : `${c} பதிவுகளைச் சரிபார்க்க வேண்டும்.`),
     total: (m) => `மொத்தச் செலவு ${m}.`,
     noFlags: "சரிபார்க்க வேண்டிய பதிவு எதுவும் இல்லை.",
@@ -85,7 +78,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "આજનો હિસાબ.",
     spent: (t, m) => `ટ્રક ${t} એ આજે ${m} ખર્ચ્યા.`,
     none: (t) => `ટ્રક ${t} નો આજે કોઈ ખર્ચ નથી.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c) => `${c} એન્ટ્રી તપાસવાની છે.`,
     total: (m) => `કુલ ખર્ચ ${m}.`,
     noFlags: "તપાસવાની કોઈ એન્ટ્રી નથી.",
@@ -96,7 +88,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "آج کا حساب۔",
     spent: (t, m) => `ٹرک ${t} نے آج ${m} خرچ کیے۔`,
     none: (t) => `ٹرک ${t} کا آج کوئی خرچ نہیں۔`,
-    top: (c, a) => `${c} ${a}۔`,
     flags: (c, n) => (n === 1 ? `${c} اندراج چیک کرنا ہے۔` : `${c} اندراج چیک کرنے ہیں۔`),
     total: (m) => `کل خرچ ${m}۔`,
     noFlags: "کوئی اندراج چیک نہیں کرنا۔",
@@ -107,7 +98,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "ಇವತ್ತಿನ ಲೆಕ್ಕ.",
     spent: (t, m) => `ಲಾರಿ ${t} ಇವತ್ತು ${m} ಖರ್ಚು ಮಾಡಿದೆ.`,
     none: (t) => `ಲಾರಿ ${t}: ಇವತ್ತು ಖರ್ಚು ಇಲ್ಲ.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c, n) => (n === 1 ? `${c} ಎಂಟ್ರಿ ಪರಿಶೀಲಿಸಬೇಕು.` : `${c} ಎಂಟ್ರಿಗಳನ್ನು ಪರಿಶೀಲಿಸಬೇಕು.`),
     total: (m) => `ಒಟ್ಟು ಖರ್ಚು ${m}.`,
     noFlags: "ಪರಿಶೀಲಿಸಬೇಕಾದ ಎಂಟ್ರಿ ಯಾವುದೂ ಇಲ್ಲ.",
@@ -118,7 +108,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "ഇന്നത്തെ കണക്ക്.",
     spent: (t, m) => `ലോറി ${t} ഇന്ന് ${m} ചെലവാക്കി.`,
     none: (t) => `ലോറി ${t}: ഇന്ന് ചെലവില്ല.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c, n) => (n === 1 ? `${c} എൻട്രി പരിശോധിക്കണം.` : `${c} എൻട്രികൾ പരിശോധിക്കണം.`),
     total: (m) => `ആകെ ചെലവ് ${m}.`,
     noFlags: "പരിശോധിക്കേണ്ട എൻട്രി ഒന്നുമില്ല.",
@@ -129,7 +118,6 @@ export const SUMMARY_PHRASES: Record<AppLang, SummaryPhrases> = {
     intro: "Today's summary.",
     spent: (t, m) => `Truck ${t} spent ${m} today.`,
     none: (t, many) => `${many ? "Trucks" : "Truck"} ${t} had no spend today.`,
-    top: (c, a) => `${c} ${a}.`,
     flags: (c, n) => `${capitalise(c)} ${n === 1 ? "entry" : "entries"} to check.`,
     total: (m) => `Total spend ${m}.`,
     noFlags: "No entries to check.",

@@ -136,9 +136,20 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: s
   );
 }
 
-/** Today's spend by category and the last 5 entries. */
-export function DriverDetails({ data }: { data: DriverOverview | null }) {
+/** How many entries show before "Show all". */
+const FIRST_ROWS = 5;
+
+interface DriverDetailsProps {
+  data: DriverOverview | null;
+  /** Tap on an entry: change or cancel it. */
+  onOpen: (entry: RecentEntry) => void;
+  disabled: boolean;
+}
+
+/** Today's spend by category and the trip's entries; tap one to change it. */
+export function DriverDetails({ data, onOpen, disabled }: DriverDetailsProps) {
   const { t, lang } = useLang();
+  const [all, setAll] = useState(false);
   if (!data || !data.trip) return null;
   const { today, recent } = data;
   const top = today.byCategory[0]?.amountInr ?? 0;
@@ -174,35 +185,53 @@ export function DriverDetails({ data }: { data: DriverOverview | null }) {
         {recent.length === 0 ? (
           <p className="pt-1 text-callout text-gk-subtle">{t("dash.noEntries")}</p>
         ) : (
-          <ul>
-            {recent.map((e) => (
-              <RecentRow key={e.id} entry={e} bcp47={bcp47} />
-            ))}
-          </ul>
+          <>
+            <p className="text-caption text-gk-subtle">{t("edit.hint")}</p>
+            <ul>
+              {recent.slice(0, all ? undefined : FIRST_ROWS).map((e) => (
+                <RecentRow key={e.id} entry={e} bcp47={bcp47} onOpen={onOpen} disabled={disabled} />
+              ))}
+            </ul>
+            {!all && recent.length > FIRST_ROWS && (
+              <button type="button" onClick={() => setAll(true)} className="min-h-12 self-center px-4 text-callout font-medium text-gk-sky">
+                {t("report.all")} ({recent.length})
+              </button>
+            )}
+          </>
         )}
       </Panel>
     </div>
   );
 }
 
-function RecentRow({ entry, bcp47 }: { entry: RecentEntry; bcp47: string }) {
+function RecentRow({ entry, bcp47, onOpen, disabled }: { entry: RecentEntry; bcp47: string } & Pick<DriverDetailsProps, "onOpen" | "disabled">) {
   const { t } = useLang();
   const qty = entry.quantity && entry.unit ? ` · ${entry.quantity} ${entry.unit === "litre" ? "L" : entry.unit}` : "";
   return (
-    <li className="flex min-h-14 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0">
-      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-gk-raised text-gk-text">
+    <li className="relative flex min-h-16 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0">
+      {/* The whole row opens the entry; the photo and ▶ lie on top of it. */}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onOpen(entry)}
+        aria-label={`${t("edit.title")}: ${t(categoryKey(entry.category))}, ${formatInr(entry.amount_inr)}`}
+        className="absolute inset-0 -mx-2 rounded-[12px] transition-colors hover:bg-gk-raised/40 active:bg-gk-raised/60"
+      />
+      <span className="pointer-events-none relative inline-flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-gk-raised text-gk-text">
         <Icon name={CATEGORY_ICON[entry.category] ?? "receipt"} size={19} />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="pointer-events-none relative min-w-0 flex-1">
         <span className="block truncate text-body">{t(categoryKey(entry.category))}</span>
         <span className="block text-caption text-gk-subtle tabular-nums" dir="auto">
-          {clockTime(entry.createdAt, bcp47)}
+          {clockTime(entry.created_at, bcp47)}
           {qty}
         </span>
       </span>
-      <span className="shrink-0 text-body font-semibold tabular-nums">{formatInr(entry.amountInr)}</span>
-      {entry.photoUrl && <PhotoThumb src={entry.photoUrl} label={t("photo.bill")} className="size-12" />}
-      {entry.audioUrl && <ClipButton url={entry.audioUrl} />}
+      <span className="relative flex shrink-0 items-center gap-1 empty:hidden">
+        {entry.audioUrl && <ClipButton url={entry.audioUrl} />}
+        {entry.photoUrl && <PhotoThumb src={entry.photoUrl} label={t("photo.bill")} className="size-12" />}
+      </span>
+      <span className="pointer-events-none relative min-w-16 shrink-0 text-end text-body font-semibold tabular-nums">{formatInr(entry.amount_inr)}</span>
     </li>
   );
 }

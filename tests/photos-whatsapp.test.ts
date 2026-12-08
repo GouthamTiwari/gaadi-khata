@@ -107,10 +107,19 @@ describe("a photo of the bill", () => {
 
   it("moves on to the corrected copy, but never from another trip", async () => {
     await save({ photo: jpeg() });
-    await save({ keepPhotoOf: "1" });
-    expect(getEntry(2)!.photo_path).toBe(getEntry(1)!.photo_path);
-    await save({ keepPhotoOf: "1" }, "suresh", 2);
-    expect(getEntry(3)!.photo_path).toBeNull();
+    getDb().prepare("UPDATE entries SET created_at = 1000, lat = 17, lng = 78, audio_path = 'audio/a.webm' WHERE id = 1").run();
+    expect((await save({ replaces: "1" }, "suresh", 2)).status).toBe(409);
+    const changed = await save({ replaces: "1" });
+    expect(await changed.json()).toMatchObject({ balanceInr: 10000 - 9200 }); // one of the two counts
+    const [old, copy] = [getEntry(1)!, getEntry(2)!];
+    expect(old.status).toBe("cancelled");
+    // Same day, place, voice note and bill: only what was wrong is different.
+    expect(copy).toMatchObject({ status: "confirmed", created_at: 1000, lat: 17, lng: 78, audio_path: "audio/a.webm", photo_path: old.photo_path });
+    // A list that was out of date cannot bring it back or double it.
+    const again = await save({ replaces: "1" });
+    expect([again.status, ((await again.json()) as { error: string }).error]).toEqual([409, "already_changed"]);
+    expect((await save({ replaces: "x" })).status).toBe(409);
+    expect(getEntry(3)).toBeNull();
     const res = await patchEntry(signedIn("raju", U, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) }), {
       params: Promise.resolve({ id: "1" }),
     });

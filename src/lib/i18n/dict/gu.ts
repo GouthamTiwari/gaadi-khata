@@ -400,4 +400,10 @@ export const gu: Dict = {
   "pod.count": "{count} મોકલ્યા",
   "pod.full": "આ ટ્રિપમાં પહેલેથી 6 ફોટા છે.",
   "wa.send": "WhatsApp પર મોકલો",
+  // Changing a saved entry
+  "edit.title": "એન્ટ્રી બદલો",
+  "edit.hint": "બદલવા માટે એન્ટ્રી પર ટેપ કરો.",
+  "edit.remove": "આ એન્ટ્રી રદ કરો",
+  // A saved entry that is no longer there to change
+  "edit.gone": "આ એન્ટ્રી પહેલેથી બદલાઈ ગઈ છે. યાદી ફરી જુઓ.",
 };

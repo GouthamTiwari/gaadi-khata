@@ -400,4 +400,10 @@ export const mr: Dict = {
   "pod.count": "{count} पाठवले",
   "pod.full": "या ट्रिपमध्ये आधीच 6 फोटो आहेत.",
   "wa.send": "WhatsApp वर पाठवा",
+  // Changing a saved entry
+  "edit.title": "एंट्री बदला",
+  "edit.hint": "बदलण्यासाठी एंट्रीवर टॅप करा.",
+  "edit.remove": "ही एंट्री रद्द करा",
+  // A saved entry that is no longer there to change
+  "edit.gone": "ही एंट्री आधीच बदलली आहे. यादी पुन्हा पाहा.",
 };

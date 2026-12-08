@@ -5,7 +5,7 @@ import { isLatLng } from "@/lib/geo";
 import { formatInr } from "@/lib/money";
 import { errorResponse, withUrls } from "@/lib/owner-data";
 import { MAX_PHOTO_BYTES, readPhoto, removePhoto, savePhoto } from "@/lib/photo-store";
-import { assignedTruck, getDriverView, getEntry, getTrip, insertConfirmedEntries } from "@/lib/repo";
+import { assignedTruck, getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
 
 // SQLite and the file system are Node-only.
 export const runtime = "nodejs";
@@ -46,7 +46,7 @@ function idField(form: FormData, name: string): number | null {
  *   truckId, tripId
  *   audio       optional voice clip (audio/*, at most 2 MB)
  *   photo       optional photo of the bill (JPEG, at most 2 MB)
- *   keepPhotoOf optional id of the entry this one corrects: its bill photo is kept
+ *   replaces    optional id of the entry this one corrects; it is cancelled in the same step
  *   lat, lng    optional position; kept only if the driver shares his location
  * Everything is checked BEFORE anything is written: every entry against the
  * schema + whole rupees, the trip belongs to the truck and is open (409 if
@@ -127,8 +127,6 @@ export async function POST(request: Request): Promise<Response> {
     let audioPath: string | null = null;
     if (clipBytes && clipExt) audioPath = saveClip(clipBytes, clipExt);
     const newPhoto = photo ? savePhoto(photo.bytes) : null;
-    const corrected = getEntry(idField(form, "keepPhotoOf") ?? 0);
-    const keptPhoto = corrected?.trip_id === tripId ? corrected.photo_path : null;
     let saved;
     try {
       saved = insertConfirmedEntries(
@@ -138,7 +136,8 @@ export async function POST(request: Request): Promise<Response> {
         audioPath,
         undefined,
         me.value.user.share_location === 1 ? position(form) : null,
-        newPhoto ?? keptPhoto,
+        newPhoto,
+        form.has("replaces") ? (idField(form, "replaces") ?? 0) : null,
       );
     } catch (err) {
       if (audioPath) removeClip(audioPath);

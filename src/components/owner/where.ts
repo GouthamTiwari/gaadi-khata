@@ -4,7 +4,7 @@ import type { Translate } from "@/lib/i18n/core";
 import type { DocAlert, LiveTruck } from "@/lib/owner-feed";
 
 /** Within this many km of a town's centre the truck is simply "near" it. */
-const NEAR_KM = 8;
+export const NEAR_KM = 8;
 
 /** "Insurance expires in 12 days" for one paper. */
 export function docAlertText(d: DocAlert, t: Translate): string {

@@ -54,7 +54,7 @@ describe("sums over the ledger", () => {
       headline: "₹9,200",
       note: "100 litre",
       rows: [],
-      speech: "Lakshmi, Today. Diesel: 9,200 rupees. 100 litres",
+      speech: "The spend on diesel for Lakshmi today is 9,200 rupees. That is 100 litres.",
     });
     const all = answer("total spend today");
     expect(all.about).toBe("All trucks · Today");
@@ -123,6 +123,9 @@ describe("over the sample fleet", () => {
           expect(text).not.toBe("");
           expect(text).not.toMatch(/[{}]|undefined|NaN|null/);
         }
+        // Whole sentences: they end like one, and have no "label: value".
+        expect(r.speech).toMatch(/[.।۔]$/);
+        expect(r.speech).not.toMatch(/: |  /);
         expect(r.rows.length).toBeLessThanOrEqual(4);
       }
     }

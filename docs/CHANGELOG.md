@@ -21,3 +21,4 @@ One line per merged task.
 - 2026-11-30 Task 22 driver cash rules: only cash/UPI reduce driver cash, 'owner owes you' instead of negatives (660 tests). Review: orchestrator, APPROVED.
 - 2026-12-08 Task 23 reports, map and a finished look: laptop layout, Reports, Map with driver consent, paper reminders, PIN reset, one live feed, sample history (690 tests). On branch finals/prep.
 - 2026-12-08 Task 24 Android voice, asking the ledger, photos and WhatsApp: clip-only recording with ElevenLabs, tap entry after two misses, spoken answers by fixed rules, bill and delivery slip photos, trip account as a WhatsApp message (855 tests). Review: FIXES round 1, all fixed. On branch finals/prep.
+- 2026-12-08 Task 25 corrections and voice: change a saved entry by voice within two minutes or from the list later, Eleven v4 with whole sentences, room for the bottom menu (943 tests). Review: FIXES round 1, all fixed. On branch finals/prep.

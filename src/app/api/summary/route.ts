@@ -28,7 +28,7 @@ export function GET(request: Request) {
     const since = istDayStart(now);
     const entries = ownerEntries({ fleetId, since, limit: 2000 });
     const input = {
-      trucks: listFleetTrucks(fleetId).map((t) => ({ id: t.truck.id, plate: t.truck.plate })),
+      trucks: listFleetTrucks(fleetId).map((t) => ({ id: t.truck.id, plate: t.truck.plate, name: t.truck.name })),
       entries,
       flaggedEntryIds: entries.filter((e) => e.status === "confirmed" && e.flags.length > 0).map((e) => e.id),
     };

@@ -231,7 +231,7 @@ describe("truck names", () => {
 });
 
 describe("GET /api/driver/overview", () => {
-  it("shows the driver's own trip: cash, today by category, diesel vs allowed, last 5", async () => {
+  it("shows the driver's own trip: cash, today by category, diesel vs allowed, his entries", async () => {
     const raju = await demo("raju");
     const trip = openTripOf(1)!;
     insertConfirmedEntries(trip.id, [spend("diesel", 11400, 120)], "diesel", null);
@@ -250,7 +250,7 @@ describe("GET /api/driver/overview", () => {
     expect(body.today.byCategory.map((c: Json) => c.category)).toEqual(["diesel", "toll", "food"]);
     expect(body.diesel).toEqual({ used: 120, allowed: 142 }); // 500 km ÷ 3.5 km/l
     expect(body.recent).toHaveLength(3); // the cancelled repair is left out, Suresh's diesel too
-    expect(body.recent[0]).toMatchObject({ category: "food", amountInr: 220, audioUrl: null });
+    expect(body.recent[0]).toMatchObject({ category: "food", amount_inr: 220, payment_mode: "cash", trip_id: trip.id, audioUrl: null });
   });
 
   it("is driver-only, and empty parts when the driver has no truck", async () => {

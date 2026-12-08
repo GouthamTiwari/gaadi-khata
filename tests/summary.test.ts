@@ -44,7 +44,7 @@ describe("buildSummary (Hindi)", () => {
   it("names the truck, the total in Indian format and the flag count", () => {
     const s = buildSummary(seedPlusTwo(), "hi");
     expect(s.display).toBe(
-      "आज का हिसाब। ट्रक TS08 UA 4521 ने आज ₹18,300 खर्च किए। डीज़ल ₹11,400। " +
+      "आज का हिसाब। ट्रक TS08 UA 4521 ने आज ₹18,300 खर्च किए। इसमें सबसे ज़्यादा डीज़ल का है, ₹11,400। " +
         "1 एंट्री चेक करनी है। ट्रक AP39 TB 7788 का आज कोई खर्चा नहीं।",
     );
     expect(s.display).toContain("4521");
@@ -55,7 +55,7 @@ describe("buildSummary (Hindi)", () => {
     const s = buildSummary(seedPlusTwo(), "hi");
     expect(s.speech).toBe(
       "आज का हिसाब। ट्रक चार पाँच दो एक ने आज अठारह हज़ार तीन सौ रुपये खर्च किए। " +
-        "डीज़ल ग्यारह हज़ार चार सौ। एक एंट्री चेक करनी है। ट्रक सात सात आठ आठ का आज कोई खर्चा नहीं।",
+        "इसमें सबसे ज़्यादा डीज़ल का है, ग्यारह हज़ार चार सौ रुपये। एक एंट्री चेक करनी है। ट्रक सात सात आठ आठ का आज कोई खर्चा नहीं।",
     );
     expect(s.speech).not.toMatch(/₹|\d{1,3},\d/);
     expect(s.wordCount).toBe(countWords(s.speech));
@@ -69,8 +69,8 @@ describe("buildSummary (Hindi)", () => {
     const s = buildSummary({ trucks: TRUCKS, entries: [b, c, a], flaggedEntryIds: [b.id, c.id] }, "hi");
     // Most spend first, then the total.
     expect(s.display).toBe(
-      "आज का हिसाब। ट्रक TS08 UA 4521 ने आज ₹11,400 खर्च किए। डीज़ल ₹11,400। " +
-        "ट्रक AP39 TB 7788 ने आज ₹1,700 खर्च किए। टोल ₹1,700। 2 एंट्री चेक करनी हैं। कुल खर्चा ₹13,100।",
+      "आज का हिसाब। ट्रक TS08 UA 4521 ने आज ₹11,400 खर्च किए। इसमें सबसे ज़्यादा डीज़ल का है, ₹11,400। " +
+        "ट्रक AP39 TB 7788 ने आज ₹1,700 खर्च किए। इसमें सबसे ज़्यादा टोल का है, ₹1,700। 2 एंट्री चेक करनी हैं। कुल खर्चा ₹13,100।",
     );
     expect(s.speech).toContain("दो एंट्री चेक करनी हैं।");
     expect(s.speech).toContain("कुल खर्चा तेरह हज़ार एक सौ रुपये।");
@@ -104,12 +104,12 @@ describe("buildSummary (Telugu)", () => {
     expect(te.display).not.toBe(hi.display);
     expect(te.speech).not.toBe(hi.speech);
     expect(te.display).toBe(
-      "ఈరోజు లెక్క. ట్రక్ TS08 UA 4521 ఈరోజు ₹18,300 ఖర్చు చేసింది. డీజిల్ ₹11,400. " +
+      "ఈరోజు లెక్క. ట్రక్ TS08 UA 4521 ఈరోజు ₹18,300 ఖర్చు చేసింది. ఇందులో ఎక్కువ డీజిల్, ₹11,400. " +
         "1 ఎంట్రీ చెక్ చేయాలి. ట్రక్ AP39 TB 7788 కి ఈరోజు ఖర్చు లేదు.",
     );
     expect(te.speech).toBe(
       "ఈరోజు లెక్క. ట్రక్ నాలుగు ఐదు రెండు ఒకటి ఈరోజు పద్దెనిమిది వేల మూడు వందల రూపాయలు ఖర్చు చేసింది. " +
-        "డీజిల్ పదకొండు వేల నాలుగు వందలు. ఒక ఎంట్రీ చెక్ చేయాలి. ట్రక్ ఏడు ఏడు ఎనిమిది ఎనిమిది కి ఈరోజు ఖర్చు లేదు.",
+        "ఇందులో ఎక్కువ డీజిల్, పదకొండు వేల నాలుగు వందల రూపాయలు. ఒక ఎంట్రీ చెక్ చేయాలి. ట్రక్ ఏడు ఏడు ఎనిమిది ఎనిమిది కి ఈరోజు ఖర్చు లేదు.",
     );
     expect(te.wordCount).toBeLessThanOrEqual(MAX_SPEECH_WORDS);
   });
@@ -141,7 +141,7 @@ describe("truckDays", () => {
 });
 
 describe("word budget", () => {
-  it("stays within 60 spoken words with many busy trucks and points to the screen for the rest", () => {
+  it("stays within the spoken limit with many busy trucks and points to the screen for the rest", () => {
     const trucks = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, plate: `TS0${i} AB 10${i}${i}` }));
     const entries = trucks.flatMap((t, i) => [
       entry({ truck_id: t.id, category: "diesel", amount_inr: 12345 + i * 1000 }),
@@ -229,7 +229,8 @@ describe("GET /api/summary", () => {
     const { status, body } = await summaryJson("?lang=hi");
     expect(status).toBe(200);
     expect(body.lang).toBe("hi");
-    expect(body.display).toContain("TS08 UA 4521");
+    expect(body.display).toContain("Lakshmi"); // the name people use, not the number plate
+    expect(body.display).not.toContain("TS08 UA 4521");
     expect(body.display).toContain("₹18,300");
     expect(body.display).toContain("1 एंट्री चेक करनी है");
     expect(body.speech).toContain("एक एंट्री चेक करनी है");

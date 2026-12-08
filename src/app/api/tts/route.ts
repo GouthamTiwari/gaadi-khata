@@ -1,4 +1,4 @@
-// POST /api/tts { text, lang } → audio/mpeg from ElevenLabs (optional, Task 19).
+// POST /api/tts { text, lang } → audio/mpeg from ElevenLabs, sent on while it is made (optional, Task 19).
 //
 // Off unless TTS_PROVIDER=elevenlabs and ELEVENLABS_API_KEY are both set; then
 // it answers 404 { error: "key_not_set" } and the client uses the browser voice.

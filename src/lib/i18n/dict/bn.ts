@@ -400,4 +400,10 @@ export const bn: Dict = {
   "pod.count": "{count}টা পাঠানো হয়েছে",
   "pod.full": "এই ট্রিপে আগেই ৬টা ছবি আছে।",
   "wa.send": "WhatsApp-এ পাঠান",
+  // Changing a saved entry
+  "edit.title": "এন্ট্রি বদলান",
+  "edit.hint": "বদলাতে এন্ট্রিতে ট্যাপ করুন।",
+  "edit.remove": "এই এন্ট্রি বাতিল করুন",
+  // A saved entry that is no longer there to change
+  "edit.gone": "এই এন্ট্রি আগেই বদলানো হয়েছে। তালিকা আবার দেখুন।",
 };

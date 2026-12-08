@@ -180,7 +180,8 @@ export type RepoErrorCode =
   | "plate_taken"
   | "trip_open"
   | "driver_removed"
-  | "photos_full";
+  | "photos_full"
+  | "already_changed";
 
 /** Thrown by write functions. Suggested HTTP mapping: not_found 404, invalid 400, others 409. */
 export class RepoError extends Error {
@@ -443,6 +444,11 @@ export function findRecentDuplicate(
  * Saves entries the driver has ALREADY confirmed (by voice or ✓). All or
  * nothing: if any entry is invalid or the trip is closed, nothing is written.
  * `audioPath` is relative to DATA_DIR (e.g. "audio/<clip>.webm") or null.
+ *
+ * With `replaces` this is a correction: the old row is marked cancelled in the same
+ * step, and the corrected copy keeps its time and place (yesterday's diesel stays
+ * yesterday's) and its voice note and bill photo, unless new ones came with it. A row
+ * that was already changed or cancelled is refused, so nothing is counted twice.
  */
 export function insertConfirmedEntries(
   tripId: number,
@@ -452,6 +458,7 @@ export function insertConfirmedEntries(
   db: DB = getDb(),
   location: { lat: number; lng: number } | null = null,
   photoPath: string | null = null,
+  replaces: number | null = null,
 ): Entry[] {
   requireId(tripId, "tripId");
   if (!Array.isArray(entries) || entries.length === 0) {
@@ -480,7 +487,13 @@ export function insertConfirmedEntries(
     if (driver && trip.driver_id === null) {
       db.prepare("UPDATE trips SET driver_id = ? WHERE id = ?").run(driver.id, trip.id);
     }
-    const createdAt = Date.now();
+    const old = replaces === null ? null : getEntry(replaces, db);
+    if (replaces !== null && (old?.trip_id !== trip.id || old.status !== "confirmed")) {
+      throw new RepoError("already_changed", `entry ${replaces} was already changed`);
+    }
+    if (old) db.prepare("UPDATE entries SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(Date.now(), old.id);
+    const createdAt = old?.created_at ?? Date.now();
+    const at = old ?? location;
     const ids = clean.map(
       (e) =>
         insert.run({
@@ -489,11 +502,11 @@ export function insertConfirmedEntries(
           truck_id: trip.truck_id,
           driver_user_id: driver?.id ?? null,
           transcript: transcript.trim(),
-          audio_path: audioPath,
+          audio_path: audioPath ?? old?.audio_path ?? null,
           created_at: createdAt,
-          lat: location?.lat ?? null,
-          lng: location?.lng ?? null,
-          photo_path: photoPath,
+          lat: at?.lat ?? null,
+          lng: at?.lng ?? null,
+          photo_path: photoPath ?? old?.photo_path ?? null,
         }).lastInsertRowid as number,
     );
     return ids.map((id) => getEntry(id, db) as Entry);

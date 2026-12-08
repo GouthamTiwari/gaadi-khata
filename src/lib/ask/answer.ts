@@ -2,7 +2,7 @@
 // twice: short texts for the card, and one line for the voice with amounts the
 // way people say them. Every number is a sum over saved rows. Server-only.
 
-import { docAlertText, whereText } from "@/components/owner/where";
+import { docAlertText, NEAR_KM, whereText } from "@/components/owner/where";
 import { getDb, type DB } from "@/lib/db";
 import { dieselLitres } from "@/lib/flags";
 import { translator } from "@/lib/i18n";
@@ -12,8 +12,10 @@ import { ownerEntries, ownerTrucks, type OwnerTruck } from "@/lib/owner-data";
 import { daysUntil, fleetReport, liveTrucks } from "@/lib/owner-feed";
 import { listFleetDrivers, listFleetTruckRows, type Fleet, type LedgerEntry } from "@/lib/repo";
 import { closedTrips, listFleetDocs, reportEntries } from "@/lib/repo-live";
-import { lexicon } from "@/lib/voice/lexicon";
+import { ASK_PHRASES, type AskPhrases } from "@/lib/voice/ask-phrases";
+import { lexicon, placeName } from "@/lib/voice/lexicon";
 import { indianDigits, spokenAmount, spokenCount, spokenNumber } from "@/lib/voice/numbers";
+import { SUMMARY_PHRASES } from "@/lib/voice/summary-phrases";
 import { cleanQuestion, periodRange, readQuestion, type Names } from "./question";
 import { PERIOD_KEY, type Question } from "./types";
 
@@ -91,10 +93,10 @@ export function askLedger(
     return { status: "which", options, speech: `${t("ask.which")} ${options.map((o) => o.label).join(", ")}` };
   }
   const { question } = reading;
-  const found = LOOKUPS[question.topic]({ fleet, q: question, lang, now, db, t });
+  const name = nameOf(question);
+  const found = LOOKUPS[question.topic]({ fleet, q: question, name: name.replace(" · ", ", "), lang, now, db, t });
   // Say so when it is the whole fleet, so a name that was not heard is noticed.
-  const about = [nameOf(question) || t("ledger.allTrucks"), found.when].filter(Boolean).join(" · ");
-  const stop = lexicon(lang).stop;
+  const about = [name || t("ledger.allTrucks"), found.when].filter(Boolean).join(" · ");
   return {
     status: "answer",
     question,
@@ -104,13 +106,15 @@ export function askLedger(
     note: found.note ?? null,
     rows: found.rows.slice(0, MAX_ROWS),
     href: found.href,
-    speech: [about.replaceAll(" · ", ", "), ...found.say].filter(Boolean).join(`${stop} `),
+    speech: found.say.join(" "),
   };
 }
 
 interface Ctx {
   fleet: Fleet;
   q: Question;
+  /** Who the question names ("Raju, Lakshmi"), or "". */
+  name: string;
   lang: AppLang;
   now: number;
   db: DB;
@@ -125,7 +129,20 @@ interface Found {
   note?: string | null;
   rows: AnswerRow[];
   href: string | null;
+  /** Whole sentences for the voice. */
   say: string[];
+}
+
+/** One spoken sentence. {in} and {when} say what it covers, so an answer is never just a number. */
+function tell(c: Ctx, key: Exclude<keyof AskPhrases, "when">, vars: Record<string, string | number> = {}): string {
+  const p = ASK_PHRASES[c.lang];
+  const all: Record<string, string | number> = {
+    in: c.name ? p.inAccount.replace("{name}", c.name) : p.allTrucks,
+    when: p.when[c.q.period],
+    ...vars,
+  };
+  const text = p[key].replace(/\{(\w+)\}/g, (_, k: string) => String(all[k] ?? ""));
+  return c.lang === "en" ? text.replace(/\b1 days\b/, "1 day") : text;
 }
 
 const ofQuestion = (q: Question) => (e: LedgerEntry) =>
@@ -165,10 +182,12 @@ function spend(c: Ctx): Found {
   const byCategory = totals(entries, (e) => t(`cat.${e.category}`));
   const parts = oneTruck ? (q.category ? [] : byCategory) : byTruck;
   const showLitres = q.category === "diesel" && litres > 0;
-  const say = [`${label.replace(" · ", ", ")}: ${spokenAmount(total, lang)}`];
-  if (total === 0) say.splice(0, 1, t("ask.none"));
-  if (showLitres) say.push(`${spokenNumber(litres, lang)} ${lexicon(lang).litres}`);
-  if (parts.length > 1) say.push(t("ask.most", { name: parts[0][0], amount: spokenAmount(parts[0][1], lang) }));
+  const amount = spokenAmount(total, lang);
+  const what = q.category ? lexicon(lang).categories[q.category] : "";
+  const say = [total === 0 ? tell(c, "none") : q.category ? tell(c, "spentOn", { what: lang === "en" ? what.toLowerCase() : what, amount }) : tell(c, "spent", { amount })];
+  if (showLitres) say.push(tell(c, "litres", { litres: spokenNumber(litres, lang) }));
+  if (q.payment && q.payment !== "unknown") say.push(tell(c, "onlyPaidBy", { pay: lexicon(lang).payments[q.payment] }));
+  if (parts.length > 1) say.push(tell(c, "most", { name: parts[0][0], amount: spokenAmount(parts[0][1], lang) }));
   return {
     when: t(PERIOD_KEY[q.period]),
     label,
@@ -200,7 +219,7 @@ function freight(c: Ctx): Found {
     headline: formatInr(total),
     rows: [],
     href: "/owner/reports",
-    say: [`${label}: ${spokenAmount(total, c.lang)}`],
+    say: [tell(c, "freight", { amount: spokenAmount(total, c.lang) })],
   };
 }
 
@@ -219,9 +238,8 @@ function earning(c: Ctx): Found {
     ],
     href: "/owner/reports",
     say: [
-      `${label}: ${spokenAmount(Math.abs(left), lang)}`,
-      `${t("settle.freight")}: ${spokenAmount(got, lang)}`,
-      `${t("settle.spends")}: ${spokenAmount(spent, lang)}`,
+      tell(c, left < 0 ? "lost" : "earned", { amount: spokenAmount(Math.abs(left), lang) }),
+      tell(c, "inAndOut", { in: spokenAmount(got, lang), out: spokenAmount(spent, lang) }),
     ],
   };
 }
@@ -235,8 +253,9 @@ function cash(c: Ctx): Found {
     return { driver, owed: s.kind === "owner_owes", amount: s.amountInr };
   };
   if (open.length === 0) {
-    return { when: null, label: t("owner.cashWithDriver"), headline: "—", note: t("trip.none"), rows: [], href: null, say: [t("trip.none")] };
+    return { when: null, label: t("owner.cashWithDriver"), headline: "—", note: t("trip.none"), rows: [], href: null, say: [tell(c, "noTrip")] };
   }
+  const sayLine = (l: ReturnType<typeof line>) => tell(c, l.owed ? "youOwe" : "cash", { name: l.driver, amount: spokenAmount(l.amount, lang) });
   if (open.length === 1) {
     const { driver, owed, amount } = line(open[0]);
     const m = open[0].totals!;
@@ -250,7 +269,7 @@ function cash(c: Ctx): Found {
         { label: t("settle.driverPaid"), value: formatInr(m.driverPaidInr) },
       ],
       href: null,
-      say: [owed || c.q.driverId !== null ? `${label}: ${spokenAmount(amount, lang)}` : `${label}, ${driver}: ${spokenAmount(amount, lang)}`],
+      say: [sayLine({ driver, owed, amount })],
     };
   }
   const lines = open.map(line).sort((a, b) => Number(a.owed) - Number(b.owed) || b.amount - a.amount);
@@ -262,17 +281,17 @@ function cash(c: Ctx): Found {
     headline: formatInr(out),
     rows,
     href: "/owner",
+    // The card has everyone; the voice says the total, who holds the most and whom he owes.
     say: [
-      `${t("owner.cashWithDriver")}: ${spokenAmount(out, lang)}`,
-      ...lines
-        .slice(0, MAX_ROWS)
-        .map((l) => `${l.owed ? t("cash.youOwe", { driver: l.driver }) : l.driver}: ${spokenAmount(l.amount, lang)}`),
+      tell(c, "cashTotal", { amount: spokenAmount(out, lang) }),
+      ...lines.filter((l) => !l.owed).slice(0, 1).map(sayLine),
+      ...lines.filter((l) => l.owed).slice(0, 2).map(sayLine),
     ],
   };
 }
 
 function mileage(c: Ctx): Found {
-  const { t, q } = c;
+  const { t } = c;
   const ids = new Set(trucksOf(c).map((x) => x.truck.id));
   const lines = fleetReport(c.fleet.id, MILEAGE_DAYS, c.now, c.db)
     .trucks.filter((x) => ids.has(x.truckId) && x.kmpl !== null)
@@ -282,16 +301,18 @@ function mileage(c: Ctx): Found {
   const worst = lines[0];
   const name = worst.name ?? worst.plate;
   const text = (kmpl: number) => t("report.kmpl", { kmpl });
+  const sayTruck = (x: (typeof lines)[number]) => tell(c, "mileage", { name: x.name ?? x.plate, kmpl: x.kmpl!, rated: x.ratedKmpl });
   if (lines.length === 1) {
     const should = t("ask.rated", { kmpl: worst.ratedKmpl });
-    return { ...base, headline: text(worst.kmpl!), note: should, rows: [], say: [...(q.truckId === null ? [name] : []), text(worst.kmpl!), should] };
+    return { ...base, headline: text(worst.kmpl!), note: should, rows: [], say: [sayTruck(worst)] };
   }
   return {
     ...base,
     headline: `${name}: ${text(worst.kmpl!)}`,
     note: t("ask.rated", { kmpl: worst.ratedKmpl }),
     rows: lines.map((x) => ({ label: x.name ?? x.plate, value: `${x.kmpl} / ${x.ratedKmpl}` })),
-    say: lines.slice(0, MAX_ROWS).map((x) => `${x.name ?? x.plate}: ${text(x.kmpl!)}`),
+    // The card lists them all; the voice says the one to look at.
+    say: [sayTruck(worst)],
   };
 }
 
@@ -312,12 +333,12 @@ function check(c: Ctx): Found {
     })),
     href: none ? null : "/owner/ledger",
     say: none
-      ? [t("flag.none")]
+      ? [SUMMARY_PHRASES[lang].noFlags]
       : [
-          t("attention.flags", { count: lang === "en" ? flagged.length : spokenCount(flagged.length, lang) }),
+          SUMMARY_PHRASES[lang].flags(spokenCount(flagged.length, lang), flagged.length),
           ...flagged
             .slice(0, 2)
-            .map((e) => `${e.truck_name ?? e.truck_plate}, ${t(`cat.${e.category}`)}: ${spokenAmount(e.amount_inr, lang)}`),
+            .map((e) => tell(c, "item", { name: e.truck_name ?? e.truck_plate, what: lexicon(lang).categories[e.category], amount: spokenAmount(e.amount_inr, lang) })),
         ],
   };
 }
@@ -328,33 +349,39 @@ function where(c: Ctx): Found {
   const live = liveTrucks(open, c.db);
   const lines = open.map((x) => {
     const at = live.find((l) => l.truckId === x.truck.id);
+    const name = x.truck.name ?? x.truck.plate;
+    const near = at?.last?.near;
+    const percent = at && at.progress !== null ? Math.round(at.progress * 100) : null;
     return {
-      name: x.truck.name ?? x.truck.plate,
+      name,
       route: `${x.trip!.from_city} → ${x.trip!.to_city}`,
       place: at ? whereText(at, t) : t("map.off"),
-      progress: at && at.progress !== null ? t("map.progress", { percent: Math.round(at.progress * 100) }) : null,
-      known: Boolean(at?.last),
+      percent,
+      known: Boolean(near),
+      say: near
+        ? tell(c, near.km <= NEAR_KM ? "near" : "kmFrom", { name, city: placeName(near.city, c.lang), km: near.km })
+        : tell(c, "locationOff", { name }),
     };
   });
   const base = { when: null, label: t("tab.map"), href: "/owner/map" };
-  if (lines.length === 0) return { ...base, headline: t("trip.none"), rows: [], href: null, say: [t("trip.none")] };
+  if (lines.length === 0) return { ...base, headline: t("trip.none"), rows: [], href: null, say: [tell(c, "noTrip")] };
   if (lines.length === 1) {
     const [l] = lines;
     return {
       ...base,
       label: l.route,
       headline: l.place,
-      note: l.progress,
+      note: l.percent === null ? null : t("map.progress", { percent: l.percent }),
       rows: [],
-      say: [...(c.q.truckId === null ? [l.name] : []), l.place, l.progress ?? l.route.replace(" → ", ", ")],
+      say: [l.say, ...(l.percent === null ? [] : [tell(c, "progress", { percent: l.percent })])],
     };
   }
-  lines.sort((a, b) => Number(b.known) - Number(a.known));
+  lines.sort((x, y) => Number(y.known) - Number(x.known));
   return {
     ...base,
     headline: `${t("dash.openTrips")}: ${lines.length}`,
     rows: lines.map((l) => ({ label: l.name, value: l.place })),
-    say: lines.slice(0, MAX_ROWS).map((l) => `${l.name}: ${l.place}`),
+    say: lines.filter((l, i) => l.known || i === 0).slice(0, 3).map((l) => l.say),
   };
 }
 
@@ -363,18 +390,26 @@ function papers(c: Ctx): Found {
   const trucks = new Map(trucksOf(c).map((x) => [x.truck.id, x.truck.name ?? x.truck.plate]));
   const docs = listFleetDocs(c.fleet.id, c.db)
     .filter((d) => trucks.has(d.truck_id) && (c.q.doc === null || d.kind === c.q.doc))
-    .map((d) => ({
-      truck: trucks.get(d.truck_id)!,
-      text: docAlertText({ truckId: d.truck_id, kind: d.kind, expiresOn: d.expires_on, daysLeft: daysUntil(d.expires_on, c.now) }, t),
-    }));
+    .map((d) => {
+      const daysLeft = daysUntil(d.expires_on, c.now);
+      const truck = trucks.get(d.truck_id)!;
+      return {
+        truck,
+        text: docAlertText({ truckId: d.truck_id, kind: d.kind, expiresOn: d.expires_on, daysLeft }, t),
+        say: tell(c, daysLeft === 0 ? "paperToday" : daysLeft < 0 ? "paperExpired" : "paperSoon", {
+          name: truck,
+          doc: c.lang === "en" && d.kind !== "puc" ? t(`doc.${d.kind}`).toLowerCase() : t(`doc.${d.kind}`),
+          days: Math.abs(daysLeft),
+        }),
+      };
+    });
   const base = { when: null, label: t("doc.title"), href: "/owner/fleet" };
   if (docs.length === 0) return { ...base, headline: "—", note: t("doc.hint"), rows: [], say: [t("doc.hint")] };
-  const line = (d: (typeof docs)[number]) => (trucks.size > 1 ? `${d.truck}: ${d.text}` : d.text);
   return {
     ...base,
-    headline: line(docs[0]),
+    headline: trucks.size > 1 ? `${docs[0].truck}: ${docs[0].text}` : docs[0].text,
     rows: docs.slice(1).map((d) => ({ label: trucks.size > 1 ? d.truck : "", value: d.text })),
-    say: docs.slice(0, 2).map(line),
+    say: docs.slice(0, 2).map((d) => d.say),
   };
 }
 
