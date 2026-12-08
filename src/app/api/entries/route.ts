@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/guard";
 import { checkClip, MAX_AUDIO_BYTES, removeClip, saveClip } from "@/lib/audio-store";
 import { validateExtraction } from "@/lib/ai/validate";
+import { isLatLng } from "@/lib/geo";
 import { formatInr } from "@/lib/money";
 import { audioUrlFor, errorResponse } from "@/lib/owner-data";
 import { assignedTruck, getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
@@ -15,6 +16,15 @@ const MAX_TRANSCRIPT_CHARS = 2000;
 const MAX_ENTRIES = 20;
 /** Room for the text fields on top of the biggest clip. */
 const MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024;
+
+/** The position sent with a save, if it is a real one. A bad one is ignored: it must never block a save. */
+function position(form: FormData): { lat: number; lng: number } | null {
+  const [lat, lng] = ["lat", "lng"].map((k) => {
+    const v = form.get(k);
+    return typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  });
+  return isLatLng(lat, lng) ? { lat, lng } : null;
+}
 
 function bad(status: number, error: string, message: string): Response {
   return Response.json({ error, message }, { status });
@@ -34,6 +44,7 @@ function idField(form: FormData, name: string): number | null {
  *   transcript  what the driver said or typed
  *   truckId, tripId
  *   audio       optional voice clip (audio/*, at most 2 MB)
+ *   lat, lng    optional position; kept only if the driver shares his location
  * Everything is checked BEFORE anything is written: every entry against the
  * schema + whole rupees, the trip belongs to the truck and is open (409 if
  * closed), and the clip's size and type. Then the clip is written and all
@@ -111,7 +122,14 @@ export async function POST(request: Request): Promise<Response> {
     if (clipBytes && clipExt) audioPath = saveClip(clipBytes, clipExt);
     let saved;
     try {
-      saved = insertConfirmedEntries(tripId, checked.value.entries, transcript, audioPath);
+      saved = insertConfirmedEntries(
+        tripId,
+        checked.value.entries,
+        transcript,
+        audioPath,
+        undefined,
+        me.value.user.share_location === 1 ? position(form) : null,
+      );
     } catch (err) {
       if (audioPath) removeClip(audioPath);
       throw err;

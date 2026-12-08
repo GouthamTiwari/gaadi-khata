@@ -31,6 +31,11 @@ export const PAYMENT_MODES = [
 
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
+/** Truck papers whose expiry the owner can track. */
+export const DOC_KINDS = ["insurance", "fitness", "permit", "puc"] as const;
+
+export type DocKind = (typeof DOC_KINDS)[number];
+
 /** One spend (or receipt) pulled out of a transcript. */
 export interface ParsedEntry {
   category: Category;

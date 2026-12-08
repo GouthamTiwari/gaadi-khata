@@ -13,6 +13,7 @@ import {
   type Truck,
   type User,
 } from "@/lib/repo";
+import { SEED } from "@/lib/seed-data";
 
 export function publicUser(u: User) {
   return { id: u.id, name: u.name, username: u.username, role: u.role, lang: u.lang, status: u.status };
@@ -62,8 +63,9 @@ export function meJson(user: User, fleet: Fleet, db: DB = getDb()) {
   const truck = isOwner ? null : assignedTruck(user.id, db);
   const trip = truck ? openTripOf(truck.id, db) : null;
   return {
-    user: publicUser(user),
-    fleet: publicFleet(fleet, isOwner),
+    user: { ...publicUser(user), shareLocation: user.share_location === 1 },
+    // The sample fleet is open to everyone, so its drivers are warned before they share a location.
+    fleet: { ...publicFleet(fleet, isOwner), isSample: fleet.join_code === SEED.fleet.joinCode },
     truck: truck ? { id: truck.id, plate: truck.plate, name: truck.name ?? null, mileageKmpl: truck.mileage_kmpl_x10 / 10 } : null,
     trip: trip ? tripJson(trip, db) : null,
   };

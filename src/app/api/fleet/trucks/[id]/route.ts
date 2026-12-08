@@ -4,7 +4,8 @@ import { cleanId } from "@/lib/auth/validate";
 import { truckJson } from "@/lib/auth/views";
 import { errorResponse } from "@/lib/owner-data";
 import { getDb } from "@/lib/db";
-import { assignTruck, renameTruck } from "@/lib/repo";
+import { assignTruck, getTruck, renameTruck } from "@/lib/repo";
+import { setTruckDocs } from "@/lib/repo-live";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
  * driverId assigns the truck to an active driver of the fleet (moving him off
  * any other truck), or unassigns it with null. name sets the friendly name
  * (trimmed, 1–24 characters; null or "" clears it). Either or both may be sent.
+ * docs sets paper expiry dates: { insurance?, fitness?, permit?, puc?: "YYYY-MM-DD" | null }.
  * 400 invalid, 404 truck or driver not in this fleet, 409 driver_removed.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -24,8 +26,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await readJsonObject(request);
   const hasDriver = Boolean(body && "driverId" in body);
   const hasName = Boolean(body && "name" in body);
-  if (!body || (!hasDriver && !hasName)) {
-    return jsonError(400, "invalid_body", "Send JSON: { driverId?: number | null, name?: string | null }");
+  const hasDocs = Boolean(body && "docs" in body);
+  if (!body || (!hasDriver && !hasName && !hasDocs)) {
+    return jsonError(400, "invalid_body", "Send JSON: { driverId?: number | null, name?: string | null, docs?: object }");
   }
   const driverId = body.driverId === null ? null : cleanId(body.driverId);
   if (hasDriver && body.driverId !== null && driverId === null) {
@@ -37,7 +40,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const truck = getDb().transaction(() => {
       let row = hasName ? renameTruck(fleetId, truckId, body.name) : null;
       if (hasDriver) row = assignTruck(fleetId, truckId, driverId);
-      return row!;
+      if (hasDocs) setTruckDocs(fleetId, truckId, body.docs);
+      return row ?? getTruck(truckId)!;
     })();
     return Response.json({ truck: truckJson(truck) });
   } catch (err) {

@@ -8,7 +8,7 @@ import Database from "better-sqlite3";
 import { randomBytes } from "node:crypto";
 import { hashPin, type PinHash } from "@/lib/auth/pin";
 import { generateJoinCode } from "@/lib/auth/validate";
-import { CATEGORIES, PAYMENT_MODES } from "@/lib/types";
+import { CATEGORIES, DOC_KINDS, PAYMENT_MODES } from "@/lib/types";
 import { SEED, type SeedAccount, type SeedData } from "@/lib/seed-data";
 
 export type DB = Database.Database;
@@ -140,6 +140,37 @@ CREATE INDEX IF NOT EXISTS users_fleet ON users (fleet_id, role);
 `;
 
 /**
+ * Location and truck papers. Notes:
+ * - locations: where a driver was while sharing was on, on an open trip only.
+ *   Not ledger data: points older than LOCATION_KEEP_DAYS are removed
+ *   (repo-live.ts). lat/lng are REAL because they are measurements, not money.
+ * - truck_docs: one expiry date per paper per truck, as an India date 'YYYY-MM-DD'.
+ */
+export const LIVE_SQL = `
+CREATE TABLE IF NOT EXISTS locations (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  truck_id    INTEGER NOT NULL REFERENCES trucks(id),
+  trip_id     INTEGER NOT NULL REFERENCES trips(id),
+  lat         REAL NOT NULL CHECK (lat BETWEEN -90 AND 90),
+  lng         REAL NOT NULL CHECK (lng BETWEEN -180 AND 180),
+  accuracy_m  INTEGER,
+  speed_kmph  INTEGER,
+  recorded_at INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS locations_trip_time ON locations (trip_id, recorded_at);
+CREATE INDEX IF NOT EXISTS locations_time ON locations (recorded_at);
+
+CREATE TABLE IF NOT EXISTS truck_docs (
+  truck_id   INTEGER NOT NULL REFERENCES trucks(id),
+  kind       TEXT NOT NULL CHECK (kind IN (${sqlList(DOC_KINDS)})),
+  expires_on TEXT NOT NULL CHECK (expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  PRIMARY KEY (truck_id, kind)
+) STRICT;
+`;
+
+/**
  * Columns added to v1 tables (ALTER TABLE ADD COLUMN only when PRAGMA
  * table_info says the column is missing). New REFERENCES columns default to
  * NULL, which SQLite requires for ADD COLUMN with foreign keys on.
@@ -148,6 +179,9 @@ CREATE INDEX IF NOT EXISTS users_fleet ON users (fleet_id, role);
  * - entries.driver_user_id: who recorded the entry. v1's entries.driver_id
  *   still points at the old `drivers` table, so it stays for old rows only.
  * - trucks.name: an optional friendly name ("Lakshmi") the owner gives a truck.
+ * - users.share_location: the driver's own choice (0 until he turns it on).
+ * - users.sessions_from: cookies issued before this time no longer work (PIN reset).
+ * - entries.lat / lng: where the spend was recorded, if the driver shares it.
  */
 const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string }> = [
   { table: "trucks", column: "fleet_id", ddl: "INTEGER REFERENCES fleets(id)" },
@@ -155,6 +189,10 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: "trips", column: "driver_id", ddl: "INTEGER REFERENCES users(id)" },
   { table: "entries", column: "driver_user_id", ddl: "INTEGER REFERENCES users(id)" },
   { table: "trucks", column: "name", ddl: "TEXT" },
+  { table: "users", column: "share_location", ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "users", column: "sessions_from", ddl: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "entries", column: "lat", ddl: "REAL" },
+  { table: "entries", column: "lng", ddl: "REAL" },
 ];
 
 /** Indexes on the added columns (created after the columns exist). */
@@ -174,6 +212,7 @@ function hasColumn(db: DB, table: string, column: string): boolean {
 export function migrate(db: DB): void {
   db.exec(SCHEMA_SQL);
   db.exec(ACCOUNTS_SQL);
+  db.exec(LIVE_SQL);
   const namesAdded = !hasColumn(db, "trucks", "name");
   for (const { table, column, ddl } of ADDED_COLUMNS) {
     if (!hasColumn(db, table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
@@ -193,7 +232,7 @@ function nameSeedTrucks(db: DB): void {
 // Demo PIN hashes are worked out once per process: scrypt is deliberately slow
 // and tests reseed hundreds of times. Each demo user still has its own salt.
 const demoHashes = new Map<string, PinHash>();
-function demoPinHash(account: SeedAccount): PinHash {
+export function demoPinHash(account: SeedAccount): PinHash {
   let h = demoHashes.get(account.username);
   if (!h) {
     h = hashPin(account.pin);

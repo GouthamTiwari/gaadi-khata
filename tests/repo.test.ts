@@ -138,8 +138,8 @@ describe("schema", () => {
         if (c.type === "REAL") realColumns.push(`${table}.${c.name}`);
       }
     }
-    // Litres can be fractional; it is the only REAL column and it is not money.
-    expect(realColumns).toEqual(["entries.quantity"]);
+    // Litres and map positions can be fractional; they are the only REAL columns and they are not money.
+    expect(realColumns).toEqual(["entries.quantity", "entries.lat", "entries.lng"]);
   });
 
   it("the database itself refuses a fractional amount (STRICT table)", () => {

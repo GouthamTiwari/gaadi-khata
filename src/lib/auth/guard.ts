@@ -42,6 +42,8 @@ export function requireUser(request: Request, role?: Role, db: DB = getDb()): Gu
   const fleet = user ? getFleet(user.fleet_id, db) : null;
   if (!user || !fleet) return fail(signedOut(request, token !== null));
   if (user.status !== "active") return fail(removedResponse());
+  // A PIN reset signs the driver out of every phone that used the old PIN.
+  if (claims && claims.issuedAt < user.sessions_from) return fail(signedOut(request, true));
   if (role && user.role !== role) {
     return fail(jsonError(403, "wrong_role", role === "owner" ? "Only the fleet owner can do this" : "Only a driver can do this"));
   }

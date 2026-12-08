@@ -1,4 +1,5 @@
-// Every database query in the app lives here, so API routes stay thin.
+// Every ledger, account and fleet query lives here, so API routes stay thin.
+// (Location, truck papers, PIN reset and report queries: repo-live.ts.)
 //
 // Conventions:
 // - Each function takes the connection as its LAST argument, defaulting to the
@@ -77,6 +78,10 @@ export interface User extends PinHash {
   fleet_id: number;
   created_at: number;
   removed_at: number | null;
+  /** 1 when the driver chose to share his location on trips. */
+  share_location: number;
+  /** Cookies issued before this time are refused (set by a PIN reset). */
+  sessions_from: number;
 }
 
 export interface Fleet {
@@ -130,6 +135,9 @@ export interface Entry extends ParsedEntry {
   /** Milliseconds since epoch (UTC). */
   created_at: number;
   cancelled_at: number | null;
+  /** Where the entry was recorded; null unless the driver shares his location. */
+  lat: number | null;
+  lng: number | null;
 }
 
 /** Entry plus the names the owner's ledger table shows. */
@@ -439,6 +447,7 @@ export function insertConfirmedEntries(
   transcript: string,
   audioPath: string | null,
   db: DB = getDb(),
+  location: { lat: number; lng: number } | null = null,
 ): Entry[] {
   requireId(tripId, "tripId");
   if (!Array.isArray(entries) || entries.length === 0) {
@@ -452,9 +461,9 @@ export function insertConfirmedEntries(
 
   const insert = db.prepare(
     `INSERT INTO entries (trip_id, truck_id, driver_user_id, category, amount_inr, quantity, unit,
-       place, vehicle, payment_mode, counterparty, transcript, status, audio_path, created_at)
+       place, vehicle, payment_mode, counterparty, transcript, status, audio_path, created_at, lat, lng)
      VALUES (@trip_id, @truck_id, @driver_user_id, @category, @amount_inr, @quantity, @unit,
-       @place, @vehicle, @payment_mode, @counterparty, @transcript, 'confirmed', @audio_path, @created_at)`,
+       @place, @vehicle, @payment_mode, @counterparty, @transcript, 'confirmed', @audio_path, @created_at, @lat, @lng)`,
   );
 
   return db.transaction(() => {
@@ -478,6 +487,8 @@ export function insertConfirmedEntries(
           transcript: transcript.trim(),
           audio_path: audioPath,
           created_at: createdAt,
+          lat: location?.lat ?? null,
+          lng: location?.lng ?? null,
         }).lastInsertRowid as number,
     );
     return ids.map((id) => getEntry(id, db) as Entry);
@@ -543,6 +554,8 @@ export function resetDemoData(db: DB = getDb()): { audioPaths: string[] } {
     ).map((r) => r.audio_path);
     // Order matters: foreign keys are on, and fleets <-> users point at each other.
     db.exec(`
+      DELETE FROM locations;
+      DELETE FROM truck_docs;
       DELETE FROM entries;
       DELETE FROM trips;
       DELETE FROM drivers;
@@ -695,7 +708,14 @@ function fleetDriverUser(fleetId: number, driverId: number, db: DB): User {
 }
 
 /** Adds a truck to the fleet. The plate must be new (spaces ignored, so "TS08UA4521" = "TS08 UA 4521"). */
-export function addTruck(fleetId: number, plate: string, mileageKmplX10: number, db: DB = getDb()): Truck {
+export function addTruck(
+  fleetId: number,
+  plate: string,
+  mileageKmplX10: number,
+  db: DB = getDb(),
+  rawName: unknown = null,
+): Truck {
+  const name = cleanTruckName(rawName);
   if (!Number.isSafeInteger(mileageKmplX10) || mileageKmplX10 <= 0) {
     throw new RepoError("invalid", "mileage must be a positive number");
   }
@@ -706,8 +726,8 @@ export function addTruck(fleetId: number, plate: string, mileageKmplX10: number,
       const same = db.prepare("SELECT id FROM trucks WHERE REPLACE(plate, ' ', '') = ?").get(plateKey(plate));
       if (same) throw new RepoError("plate_taken", `truck ${plate} already exists`);
       const id = db
-        .prepare("INSERT INTO trucks (owner_id, plate, mileage_kmpl_x10, fleet_id) VALUES (?, ?, ?, ?)")
-        .run(fleet.legacy_owner_id, plate, mileageKmplX10, fleetId).lastInsertRowid as number;
+        .prepare("INSERT INTO trucks (owner_id, plate, mileage_kmpl_x10, fleet_id, name) VALUES (?, ?, ?, ?, ?)")
+        .run(fleet.legacy_owner_id, plate, mileageKmplX10, fleetId, name).lastInsertRowid as number;
       return getTruck(id, db) as Truck;
     })();
   } catch (err) {
