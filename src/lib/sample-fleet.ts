@@ -6,11 +6,11 @@
 // Raju and Suresh keep their clean open trips with the full advance: they are
 // the two drivers a visitor signs in as to speak a first spend.
 
-import { getDb, demoPinHash, insertUser, type DB } from "@/lib/db";
+import { getDb, demoPinHash, insertUser, setSampleMoney, type DB } from "@/lib/db";
 import { DAY_MS, istDayStart } from "@/lib/dashboard";
 import { cityByName } from "@/lib/geo";
 import { payerOf } from "@/lib/money";
-import { getUserByUsername } from "@/lib/repo";
+import { getUserByUsername, recordTripPay } from "@/lib/repo";
 import { SEED, type SeedAccount } from "@/lib/seed-data";
 import type { Category, DocKind, PaymentMode } from "@/lib/types";
 
@@ -124,7 +124,9 @@ function tripLines(start: number, days: number, km: number, plan: Plan, from: st
   return lines;
 }
 
+/** Adds the sample history; the sample rules go first, so the history trips are settled with them. */
 function addHistory(db: DB, fleetId: number, now: number): void {
+  setSampleMoney(db, fleetId);
   const addTrip = db.prepare(
     `INSERT INTO trips (truck_id, from_city, to_city, distance_km, advance_inr, freight_inr, status, opened_at, closed_at, driver_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -163,6 +165,9 @@ function addHistory(db: DB, fleetId: number, now: number): void {
       const freight = Math.round((km * (52 + rnd() * 14) + 2500) / 100) * 100;
       const tripId = Number(addTrip.run(truck.id, from, to, km, advance, freight, "closed", start, end + 2 * HOUR, driverId).lastInsertRowid);
       for (const l of lines) save(tripId, truck.id, driverId, l);
+      // Settled the way the owner settles: pay from the rules, and the driver said he got it.
+      recordTripPay(tripId, end + 2 * HOUR, db);
+      db.prepare("UPDATE trips SET driver_ack = 'got', driver_ack_at = ? WHERE id = ?").run(end + 5 * HOUR, tripId);
       start = end + (rnd() < 0.3 ? 2 : 1) * DAY_MS;
     }
 

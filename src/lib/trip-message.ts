@@ -30,6 +30,9 @@ export function tripMessage(sheet: TripSheet, lang: AppLang, t: Translate): stri
     line(t("settle.spends"), s.spendsInr),
     ...(s.ownerPaidInr > 0 ? [line(t("cash.paidByOwner"), s.ownerPaidInr)] : []),
     ...(s.creditInr > 0 ? [line(t("cash.onCredit"), s.creditInr)] : []),
+    // The driver's own pay: what he earned on this trip, spelt out.
+    ...(s.bhattaInr > 0 ? ["", line(t("settle.bhatta", { days: sheet.pay.days, rate: formatInr(sheet.pay.bhattaPerDayInr) }), s.bhattaInr)] : []),
+    ...(s.bachatInr > 0 ? [line(t("settle.bachat", { litres: sheet.pay.bachat?.savedLitres ?? 0 }), s.bachatInr)] : []),
     "",
     `*${due}*`,
   ].join("\n");

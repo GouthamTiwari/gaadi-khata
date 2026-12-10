@@ -49,6 +49,8 @@ To run without Docker (Node 22.12 or newer): `npm ci`, then `npm run dev`.
 
 **Said it wrong?** Within two minutes of saving, tap the mic and say *"nahi nahi, diesel 800 nahi 100 tha"* or *"it was not 500, it was 200"*. The app shows the old and the new entry and changes it only after a yes. Later, **tap the entry** in the list to change or cancel it while the trip is running. The old entry stays in the owner's ledger as cancelled; the corrected one keeps its date, voice note and bill.
 
+**My pay** (when the owner has set a daily bhatta or the diesel reward): bhatta so far (days × rate), what every litre of diesel saved earns the driver, and what settling now would mean. **🔊** reads it out. After the trip is settled the card shows what he gets, his diesel reward (*"Well done! 28 L saved: ₹1,300 reward"*) and asks **"Did you get this money?"**; the owner sees the answer.
+
 If voice fails twice in a row, the app opens **Tap instead** by itself: pick what it was, type the amount on big keys, and it is read back like a spoken spend.
 
 More things you can say (mixing languages is fine):
@@ -68,11 +70,13 @@ Five sections (a sidebar on a laptop, tabs on a phone): **Today**, **Map**, **Le
 
 - **Today:** spend today and in the last 7 days, cash with drivers, what needs attention (flagged entries, papers about to expire), a 7-day chart, one card per truck and the latest entries. **Today's account** speaks a short summary of the day.
 - **Ask your khata** (on Today): tap the mic and ask, or tap a ready question, or type. See [What you can ask](#what-you-can-ask).
+- **Bhaada check** (in Ask your khata, by voice or the **Bhaada check** form): *"Lakshmi Pune se Indore 700 km, 32,000 bhaada, return khaali, faayda hoga?"* → good load, only just pays, or loses money, the lowest price without a loss, the price for a 10% margin, and every part of the cost. *"Nagpur 500 km, kitna bhaada lu?"* gives the price to ask for. See [How the bhaada check counts](#how-the-bhaada-check-counts).
 - **Map:** where each truck on a trip is, the route so far, the nearest town and how much of the way is done. A truck appears only after its driver turns on **Share my location**.
 - **Reports:** see [How reports count](#how-reports-count).
 - **Ledger:** the newest 300 entries by day with time, truck, driver, category, amount, payment mode, **▶** to play the driver's original voice note, the bill photo, and its status. Choose a truck to open its trip sheet or **Send on WhatsApp**: WhatsApp opens with the account written, and you pick the chat. The message has the driver's side only (advance, spends, who owes whom), never the freight or the earning. The Excel file in Reports has every entry of the period. Cancelled entries stay visible; nothing is ever deleted.
-- **Flags with reasons:** diesel litres above trip distance ÷ the truck's mileage (142 L allowed for 500 km at 3.5 km/l), the same toll twice within 10 minutes on one truck, and any single spend above ₹20,000.
-- **Fleet:** the join code to share with drivers, drivers (remove one in one tap; their past entries stay), a new PIN for a driver who forgot his, trucks (add, name, assign to any driver, paper expiry dates), start a trip (from, to, distance, advance) and **Settle trip** (advance, spends, freight, who owes whom; a settled trip is read-only).
+- **Flags with reasons:** a trip's diesel above its distance ÷ the truck's mileage plus the owner's margin (142 L for 500 km at 3.5 km/l; +10% by default), worded as *"check the tyres, air filter and load first"*; the same toll twice within 10 minutes on one truck; and any single spend above ₹20,000. Drivers never see flags.
+- **Fleet → Trip money rules:** daily bhatta, the diesel savings reward (off, 25% or 50% of the value of saved diesel goes to the driver) and the diesel check (on or off; exact, +10% or +20%). All off or 0 for a new fleet except the diesel check. Why it works this way: [docs/WHY.md](docs/WHY.md).
+- **Fleet:** the join code to share with drivers, drivers (remove one in one tap; their past entries stay), a new PIN for a driver who forgot his, trucks (add, name, assign to any driver, paper expiry dates), start a trip (from, to, distance, advance) and **Settle trip** (advance, spends, bhatta, diesel reward, freight, who owes whom; a settled trip is read-only, and its pay stays as settled even if the rules change). Each truck can have its EMI, insurance and permit per month for the bhaada check.
 
 The owner screens refresh every 5 seconds with one small request; when nothing changed the server answers with an empty "304".
 
@@ -90,9 +94,17 @@ The owner screens refresh every 5 seconds with one small request; when nothing c
 
 Times: today, yesterday, the last 7 days, this month (when none is said) and last month. **It never leaves out a part it did not understand:** for a name it does not have, two names, a time it cannot answer ("this year") or two kinds of spend it asks back with buttons, and for anything else it says what it can answer. Each answer also says what it covers ("All trucks · Today"). It understands the main words in all ten languages; Hindi, Telugu and English are the most complete.
 
+#### How the bhaada check counts
+
+Fixed sums over the owner's own numbers, no AI: diesel = km (× 2 if the truck comes back empty) ÷ the truck's mileage × the fleet's diesel price from its own recent fills; tolls, repairs and other road costs = km × this fleet's own ₹ per km on trips settled in the last 120 days; bhatta = days × the daily bhatta; EMI and insurance = the truck's monthly cost × days ÷ 30; broker commission is a share of the bhaada, so the lowest price is solved for, not added. Days, if not said, are guessed at 350 km a day. Under the answer it says where each number came from and what was assumed.
+
+#### How the driver's pay counts
+
+Bhatta = days on the trip (the first and last day count) × the daily bhatta. Diesel reward = litres saved below what the trip should need, at most 20% of it, × the trip's own price per litre × the owner's share, in tens of rupees. A fill said without litres (or with an impossible price, outside ₹60–130 a litre) is counted at the trip's own price, so leaving litres out never looks like saving. At settlement: due = cash with the driver − bhatta − reward.
+
 #### How reports count
 
-- **Freight, spends, earning, the chart and categories go by date:** what was recorded in the period. Freight typed in when a trip is settled counts on the day it was closed. Earning = freight − spends.
+- **Freight, spends, earning, the chart and categories go by date:** what was recorded in the period. Freight typed in when a trip is settled counts on the day it was closed. Earning = freight − spends − bhatta and rewards of trips settled in the period.
 - **Trips, cost per km and km per litre go by trip:** only trips closed in the period, each with all its entries, so a half-finished trip never looks cheap. Km per litre uses only trips where the litres of every diesel fill were said.
 - **What stands out** lists plain facts by fixed rules: trips that lost money, a truck more than 10 % under its own mileage, a truck at least 15 % above the fleet's cost per km, spends 10 % up or down on the period before, and the biggest category. No AI is involved.
 
@@ -225,7 +237,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 1,031 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 1,067 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 

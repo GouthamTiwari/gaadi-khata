@@ -4,7 +4,9 @@
 //
 // Rules (PROJECT_CONTEXT §3):
 //   1. diesel_over_mileage: total confirmed diesel litres on a trip go above
-//      the litres the trip should need (distance ÷ truck mileage).
+//      the litres the trip should need (distance ÷ truck mileage) plus the
+//      owner's margin. The owner can switch this rule off (Fleet → Trip money
+//      rules); the reason says to check the truck first, and drivers never see it.
 //   2. toll_repeat: the same toll amount twice within 10 minutes on the same truck.
 //   3. big_spend: one spend above ₹20,000.
 //
@@ -45,6 +47,15 @@ export interface FlagTrip {
   distance_km: number;
   /** Truck mileage in km per litre × 10 (35 = 3.5 km/l), as stored in the DB. */
   mileage_kmpl_x10: number;
+  /** The owner switched the diesel rule off for his fleet. Missing = on. */
+  diesel_check?: boolean;
+  /** Extra litres allowed before a trip is marked, in % of what it should need. Missing = 0. */
+  diesel_margin_pct?: number;
+}
+
+/** Litres a trip may use before it is marked: what it should need plus the owner's margin. */
+export function dieselLimitLitres(allowed: number, marginPct = 0): number {
+  return Math.floor(allowed * (1 + Math.max(0, marginPct) / 100));
 }
 
 /** A spend strictly above this is flagged; exactly ₹20,000 is fine. */
@@ -118,20 +129,27 @@ function dieselFlags(entries: readonly FlagEntry[], trips: ReadonlyMap<number, F
     if (litres === null) continue;
     const trip = trips.get(e.trip_id);
     if (!trip) continue; // unknown trip: no distance to compare with
+    if (trip.diesel_check === false) continue; // the owner switched the rule off
     const total = (totals.get(e.trip_id) ?? 0) + litres;
     totals.set(e.trip_id, total);
     const allowed = allowedDieselLitres(trip.distance_km, trip.mileage_kmpl_x10);
-    if (total <= allowed) continue;
+    if (total <= dieselLimitLitres(allowed, trip.diesel_margin_pct)) continue;
 
+    // Worded as a question about the truck, not an accusation: a soft tyre, a
+    // dirty air filter or a heavy load burn diesel too.
     const km = trip.distance_km;
     const kmpl = formatMileage(trip.mileage_kmpl_x10);
     const alone = total === litres;
-    const en = alone
-      ? `Diesel ${formatLitres(litres)} L is more than ${allowed} L allowed for ${km} km at ${kmpl} km/l`
-      : `Diesel ${formatLitres(total)} L on this trip (this fill ${formatLitres(litres)} L) is more than ${allowed} L allowed for ${km} km at ${kmpl} km/l`;
-    const hi = alone
-      ? `डीज़ल ${formatLitres(litres)} लीटर, जबकि ${km} km पर ${kmpl} km/l से ${allowed} लीटर ही बनता है`
-      : `इस ट्रिप में डीज़ल ${formatLitres(total)} लीटर (यह भराई ${formatLitres(litres)} लीटर), जबकि ${km} km पर ${kmpl} km/l से ${allowed} लीटर ही बनता है`;
+    const en =
+      (alone
+        ? `Diesel ${formatLitres(litres)} L; this trip should need about ${allowed} L (${km} km at ${kmpl} km/l).`
+        : `Diesel ${formatLitres(total)} L on this trip (this fill ${formatLitres(litres)} L); it should need about ${allowed} L (${km} km at ${kmpl} km/l).`) +
+      " Check the tyres, air filter and load first.";
+    const hi =
+      (alone
+        ? `डीज़ल ${formatLitres(litres)} लीटर; ${km} km पर ${kmpl} km/l से लगभग ${allowed} लीटर लगना चाहिए।`
+        : `इस ट्रिप में डीज़ल ${formatLitres(total)} लीटर (यह भराई ${formatLitres(litres)} लीटर); ${km} km पर ${kmpl} km/l से लगभग ${allowed} लीटर लगना चाहिए।`) +
+      " पहले टायर, एयर फ़िल्टर और लोड देख लें।";
     flags.push({ entryId: e.id, truckId: e.truck_id, tripId: e.trip_id, rule: "diesel_over_mileage", en, hi });
   }
   return flags;

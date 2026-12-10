@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n/LangProvider";
 import type { Translate } from "@/lib/i18n/core";
 import { cashStanding, formatInr } from "@/lib/money";
 import type { OwnerTruck } from "@/lib/owner-data";
+import type { TripPay } from "@/lib/pay";
 import { computeSettlement, parseFreightInput, type Settlement } from "@/lib/settle";
 import { cashLabel } from "./cash-label";
 
@@ -40,7 +41,9 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
           <Icon name="check" size={20} strokeWidth={2.4} />
           {t("settle.closed")}
         </p>
-        <Numbers s={final} t={t} driverName={truck.driver?.name ?? null} />
+        <Numbers s={final} t={t} driverName={truck.driver?.name ?? null} pay={totals.pay} />
+        {/* The driver is asked only when money goes to him, so only then is there an answer to wait for. */}
+        {final.due.direction === "owner_to_driver" ? <AckLine pay={totals.pay} t={t} /> : null}
       </section>
     );
   }
@@ -78,7 +81,7 @@ export default function SettlePanel({ truck, onSettled }: SettlePanelProps) {
 
   return (
     <section aria-label={t("settle.title")} className="flex flex-col gap-4">
-      <Numbers s={preview} t={t} driverName={truck.driver?.name ?? null} />
+      <Numbers s={preview} t={t} driverName={truck.driver?.name ?? null} pay={totals.pay} />
       <TextField
         label={t("settle.freight")}
         inputMode="numeric"
@@ -130,7 +133,14 @@ function dueText(s: Settlement, t: Translate): string {
   return t("settle.nothingDue");
 }
 
-function Numbers({ s, t, driverName }: { s: Settlement; t: Translate; driverName: string | null }) {
+/** After settlement: did the driver say he got his money? */
+function AckLine({ pay, t }: { pay: TripPay; t: Translate }) {
+  if (pay.ack === "got") return <p className="flex items-center gap-2 text-callout font-medium text-gk-green"><Icon name="check" size={18} />{t("settle.ackGot")}</p>;
+  if (pay.ack === "not") return <p className="flex items-center gap-2 text-callout font-medium text-gk-yellow"><Icon name="warning" size={18} />{t("settle.ackNot")}</p>;
+  return <p className="text-callout text-gk-subtle">{t("settle.ackWait")}</p>;
+}
+
+function Numbers({ s, t, driverName, pay }: { s: Settlement; t: Translate; driverName: string | null; pay?: TripPay }) {
   // Cash with the driver is never shown negative: below zero it reads "You owe {driver} ₹X" in amber.
   // Owner-paid and credit lines only appear when there are any; credit is the owner's, not the driver's.
   const rows: { label: string; value: number; tone?: string }[] = [
@@ -144,6 +154,12 @@ function Numbers({ s, t, driverName }: { s: Settlement; t: Translate; driverName
       value: cashStanding(s.cashWithDriverInr).amountInr,
       tone: s.cashWithDriverInr < 0 ? "text-gk-yellow" : undefined,
     },
+    ...(pay && s.bhattaInr > 0
+      ? [{ label: t("settle.bhatta", { days: pay.days, rate: formatInr(pay.bhattaPerDayInr) }), value: s.bhattaInr }]
+      : []),
+    ...(pay?.bachat && s.bachatInr > 0
+      ? [{ label: t("settle.bachat", { litres: pay.bachat.savedLitres }), value: s.bachatInr, tone: "text-gk-green" }]
+      : []),
     { label: t("settle.freight"), value: s.freightReceivedInr },
     { label: t("settle.earning"), value: s.tripEarningInr, tone: s.tripEarningInr < 0 ? "text-gk-red" : undefined },
   ];
@@ -161,6 +177,8 @@ function Numbers({ s, t, driverName }: { s: Settlement; t: Translate; driverName
         <Icon name="rupee" size={22} className="text-gk-subtle" />
         {dueText(s, t)}
       </p>
+      {pay?.bachat?.capped && <p className="text-callout text-gk-yellow">{t("settle.capped")}</p>}
+      {pay?.bachat && pay.bachat.estimatedFills > 0 && <p className="text-callout text-gk-subtle">{t("settle.estimated", { count: pay.bachat.estimatedFills })}</p>}
     </div>
   );
 }

@@ -38,6 +38,13 @@ export interface AskPhrases {
   paperExpired: string;
   paperToday: string;
   paperSoon: string;
+  bhaadaGood: string;
+  bhaadaThin: string;
+  bhaadaLoss: string;
+  bhaadaQuote: string;
+  bhaadaEmpty: string;
+  bhaadaOneWay: string;
+  bhaadaNeed: string;
 }
 
 export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
@@ -68,6 +75,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "The {doc} of {name} expired {days} days ago.",
     paperToday: "The {doc} of {name} expires today.",
     paperSoon: "The {doc} of {name} expires in {days} days.",
+    bhaadaGood: "This load pays. The trip costs {cost}, and you keep {profit}.",
+    bhaadaThin: "This load only just pays. The trip costs {cost}, and you keep only {profit}. Ask for {good} if you can.",
+    bhaadaLoss: "This load loses money. The trip costs {cost}, a loss of {loss}. Do not take it for less than {min}.",
+    bhaadaQuote: "This trip costs about {cost}. Ask for at least {min}. For a good margin, ask for {good}.",
+    bhaadaEmpty: "That counts the empty trip back.",
+    bhaadaOneWay: "That is one way only. The trip back is not counted.",
+    bhaadaNeed: "Tell me the distance in kilometres and the bhaada.",
   },
   hi: {
     when: { today: "आज", yesterday: "कल", week: "पिछले सात दिनों में", month: "इस महीने", last_month: "पिछले महीने" },
@@ -96,6 +110,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} का {doc} {days} दिन पहले खत्म हो चुका है।",
     paperToday: "{name} का {doc} आज खत्म हो रहा है।",
     paperSoon: "{name} का {doc} {days} दिन में खत्म हो जाएगा।",
+    bhaadaGood: "ये लोड फ़ायदे का है। ट्रिप का खर्चा {cost} है, और आपको {profit} बचेंगे।",
+    bhaadaThin: "ये लोड बस बराबर है। ट्रिप का खर्चा {cost} है, और सिर्फ़ {profit} बचेंगे। हो सके तो {good} माँगिए।",
+    bhaadaLoss: "ये लोड घाटे का है। ट्रिप का खर्चा {cost} है, यानी {loss} का नुकसान। {min} से कम में मत लीजिए।",
+    bhaadaQuote: "इस ट्रिप का खर्चा लगभग {cost} है। कम से कम {min} माँगिए। अच्छे फ़ायदे के लिए {good} माँगिए।",
+    bhaadaEmpty: "इसमें खाली वापसी भी गिनी गई है।",
+    bhaadaOneWay: "ये सिर्फ़ एक तरफ़ का है, वापसी नहीं गिनी गई।",
+    bhaadaNeed: "किलोमीटर और भाड़ा दोनों बताइए।",
   },
   mr: {
     when: { today: "आज", yesterday: "काल", week: "गेल्या सात दिवसांत", month: "या महिन्यात", last_month: "मागच्या महिन्यात" },
@@ -124,6 +145,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} चे {doc} {days} दिवसांपूर्वी संपले आहे.",
     paperToday: "{name} चे {doc} आज संपत आहे.",
     paperSoon: "{name} चे {doc} {days} दिवसांत संपेल.",
+    bhaadaGood: "हा लोड फायद्याचा आहे. ट्रिपचा खर्च {cost} आहे, आणि तुम्हाला {profit} उरतील.",
+    bhaadaThin: "हा लोड जेमतेम परवडतो. ट्रिपचा खर्च {cost} आहे, आणि फक्त {profit} उरतील. जमल्यास {good} मागा.",
+    bhaadaLoss: "हा लोड तोट्याचा आहे. ट्रिपचा खर्च {cost} आहे, म्हणजे {loss} तोटा. {min} पेक्षा कमी घेऊ नका.",
+    bhaadaQuote: "या ट्रिपचा खर्च साधारण {cost} आहे. किमान {min} मागा. चांगल्या फायद्यासाठी {good} मागा.",
+    bhaadaEmpty: "यात रिकामी परतीही धरली आहे.",
+    bhaadaOneWay: "हे फक्त एका बाजूचे आहे, परतीचा प्रवास धरलेला नाही.",
+    bhaadaNeed: "किलोमीटर आणि भाडे दोन्ही सांगा.",
   },
   bn: {
     when: { today: "আজ", yesterday: "গতকাল", week: "গত সাত দিনে", month: "এই মাসে", last_month: "গত মাসে" },
@@ -152,6 +180,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} এর {doc} {days} দিন আগে শেষ হয়ে গেছে।",
     paperToday: "{name} এর {doc} আজ শেষ হচ্ছে।",
     paperSoon: "{name} এর {doc} {days} দিনের মধ্যে শেষ হবে।",
+    bhaadaGood: "এই লোডে লাভ আছে। ট্রিপের খরচ {cost}, আর আপনার থাকবে {profit}।",
+    bhaadaThin: "এই লোডে কোনোমতে চলে। ট্রিপের খরচ {cost}, আর থাকবে মাত্র {profit}। পারলে {good} চান।",
+    bhaadaLoss: "এই লোডে লোকসান। ট্রিপের খরচ {cost}, মানে {loss} লোকসান। {min} এর কমে নেবেন না।",
+    bhaadaQuote: "এই ট্রিপের খরচ প্রায় {cost}। অন্তত {min} চান। ভালো লাভের জন্য {good} চান।",
+    bhaadaEmpty: "এতে খালি ফেরাও ধরা হয়েছে।",
+    bhaadaOneWay: "এটা শুধু এক দিকের, ফেরা ধরা হয়নি।",
+    bhaadaNeed: "কিলোমিটার আর ভাড়া দুটোই বলুন।",
   },
   te: {
     when: { today: "ఈ రోజు", yesterday: "నిన్న", week: "గత ఏడు రోజుల్లో", month: "ఈ నెల", last_month: "గత నెల" },
@@ -180,6 +215,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} {doc} గడువు {days} రోజుల క్రితం ముగిసింది.",
     paperToday: "{name} {doc} గడువు ఈ రోజు ముగుస్తుంది.",
     paperSoon: "{name} {doc} గడువు {days} రోజుల్లో ముగుస్తుంది.",
+    bhaadaGood: "ఈ లోడ్ లాభమే. ట్రిప్ ఖర్చు {cost}, మీకు {profit} మిగులుతుంది.",
+    bhaadaThin: "ఈ లోడ్ అంతంత మాత్రమే. ట్రిప్ ఖర్చు {cost}, మిగిలేది {profit} మాత్రమే. వీలైతే {good} అడగండి.",
+    bhaadaLoss: "ఈ లోడ్ నష్టం. ట్రిప్ ఖర్చు {cost}, అంటే {loss} నష్టం. {min} కంటే తక్కువకు తీసుకోకండి.",
+    bhaadaQuote: "ఈ ట్రిప్ ఖర్చు దాదాపు {cost}. కనీసం {min} అడగండి. మంచి లాభం కోసం {good} అడగండి.",
+    bhaadaEmpty: "ఖాళీగా తిరిగి రావడం కూడా లెక్కలో ఉంది.",
+    bhaadaOneWay: "ఇది ఒక వైపు మాత్రమే, తిరుగు ప్రయాణం లెక్కలో లేదు.",
+    bhaadaNeed: "కిలోమీటర్లు, కిరాయి రెండూ చెప్పండి.",
   },
   ta: {
     when: { today: "இன்று", yesterday: "நேற்று", week: "கடந்த ஏழு நாட்களில்", month: "இந்த மாதம்", last_month: "கடந்த மாதம்" },
@@ -208,6 +250,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} {doc} {days} நாட்களுக்கு முன்பே முடிந்துவிட்டது.",
     paperToday: "{name} {doc} இன்று முடிகிறது.",
     paperSoon: "{name} {doc} இன்னும் {days} நாட்களில் முடியும்.",
+    bhaadaGood: "இந்த லோடு லாபம். பயணச் செலவு {cost}, உங்களுக்கு {profit} மிஞ்சும்.",
+    bhaadaThin: "இந்த லோடு கொஞ்சம்தான் லாபம். பயணச் செலவு {cost}, மிஞ்சுவது {profit} மட்டுமே. முடிந்தால் {good} கேளுங்கள்.",
+    bhaadaLoss: "இந்த லோடு நஷ்டம். பயணச் செலவு {cost}, அதாவது {loss} நஷ்டம். {min} க்கு கீழே எடுக்காதீர்கள்.",
+    bhaadaQuote: "இந்த பயணச் செலவு சுமார் {cost}. குறைந்தது {min} கேளுங்கள். நல்ல லாபத்துக்கு {good} கேளுங்கள்.",
+    bhaadaEmpty: "காலியாக திரும்பி வருவதும் கணக்கில் உள்ளது.",
+    bhaadaOneWay: "இது ஒரு பக்கம் மட்டும், திரும்பும் பயணம் கணக்கில் இல்லை.",
+    bhaadaNeed: "கிலோமீட்டரும் வாடகையும் சொல்லுங்கள்.",
   },
   gu: {
     when: { today: "આજે", yesterday: "ગઈકાલે", week: "છેલ્લા સાત દિવસમાં", month: "આ મહિને", last_month: "ગયા મહિને" },
@@ -236,6 +285,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} નું {doc} {days} દિવસ પહેલાં પૂરું થઈ ગયું છે.",
     paperToday: "{name} નું {doc} આજે પૂરું થાય છે.",
     paperSoon: "{name} નું {doc} {days} દિવસમાં પૂરું થશે.",
+    bhaadaGood: "આ લોડમાં ફાયદો છે. ટ્રિપનો ખર્ચ {cost} છે, અને તમને {profit} બચશે.",
+    bhaadaThin: "આ લોડ માંડ પોસાય છે. ટ્રિપનો ખર્ચ {cost} છે, અને ફક્ત {profit} બચશે. બને તો {good} માંગો.",
+    bhaadaLoss: "આ લોડમાં નુકસાન છે. ટ્રિપનો ખર્ચ {cost} છે, એટલે {loss} નુકસાન. {min} થી ઓછામાં ન લો.",
+    bhaadaQuote: "આ ટ્રિપનો ખર્ચ આશરે {cost} છે. ઓછામાં ઓછા {min} માંગો. સારા ફાયદા માટે {good} માંગો.",
+    bhaadaEmpty: "આમાં ખાલી પાછા આવવાનું પણ ગણ્યું છે.",
+    bhaadaOneWay: "આ ફક્ત એક તરફનું છે, પાછા આવવાનું ગણ્યું નથી.",
+    bhaadaNeed: "કિલોમીટર અને ભાડું બંને કહો.",
   },
   ur: {
     when: { today: "آج", yesterday: "کل", week: "پچھلے سات دنوں میں", month: "اس مہینے", last_month: "پچھلے مہینے" },
@@ -264,6 +320,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} کا {doc} {days} دن پہلے ختم ہو چکا ہے۔",
     paperToday: "{name} کا {doc} آج ختم ہو رہا ہے۔",
     paperSoon: "{name} کا {doc} {days} دن میں ختم ہو جائے گا۔",
+    bhaadaGood: "یہ لوڈ فائدے کا ہے۔ ٹرپ کا خرچہ {cost} ہے، اور آپ کو {profit} بچیں گے۔",
+    bhaadaThin: "یہ لوڈ بس برابر ہے۔ ٹرپ کا خرچہ {cost} ہے، اور صرف {profit} بچیں گے۔ ہو سکے تو {good} مانگیے۔",
+    bhaadaLoss: "یہ لوڈ گھاٹے کا ہے۔ ٹرپ کا خرچہ {cost} ہے، یعنی {loss} کا نقصان۔ {min} سے کم میں مت لیجیے۔",
+    bhaadaQuote: "اس ٹرپ کا خرچہ تقریباً {cost} ہے۔ کم سے کم {min} مانگیے۔ اچھے فائدے کے لیے {good} مانگیے۔",
+    bhaadaEmpty: "اس میں خالی واپسی بھی گنی گئی ہے۔",
+    bhaadaOneWay: "یہ صرف ایک طرف کا ہے، واپسی نہیں گنی گئی۔",
+    bhaadaNeed: "کلومیٹر اور کرایہ دونوں بتائیے۔",
   },
   kn: {
     when: { today: "ಇಂದು", yesterday: "ನಿನ್ನೆ", week: "ಕಳೆದ ಏಳು ದಿನಗಳಲ್ಲಿ", month: "ಈ ತಿಂಗಳು", last_month: "ಕಳೆದ ತಿಂಗಳು" },
@@ -292,6 +355,13 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} {doc} ಅವಧಿ {days} ದಿನಗಳ ಹಿಂದೆ ಮುಗಿದಿದೆ.",
     paperToday: "{name} {doc} ಅವಧಿ ಇಂದು ಮುಗಿಯುತ್ತದೆ.",
     paperSoon: "{name} {doc} ಅವಧಿ {days} ದಿನಗಳಲ್ಲಿ ಮುಗಿಯುತ್ತದೆ.",
+    bhaadaGood: "ಈ ಲೋಡ್ ಲಾಭದ್ದು. ಟ್ರಿಪ್ ಖರ್ಚು {cost}, ನಿಮಗೆ {profit} ಉಳಿಯುತ್ತದೆ.",
+    bhaadaThin: "ಈ ಲೋಡ್ ಹೇಗೋ ಸರಿಹೋಗುತ್ತದೆ. ಟ್ರಿಪ್ ಖರ್ಚು {cost}, ಉಳಿಯುವುದು {profit} ಮಾತ್ರ. ಆದರೆ {good} ಕೇಳಿ.",
+    bhaadaLoss: "ಈ ಲೋಡ್ ನಷ್ಟದ್ದು. ಟ್ರಿಪ್ ಖರ್ಚು {cost}, ಅಂದರೆ {loss} ನಷ್ಟ. {min} ಕ್ಕಿಂತ ಕಡಿಮೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬೇಡಿ.",
+    bhaadaQuote: "ಈ ಟ್ರಿಪ್ ಖರ್ಚು ಸುಮಾರು {cost}. ಕನಿಷ್ಠ {min} ಕೇಳಿ. ಒಳ್ಳೆಯ ಲಾಭಕ್ಕೆ {good} ಕೇಳಿ.",
+    bhaadaEmpty: "ಖಾಲಿ ಹಿಂತಿರುಗುವುದನ್ನೂ ಲೆಕ್ಕಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳಲಾಗಿದೆ.",
+    bhaadaOneWay: "ಇದು ಒಂದೇ ಕಡೆಯದು, ಹಿಂತಿರುಗುವ ಪ್ರಯಾಣ ಲೆಕ್ಕದಲ್ಲಿಲ್ಲ.",
+    bhaadaNeed: "ಕಿಲೋಮೀಟರ್ ಮತ್ತು ಬಾಡಿಗೆ ಎರಡನ್ನೂ ಹೇಳಿ.",
   },
   ml: {
     when: { today: "ഇന്ന്", yesterday: "ഇന്നലെ", week: "കഴിഞ്ഞ ഏഴ് ദിവസത്തിൽ", month: "ഈ മാസം", last_month: "കഴിഞ്ഞ മാസം" },
@@ -320,5 +390,12 @@ export const ASK_PHRASES: Record<AppLang, AskPhrases> = {
     paperExpired: "{name} {doc} കാലാവധി {days} ദിവസം മുമ്പ് തീർന്നു.",
     paperToday: "{name} {doc} കാലാവധി ഇന്ന് തീരും.",
     paperSoon: "{name} {doc} കാലാവധി {days} ദിവസത്തിനുള്ളിൽ തീരും.",
+    bhaadaGood: "ഈ ലോഡ് ലാഭമാണ്. ട്രിപ്പിന്റെ ചെലവ് {cost}, നിങ്ങൾക്ക് {profit} ബാക്കി കിട്ടും.",
+    bhaadaThin: "ഈ ലോഡ് കഷ്ടിച്ച് മുതലാകും. ട്രിപ്പിന്റെ ചെലവ് {cost}, ബാക്കി {profit} മാത്രം. പറ്റുമെങ്കിൽ {good} ചോദിക്കൂ.",
+    bhaadaLoss: "ഈ ലോഡ് നഷ്ടമാണ്. ട്രിപ്പിന്റെ ചെലവ് {cost}, അതായത് {loss} നഷ്ടം. {min} ൽ കുറഞ്ഞ് എടുക്കരുത്.",
+    bhaadaQuote: "ഈ ട്രിപ്പിന്റെ ചെലവ് ഏകദേശം {cost} ആണ്. കുറഞ്ഞത് {min} ചോദിക്കൂ. നല്ല ലാഭത്തിന് {good} ചോദിക്കൂ.",
+    bhaadaEmpty: "കാലിയായി തിരിച്ചുവരുന്നതും കണക്കിലുണ്ട്.",
+    bhaadaOneWay: "ഇത് ഒരു വശം മാത്രം, മടക്കയാത്ര കണക്കിലില്ല.",
+    bhaadaNeed: "കിലോമീറ്ററും വാടകയും രണ്ടും പറയൂ.",
   },
 };

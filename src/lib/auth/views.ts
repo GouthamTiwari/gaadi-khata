@@ -48,6 +48,7 @@ export function truckJson(truck: Truck, db: DB = getDb()) {
     plate: truck.plate,
     name: truck.name ?? null,
     mileageKmpl: truck.mileage_kmpl_x10 / 10,
+    fixedMonthlyInr: truck.fixed_monthly_inr ?? 0,
     driverId: truck.driver_id,
     openTrip: open ? tripJson(open, db) : null,
   };

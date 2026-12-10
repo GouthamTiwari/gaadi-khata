@@ -4,7 +4,7 @@ Gaadi Khata has two versions. Each is a git tag, so either one can be checked ou
 
 ```
 git checkout v1.0.0     # the version submitted to the Scaler x Wispr Flow hackathon
-git checkout v2.0.0     # the version for the finals on 13 Dec 2026
+git checkout v2.1.0     # the version for the finals on 13 Dec 2026 (v2.0.0 was its first part)
 docker compose up --build
 ```
 
@@ -13,7 +13,14 @@ Each task's full notes are in `docs/changelogs/<NN>-<name>.md`, and `docs/CHANGE
 | Version | Tag | Branch | Date | Tests |
 |---|---|---|---|---|
 | Hackathon submission | `v1.0.0` | `main` (commit `3e8e3e4`) | 30 Nov 2026 | 660 |
-| Finals | `v2.0.0` | `finals/prep` | 10 Dec 2026 | 1,031 |
+| Finals, first part | `v2.0.0` | `finals/prep` | 10 Dec 2026 | 1,031 |
+| Finals | `v2.1.0` | `finals/prep` | 11 Dec 2026 | 1,067 |
+
+## v2.1.0: finals, trip money (11 Dec 2026)
+
+| Task | What it adds | Commit |
+|---|---|---|
+| 27 | Bhaada check ("faayda hoga?") by voice and form; the driver's bhatta and pay, read out, with "did you get it?"; the diesel savings reward; the owner's diesel check switch and margin with gentler wording; each truck's monthly fixed cost. Why it is built this way: `docs/WHY.md` | see `v2.1.0` |
 
 ## v2.0.0: finals (10 Dec 2026)
 

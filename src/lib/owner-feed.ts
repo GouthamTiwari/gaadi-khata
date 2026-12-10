@@ -9,10 +9,11 @@ import { getDb, type DB } from "@/lib/db";
 import { nearestCity, tripProgress } from "@/lib/geo";
 import { ownerEntries, ownerTrucks, type OwnerEntry, type OwnerTruck } from "@/lib/owner-data";
 import { ownerOverview } from "@/lib/overview";
-import { getTripTotals, getUser, listFleetDrivers, listFleetTruckRows, RepoError, type Fleet } from "@/lib/repo";
+import { getTripTotals, getUser, listFleetDrivers, listFleetTruckRows, RepoError, rulesOf, type Fleet } from "@/lib/repo";
 import { closedTripEntries, closedTrips, fleetTrip, listFleetDocs, reportEntries, tripPhotos, tripTrail } from "@/lib/repo-live";
 import { buildReport, reportRange, tripLine, type Report, type ReportDays, type TripLine } from "@/lib/reports";
 import { SEED } from "@/lib/seed-data";
+import type { TripPay } from "@/lib/pay";
 import { computeSettlement, type Settlement } from "@/lib/settle";
 import type { DocKind } from "@/lib/types";
 
@@ -92,7 +93,7 @@ export function ownerFeed(fleet: Fleet, now: number = Date.now(), db: DB = getDb
     trucks,
     entries: ownerEntries({ fleetId: fleet.id, limit: FEED_ENTRIES }, db),
     fleet: {
-      fleet: { id: fleet.id, name: fleet.name, joinCode: fleet.join_code },
+      fleet: { id: fleet.id, name: fleet.name, joinCode: fleet.join_code, rules: rulesOf(fleet) },
       drivers: listFleetDrivers(fleet.id, db).map(driverJson),
       trucks: listFleetTruckRows(fleet.id, db).map((t) => ({
         ...truckJson(t, db),
@@ -140,6 +141,8 @@ export function fleetReport(fleetId: number, days: ReportDays, now: number = Dat
 export interface TripSheet {
   trip: TripLine & { status: "open" | "closed" };
   settlement: Settlement;
+  /** The driver's bhatta and reward, with the days and litres behind them. */
+  pay: TripPay;
   /** Oldest first, cancelled rows included (shown struck through). */
   entries: OwnerEntry[];
   /** Photos of the signed delivery slip. */
@@ -156,6 +159,7 @@ export function tripSheet(fleet: Fleet, tripId: number, db: DB = getDb()): TripS
   return {
     trip: { ...tripLine(trip, entries.filter((e) => e.status === "confirmed")), status: trip.status },
     settlement: computeSettlement(totals),
+    pay: totals.pay,
     entries,
     slips: tripPhotos(trip.id, db).map((p) => ({ id: p.id, url: `/api/photos/slip/${p.id}`, at: p.created_at })),
     fleetName: fleet.name,

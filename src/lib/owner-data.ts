@@ -15,6 +15,7 @@ import {
 import {
   getTrip,
   getTruck,
+  rulesForTruck,
   listEntries,
   listFleetTrucks,
   listTrucks,
@@ -63,7 +64,14 @@ function flagTripsFor(tripIds: Iterable<number>, db: DB): FlagTrip[] {
     const trip = getTrip(id, db);
     const truck = trip ? getTruck(trip.truck_id, db) : null;
     if (trip && truck) {
-      trips.push({ id: trip.id, distance_km: trip.distance_km, mileage_kmpl_x10: truck.mileage_kmpl_x10 });
+      const rules = rulesForTruck(truck, db);
+      trips.push({
+        id: trip.id,
+        distance_km: trip.distance_km,
+        mileage_kmpl_x10: truck.mileage_kmpl_x10,
+        diesel_check: rules.dieselCheck,
+        diesel_margin_pct: rules.dieselMarginPct,
+      });
     }
   }
   return trips;

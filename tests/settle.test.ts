@@ -31,6 +31,9 @@ describe("computeSettlement", () => {
       freightAtCloseInr: 45000,
       freightReceivedInr: 45000,
       cashWithDriverInr: -1400, // 10,000 − 11,400
+      bhattaInr: 0,
+      bachatInr: 0,
+      driverPayInr: 0,
       due: { direction: "owner_to_driver", amountInr: 1400 },
       tripEarningInr: 33600, // 45,000 − 11,400
     });

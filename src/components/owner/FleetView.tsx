@@ -25,6 +25,7 @@ import type { MsgKey } from "@/lib/i18n/core";
 import { formatInr } from "@/lib/money";
 import { DOC_KINDS } from "@/lib/types";
 import OwnerFrame from "./OwnerFrame";
+import MoneyRules from "./MoneyRules";
 import { useOwner, type FleetData } from "./OwnerContext";
 import SettlePanel from "./SettlePanel";
 import TripLinks from "./TripLinks";
@@ -93,6 +94,9 @@ export default function FleetView() {
             <div className="contents min-w-0 flex-col gap-6 lg:flex">
             <div className="max-lg:order-1">
               <JoinCodeCard code={fleet.joinCode} fleetName={fleet.name} />
+            </div>
+            <div className="max-lg:order-4">
+              <MoneyRules rules={fleet.rules} />
             </div>
             <section className="flex flex-col gap-2 max-lg:order-3">
               <h2 className="px-1 text-title2 font-semibold">{t("fleet.drivers")}</h2>
@@ -284,6 +288,7 @@ function TruckSheet({ truck, drivers, onClose }: { truck: FleetTruck | null; dri
             </>
           )}
           <PapersForm key={`papers${truck.id}`} truckId={truck.id} docs={truck.docs} />
+          <FixedCostForm key={`fixed${truck.id}`} truckId={truck.id} amount={truck.fixedMonthlyInr} />
           <RenameForm key={truck.id} truckId={truck.id} name={truck.name} />
         </div>
       )}
@@ -336,6 +341,51 @@ function RenameForm({ truckId, name }: { truckId: number; name: string | null })
       >
         {t("common.save")}
       </Button>
+    </form>
+  );
+}
+
+/** EMI, insurance, permit and the like per month: what the bhaada check counts for this truck. */
+function FixedCostForm({ truckId, amount }: { truckId: number; amount: number }) {
+  const { t } = useLang();
+  const { refresh } = useOwner();
+  const [value, setValue] = useState(amount > 0 ? String(amount) : "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<MsgKey | null>(null);
+  const clean = value.replace(/[\s,₹]/g, "");
+  const n = clean === "" ? 0 : /^\d+$/.test(clean) ? Number(clean) : null;
+  const bad = n === null || n > 999_999;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (bad || n === amount) return;
+    setSaving(true);
+    setError(null);
+    const res = await api(`/api/fleet/trucks/${truckId}`, "PATCH", { fixedMonthlyInr: n });
+    setSaving(false);
+    if (!res.ok) setError(fleetErrorKey(res.status, res.code));
+    await refresh();
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-1.5" noValidate>
+      <div className="flex items-end gap-2">
+      <div className="min-w-0 flex-1">
+        <TextField
+          label={t("fleet.fixedCost")}
+          inputMode="numeric"
+          dir="ltr"
+          placeholder="60000"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          error={bad ? t("err.wholeRupees") : error ? t(error) : null}
+        />
+      </div>
+      <Button type="submit" variant="secondary" size="md" disabled={bad || n === amount} loading={saving} loadingLabel={t("common.loading")}>
+        {t("common.save")}
+      </Button>
+      </div>
+      <p className="px-1 text-caption text-gk-subtle">{t("fleet.fixedCostHint")}</p>
     </form>
   );
 }

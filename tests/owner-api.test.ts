@@ -129,7 +129,7 @@ describe("GET /api/entries/list", () => {
     expect(row.flags).toEqual([
       {
         rule: "diesel_over_mileage",
-        en: "Diesel 200 L is more than 142 L allowed for 500 km at 3.5 km/l",
+        en: "Diesel 200 L; this trip should need about 142 L (500 km at 3.5 km/l). Check the tyres, air filter and load first.",
         hi: expect.stringContaining("142 लीटर"),
       },
     ]);

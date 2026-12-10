@@ -131,6 +131,8 @@ function SheetBody({ sheet }: { sheet: TripSheet }) {
         <dl className="flex flex-col gap-2 text-callout">
           <Sum label={t("settle.freight")} value={s.freightReceivedInr} />
           <Sum label={t("settle.spends")} value={s.spendsInr} />
+          {s.bhattaInr > 0 && <Sum label={t("settle.bhatta", { days: sheet.pay.days, rate: formatInr(sheet.pay.bhattaPerDayInr) })} value={s.bhattaInr} />}
+          {s.bachatInr > 0 && <Sum label={t("settle.bachat", { litres: sheet.pay.bachat?.savedLitres ?? 0 })} value={s.bachatInr} />}
           <Sum label={t("settle.earning")} value={s.tripEarningInr} strong />
           <Sum label={t("trip.advance")} value={s.totalAdvanceInr} />
           <Sum label={t("settle.driverPaid")} value={s.driverPaidInr} />

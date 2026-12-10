@@ -15,7 +15,9 @@ import {
 } from "@/lib/dashboard";
 import { allowedDieselLitres, dieselLitresByTrip } from "@/lib/flags";
 import { audioUrlFor, photoUrlFor } from "@/lib/owner-data";
-import { assignedTruck, getTripTotals, listEntries, openTripOf } from "@/lib/repo";
+import type { PayAck, TripPay } from "@/lib/pay";
+import { assignedTruck, getTripTotals, lastSettledTrip, listEntries, openTripOf } from "@/lib/repo";
+import { computeSettlement, type DueDirection } from "@/lib/settle";
 import { tripPhotos } from "@/lib/repo-live";
 import { entryOfRow, type SavedEntry } from "@/lib/dialogue";
 
@@ -27,6 +29,19 @@ export interface RecentEntry extends SavedEntry {
 
 /** Entries of the trip sent to the driver; he sees five until he asks for more. */
 const RECENT_ROWS = 100;
+/** A settled trip stays on the driver's screen this long, so he can say whether he got paid. */
+const SETTLED_SHOWN_MS = 7 * DAY_MS;
+
+/** The driver's last settled trip: what it paid him, who owes whom, and his answer. */
+export interface SettledPay {
+  tripId: number;
+  fromCity: string;
+  toCity: string;
+  closedAt: number;
+  pay: TripPay;
+  due: { direction: DueDirection; amountInr: number };
+  ack: PayAck | null;
+}
 
 export interface DriverOverview {
   truck: { id: number; plate: string; name: string | null } | null;
@@ -49,6 +64,10 @@ export interface DriverOverview {
   totals: { advanceInr: number; spentInr: number; leftInr: number; ownerPaidInr: number; creditInr: number } | null;
   today: { spentInr: number; byCategory: CategoryTotal[] };
   diesel: { used: number; allowed: number } | null;
+  /** The open trip's bhatta so far and the reward per saved litre (the owner's rules). */
+  pay: TripPay | null;
+  /** The last settled trip, for 7 days. */
+  settled: SettledPay | null;
   recent: RecentEntry[];
   serverTime: number;
 }
@@ -61,6 +80,8 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
     totals: null,
     today: { spentInr: 0, byCategory: [] },
     diesel: null,
+    pay: null,
+    settled: null,
     recent: [],
     serverTime: now,
   };
@@ -71,11 +92,26 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
     plate: truck.plate,
     name: truck.name ?? null,
   };
+  // Only a trip this driver drove: a truck moved to him keeps its old driver's pay private.
+  const last = lastSettledTrip(truck.id, now, SETTLED_SHOWN_MS, db);
+  const lastTotals = last && last.driver_id === userId ? getTripTotals(last.id, db, now) : null;
+  const settled: SettledPay | null =
+    last && lastTotals
+      ? {
+          tripId: last.id,
+          fromCity: last.from_city,
+          toCity: last.to_city,
+          closedAt: last.closed_at!,
+          pay: lastTotals.pay,
+          due: computeSettlement(lastTotals).due,
+          ack: last.driver_ack ?? null,
+        }
+      : null;
   const trip = openTripOf(truck.id, db);
-  if (!trip) return { ...empty, truck: truckView };
+  if (!trip) return { ...empty, truck: truckView, settled };
 
   const confirmed = listEntries({ tripId: trip.id, status: "confirmed", limit: 2000 }, db);
-  const money = getTripTotals(trip.id, db);
+  const money = getTripTotals(trip.id, db, now);
   const todayStart = istDayStart(now);
   return {
     truck: truckView,
@@ -105,6 +141,8 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
       used: Math.round((dieselLitresByTrip(confirmed).get(trip.id) ?? 0) * 10) / 10,
       allowed: allowedDieselLitres(trip.distance_km, truck.mileage_kmpl_x10),
     },
+    pay: money?.pay ?? null,
+    settled,
     recent: confirmed.slice(0, RECENT_ROWS).map((e) => ({
       ...entryOfRow(e),
       id: e.id,

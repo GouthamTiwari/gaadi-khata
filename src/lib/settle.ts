@@ -10,10 +10,13 @@
 //   credit           = spends on udhaar: the owner still has to pay these
 //   cash with driver = total advance − driver paid     (task 22, see 22-driver-cash.md)
 //   freight received = freight_received entries + freight typed in at close
-//   trip earning     = freight received − spends       (what the owner made)
-//   due:  cash with driver > 0 → the driver returns that much to the owner
-//         cash with driver < 0 → the owner pays the driver that much
-//         cash with driver = 0 → nothing due
+//   driver pay       = bhatta + bachat inam            (task 27, see pay.ts)
+//   trip earning     = freight received − spends − driver pay   (what the owner made)
+//   balance          = cash with driver − driver pay
+//   due:  balance > 0 → the driver returns that much to the owner
+//         balance < 0 → the owner pays the driver that much
+//         balance = 0 → nothing due
+// With no bhatta and no reward set (the default), driver pay is 0 and this is the task 22 rule.
 // Freight is the owner's income: it never changes what the driver owes or is
 // owed, and freight at close REPLACES the trip's stored close freight (it is
 // never added twice).
@@ -36,9 +39,15 @@ export interface Settlement {
   freightReceivedInr: number;
   /** Driver's cash in hand (can be negative: he paid from his own pocket). */
   cashWithDriverInr: number;
+  /** Days × daily bhatta (0 when the owner does not track bhatta here). */
+  bhattaInr: number;
+  /** Diesel-savings reward (0 when off or nothing was saved). */
+  bachatInr: number;
+  /** bhatta + reward: what the trip pays the driver. */
+  driverPayInr: number;
   /** Who pays whom when the trip is settled, and how much (always ≥ 0). */
   due: { direction: DueDirection; amountInr: number };
-  /** Freight received − spends. Negative means the trip lost money. */
+  /** Freight received − spends − driver pay. Negative means the trip lost money. */
   tripEarningInr: number;
 }
 
@@ -54,7 +63,10 @@ export type SettlementMoney = Pick<
   | "creditInr"
   | "freightEntriesInr"
   | "freightAtCloseInr"
->;
+> & {
+  /** The driver's bhatta and reward (TripTotals.pay); none = 0. */
+  pay?: { bhattaInr: number; bachat: { inamInr: number } | null };
+};
 
 /**
  * Settlement for one trip. `freightAtCloseInr` overrides the stored value:
@@ -66,6 +78,9 @@ export function computeSettlement(money: SettlementMoney, freightAtCloseInr?: nu
   assertRupeesOrZero(atClose, "freightInr");
   const cashWithDriverInr = money.totalAdvanceInr - money.driverPaidInr;
   const freightReceivedInr = money.freightEntriesInr + atClose;
+  const bhattaInr = money.pay?.bhattaInr ?? 0;
+  const bachatInr = money.pay?.bachat?.inamInr ?? 0;
+  const driverPayInr = bhattaInr + bachatInr;
   return {
     advanceInr: money.advanceInr,
     advanceTopUpsInr: money.advanceTopUpsInr,
@@ -78,8 +93,11 @@ export function computeSettlement(money: SettlementMoney, freightAtCloseInr?: nu
     freightAtCloseInr: atClose,
     freightReceivedInr,
     cashWithDriverInr,
-    due: dueFor(cashWithDriverInr),
-    tripEarningInr: freightReceivedInr - money.spendsInr,
+    bhattaInr,
+    bachatInr,
+    driverPayInr,
+    due: dueFor(cashWithDriverInr - driverPayInr),
+    tripEarningInr: freightReceivedInr - money.spendsInr - driverPayInr,
   };
 }
 

@@ -47,6 +47,7 @@ import { useShareLocation } from "./useShareLocation";
 import { type ConfirmStep } from "@/components/driver/ConfirmBar";
 import DeliverySlip from "@/components/driver/DeliverySlip";
 import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
+import { DriverPay } from "@/components/driver/DriverPay";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
 import EditEntry from "@/components/driver/EditEntry";
 import TapEntry from "@/components/driver/TapEntry";
@@ -1069,6 +1070,8 @@ export default function DriverScreen() {
           </h1>
           {settingsLink}
         </header>
+        {/* Between trips: the last settled trip's pay, and "did you get it?". */}
+        {me.truck && <DriverPay data={overview} cashInr={null} disabled={false} />}
         <div className="flex flex-1 items-center justify-center">
           <EmptyState
             icon={me.truck ? "calendar" : "truck"}
@@ -1184,6 +1187,7 @@ export default function DriverScreen() {
       />
       <TapEntry open={tapOpen} onClose={() => setTapOpen(false)} onSubmit={handleTapped} />
 
+      <DriverPay data={overview} cashInr={balance} disabled={busy || inDialogue} />
       <DriverDetails data={overview} onOpen={setEditing} disabled={busy || understandingLoading || inDialogue} />
 
       {overview?.trip && (

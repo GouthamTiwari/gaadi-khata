@@ -15,7 +15,9 @@
 import path from "node:path";
 import { hashPin, type PinHash } from "@/lib/auth/pin";
 import { plateKey } from "@/lib/auth/validate";
-import { istDayStart } from "@/lib/dashboard";
+import { istDayStart, tripDay } from "@/lib/dashboard";
+import { dieselLitres } from "@/lib/flags";
+import { bachatFor, cleanRupees, DEFAULT_RULES, dieselUse, noPay, rewardPerLitreInr, type DieselFill, type MoneyRules, type PayAck, type TripPay } from "@/lib/pay";
 import { getDb, insertFleet, insertSeed, insertUser, uniqueJoinCode, type DB } from "@/lib/db";
 import type { AppLang } from "@/lib/langs";
 import {
@@ -53,6 +55,8 @@ export interface Truck {
   fleet_id: number | null;
   /** The driver (users.id) assigned to this truck now, or null. */
   driver_id: number | null;
+  /** EMI, insurance, permit and the like per month, for the bhaada check (0 = not set). */
+  fixed_monthly_inr: number;
 }
 
 /** The driver assigned to a truck, as the driver header and owner cards show him. */
@@ -91,6 +95,10 @@ export interface Fleet {
   owner_user_id: number | null;
   legacy_owner_id: number;
   created_at: number;
+  bhatta_per_day_inr: number;
+  bachat_share_pct: number;
+  diesel_check: number;
+  diesel_margin_pct: number;
 }
 
 /** A driver row for the owner's Fleet tab. */
@@ -117,6 +125,15 @@ export interface Trip {
   closed_at: number | null;
   /** Driver (users.id) assigned when the trip started; null if none was. */
   driver_id: number | null;
+  /** Days paid at settlement; null while open, and on trips settled before pay existed. */
+  pay_days: number | null;
+  bhatta_per_day_inr: number;
+  bhatta_inr: number;
+  bachat_share_pct: number;
+  bachat_litres_x10: number;
+  bachat_inr: number;
+  driver_ack: PayAck | null;
+  driver_ack_at: number | null;
 }
 
 /** One ledger row. Same field names as ParsedEntry plus bookkeeping columns. */
@@ -154,6 +171,8 @@ export interface TripTotals extends TripMoney {
   status: TripStatus;
   confirmedCount: number;
   cancelledCount: number;
+  /** The driver's bhatta and diesel reward: live while open, fixed once settled. */
+  pay: TripPay;
 }
 
 export interface DriverView {
@@ -297,13 +316,15 @@ function currentTrip(truckId: number, db: DB): Trip | null {
   );
 }
 
+type MoneyRow = { category: Category; amount_inr: number; payment_mode: PaymentMode; status: EntryStatus; quantity: number | null; unit: string | null };
+
 /** Money totals for a trip from its confirmed entries; null if the trip does not exist. */
-export function getTripTotals(tripId: number, db: DB = getDb()): TripTotals | null {
+export function getTripTotals(tripId: number, db: DB = getDb(), now: number = Date.now()): TripTotals | null {
   const trip = getTrip(tripId, db);
   if (!trip) return null;
   const rows = db
-    .prepare("SELECT category, amount_inr, payment_mode, status FROM entries WHERE trip_id = ?")
-    .all(tripId) as { category: Category; amount_inr: number; payment_mode: PaymentMode; status: EntryStatus }[];
+    .prepare("SELECT category, amount_inr, payment_mode, status, quantity, unit FROM entries WHERE trip_id = ?")
+    .all(tripId) as MoneyRow[];
   const confirmed = rows.filter((r) => r.status === "confirmed");
   return {
     ...computeTripMoney(trip.advance_inr, confirmed, trip.freight_inr),
@@ -311,7 +332,137 @@ export function getTripTotals(tripId: number, db: DB = getDb()): TripTotals | nu
     status: trip.status,
     confirmedCount: confirmed.length,
     cancelledCount: rows.length - confirmed.length,
+    pay: tripPay(trip, confirmed, now, db),
   };
+}
+
+/** The owner's trip money rules. */
+export function rulesOf(fleet: Fleet): MoneyRules {
+  return {
+    bhattaPerDayInr: fleet.bhatta_per_day_inr ?? DEFAULT_RULES.bhattaPerDayInr,
+    bachatSharePct: fleet.bachat_share_pct ?? DEFAULT_RULES.bachatSharePct,
+    dieselCheck: (fleet.diesel_check ?? 1) === 1,
+    dieselMarginPct: fleet.diesel_margin_pct ?? DEFAULT_RULES.dieselMarginPct,
+  };
+}
+
+/** The rules for a truck's fleet; the defaults for a truck with no fleet (old v1 rows). */
+export function rulesForTruck(truck: Truck, db: DB = getDb()): MoneyRules {
+  const fleet = truck.fleet_id ? getFleet(truck.fleet_id, db) : null;
+  return fleet ? rulesOf(fleet) : DEFAULT_RULES;
+}
+
+/** Saves the owner's rules (already checked by pay.cleanRules). */
+export function setFleetRules(fleetId: number, rules: MoneyRules, db: DB = getDb()): MoneyRules {
+  db.prepare(
+    "UPDATE fleets SET bhatta_per_day_inr = ?, bachat_share_pct = ?, diesel_check = ?, diesel_margin_pct = ? WHERE id = ?",
+  ).run(rules.bhattaPerDayInr, rules.bachatSharePct, rules.dieselCheck ? 1 : 0, rules.dieselMarginPct, fleetId);
+  return rulesOf(getFleet(fleetId, db)!);
+}
+
+/** Largest fixed monthly cost the form accepts: a typo guard, not a business rule. */
+export const MAX_FIXED_MONTHLY_INR = 9_99_999;
+
+/** EMI, insurance, permit and the like per month for one truck of the fleet. */
+export function setTruckFixedCost(fleetId: number, truckId: number, raw: unknown, db: DB = getDb()): Truck {
+  const truck = fleetTruck(fleetId, truckId, db);
+  const amount = cleanRupees(raw, MAX_FIXED_MONTHLY_INR);
+  if (amount === null) throw new RepoError("invalid", "fixedMonthlyInr must be whole rupees");
+  db.prepare("UPDATE trucks SET fixed_monthly_inr = ? WHERE id = ?").run(amount, truck.id);
+  return getTruck(truck.id, db)!;
+}
+
+/** Every diesel fill on a trip, with its litres when they were said. */
+function fillsOf(rows: readonly MoneyRow[]): DieselFill[] {
+  return rows.filter((r) => r.category === "diesel").map((r) => ({ amountInr: r.amount_inr, litres: dieselLitres(r) }));
+}
+
+/** The driver's pay: fixed from the stored columns once settled, worked out live while open. */
+function tripPay(trip: Trip, confirmed: readonly MoneyRow[], now: number, db: DB): TripPay {
+  const ack = { ack: trip.driver_ack ?? null, ackAt: trip.driver_ack_at ?? null };
+  const truck = getTruck(trip.truck_id, db);
+  const fills = fillsOf(confirmed);
+  const price = dieselUse(fills).pricePerLitreInr;
+  if (trip.status === "closed") {
+    if (trip.pay_days === null || trip.pay_days === undefined) return { ...noPay(true), ...ack };
+    const share = trip.bachat_share_pct;
+    const worked = truck && share > 0 ? bachatFor({ distanceKm: trip.distance_km, mileageKmplX10: truck.mileage_kmpl_x10, fills, sharePct: share }) : null;
+    // The stored figures are what was paid; the rest only explains them.
+    const bachat = worked ? { ...worked, savedLitres: trip.bachat_litres_x10 / 10, inamInr: trip.bachat_inr } : null;
+    return {
+      days: trip.pay_days,
+      bhattaPerDayInr: trip.bhatta_per_day_inr,
+      bhattaInr: trip.bhatta_inr,
+      bachat,
+      payInr: trip.bhatta_inr + trip.bachat_inr,
+      rewardPerLitreInr: null,
+      final: true,
+      ...ack,
+    };
+  }
+  const rules = truck ? rulesForTruck(truck, db) : DEFAULT_RULES;
+  const days = tripDay(trip.opened_at, now);
+  const bhattaInr = days * rules.bhattaPerDayInr;
+  // What settling now would pay: the same sum closeTrip makes, so the owner's preview is the result.
+  const bachat = truck ? bachatFor({ distanceKm: trip.distance_km, mileageKmplX10: truck.mileage_kmpl_x10, fills, sharePct: rules.bachatSharePct }) : null;
+  return {
+    days,
+    bhattaPerDayInr: rules.bhattaPerDayInr,
+    bhattaInr,
+    bachat,
+    payInr: bhattaInr + (bachat?.inamInr ?? 0),
+    rewardPerLitreInr: rewardPerLitreInr(price, rules.bachatSharePct),
+    final: false,
+    ...ack,
+  };
+}
+
+/** The pay a trip gets when it is settled at `at`, from the fleet's rules at that moment. */
+function payAtClose(trip: Trip, at: number, db: DB) {
+  const truck = getTruck(trip.truck_id, db);
+  const rules = truck ? rulesForTruck(truck, db) : DEFAULT_RULES;
+  const rows = (db.prepare("SELECT category, amount_inr, payment_mode, status, quantity, unit FROM entries WHERE trip_id = ?").all(trip.id) as MoneyRow[]).filter(
+    (r) => r.status === "confirmed",
+  );
+  const days = tripDay(trip.opened_at, at);
+  const bachat = truck ? bachatFor({ distanceKm: trip.distance_km, mileageKmplX10: truck.mileage_kmpl_x10, fills: fillsOf(rows), sharePct: rules.bachatSharePct }) : null;
+  return {
+    days,
+    perDay: rules.bhattaPerDayInr,
+    bhatta: days * rules.bhattaPerDayInr,
+    share: bachat ? rules.bachatSharePct : 0,
+    litresX10: bachat ? Math.round(bachat.savedLitres * 10) : 0,
+    inam: bachat?.inamInr ?? 0,
+  };
+}
+
+/** Fixes a settled trip's pay from the fleet's rules at `at` (closeTrip, and the sample history). */
+export function recordTripPay(tripId: number, at: number, db: DB = getDb()): void {
+  const trip = getTrip(tripId, db);
+  if (!trip) throw new RepoError("not_found", `trip ${tripId} not found`);
+  const pay = payAtClose(trip, at, db);
+  db.prepare(
+    `UPDATE trips SET pay_days = ?, bhatta_per_day_inr = ?, bhatta_inr = ?, bachat_share_pct = ?, bachat_litres_x10 = ?, bachat_inr = ?
+     WHERE id = ?`,
+  ).run(pay.days, pay.perDay, pay.bhatta, pay.share, pay.litresX10, pay.inam, tripId);
+}
+
+/** The driver's answer about a settled trip of his own truck: he got the money, or not. */
+export function setDriverAck(userId: number, tripId: number, ack: PayAck, now: number = Date.now(), db: DB = getDb()): Trip {
+  requireId(tripId, "tripId");
+  const trip = getTrip(tripId, db);
+  if (!trip || trip.driver_id !== userId) throw new RepoError("not_found", `trip ${tripId} not found`);
+  if (trip.status !== "closed") throw new RepoError("invalid", "only a settled trip can be confirmed");
+  db.prepare("UPDATE trips SET driver_ack = ?, driver_ack_at = ? WHERE id = ?").run(ack, now, tripId);
+  return getTrip(tripId, db)!;
+}
+
+/** The truck's most recently settled trip, if it was settled within `withinMs`. */
+export function lastSettledTrip(truckId: number, now: number, withinMs: number, db: DB = getDb()): Trip | null {
+  const trip = db
+    .prepare("SELECT * FROM trips WHERE truck_id = ? AND status = 'closed' ORDER BY closed_at DESC, id DESC LIMIT 1")
+    .get(truckId) as Trip | undefined;
+  return trip && trip.closed_at !== null && now - trip.closed_at <= withinMs ? trip : null;
 }
 
 /** Everything the driver screen header needs; null if the truck does not exist. */
@@ -549,10 +700,10 @@ export function closeTrip(tripId: number, freightInr: number, db: DB = getDb()):
     const trip = getTrip(tripId, db);
     if (!trip) throw new RepoError("not_found", `trip ${tripId} not found`);
     if (trip.status === "closed") throw new RepoError("already_closed", `trip ${tripId} is already closed`);
-    db.prepare(
-      "UPDATE trips SET status = 'closed', closed_at = ?, freight_inr = ? WHERE id = ? AND status = 'open'",
-    ).run(Date.now(), freightInr, tripId);
-    return getTripTotals(tripId, db) as TripTotals;
+    const at = Date.now();
+    db.prepare("UPDATE trips SET status = 'closed', closed_at = ?, freight_inr = ? WHERE id = ? AND status = 'open'").run(at, freightInr, tripId);
+    recordTripPay(tripId, at, db);
+    return getTripTotals(tripId, db, at) as TripTotals;
   })();
 }
 

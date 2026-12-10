@@ -17,6 +17,8 @@ import type { MsgKey } from "@/lib/i18n/core";
 import { speakNatural } from "@/lib/speech/natural";
 import { cancelSpeech } from "@/lib/speech/tts";
 import { useListen } from "@/lib/speech/useListen";
+import type { BhaadaInput } from "@/lib/bhaada";
+import { BhaadaCard, BhaadaForm } from "./BhaadaCheck";
 import { useOwner } from "./OwnerContext";
 
 const ANY: Question = { topic: "spend", category: null, payment: null, doc: null, period: "month", truckId: null, driverId: null };
@@ -39,6 +41,7 @@ export default function AskPanel() {
   const [problem, setProblem] = useState<MsgKey | null>(null);
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState("");
+  const [bhaadaOpen, setBhaadaOpen] = useState(false);
   // A late answer to an earlier question is ignored.
   const run = useRef(0);
   const held = useRef(false);
@@ -52,10 +55,11 @@ export default function AskPanel() {
   );
 
   const send = useCallback(
-    async (ask: { text: string } | { question: Question }) => {
+    async (ask: { text: string } | { question: Question } | { bhaada: BhaadaInput }) => {
       const id = ++run.current;
       cancelSpeech();
       setHeard("text" in ask ? ask.text : null);
+      if ("bhaada" in ask) setBhaadaOpen(false);
       setProblem(null);
       setLoading(true);
       const res = await api<AskResult>("/api/owner/ask", "POST", { ...ask, lang });
@@ -121,7 +125,12 @@ export default function AskPanel() {
         {result && !loading && !problem && <ResultCard result={result} disabled={listening} onAsk={(question) => void send({ question })} />}
       </div>
 
+      {bhaadaOpen && <BhaadaForm disabled={loading || listening} onCheck={(bhaada) => void send({ bhaada })} onClose={() => setBhaadaOpen(false)} />}
+
       <div role="group" aria-label={t("ask.title")} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>*]:shrink-0">
+        <Chip selected={bhaadaOpen} disabled={listening} onClick={() => setBhaadaOpen((open) => !open)}>
+          {t("bhaada.title")}
+        </Chip>
         {QUICK.map(({ question, keys }) => (
           <Chip key={keys.join()} selected={false} disabled={listening} onClick={() => void send({ question })}>
             {keys.map((k) => t(k)).join(" · ")}
@@ -154,7 +163,8 @@ interface CardProps {
 
 function ResultCard({ result, disabled, onAsk }: CardProps & { result: AskResult }) {
   const { t } = useLang();
-  if (result.status === "unknown") return <p className="text-body text-gk-text">{t("ask.unknown")}</p>;
+  if (result.status === "unknown") return <p className="text-body text-gk-text">{result.hint ?? t("ask.unknown")}</p>;
+  if (result.status === "bhaada") return <BhaadaCard answer={result} disabled={disabled} />;
   if (result.status === "which") {
     return (
       <div className="flex flex-col gap-2">

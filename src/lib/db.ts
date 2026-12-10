@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { hashPin, type PinHash } from "@/lib/auth/pin";
 import { generateJoinCode } from "@/lib/auth/validate";
 import { CATEGORIES, DOC_KINDS, PAYMENT_MODES } from "@/lib/types";
-import { SEED, type SeedAccount, type SeedData } from "@/lib/seed-data";
+import { SAMPLE_MONEY, SEED, type SeedAccount, type SeedData } from "@/lib/seed-data";
 
 export type DB = Database.Database;
 
@@ -194,6 +194,13 @@ CREATE INDEX IF NOT EXISTS trip_photos_trip ON trip_photos (trip_id);
  * - users.sessions_from: cookies issued before this time no longer work (PIN reset).
  * - entries.lat / lng: where the spend was recorded, if the driver shares it.
  * - entries.photo_path: a photo of the bill, relative to DATA_DIR like audio_path.
+ * - fleets.bhatta_per_day_inr / bachat_share_pct / diesel_check / diesel_margin_pct: the
+ *   owner's trip money rules (pay.ts). Diesel is checked with a 10% margin unless he changes it.
+ * - trucks.fixed_monthly_inr: EMI, insurance, permit and the like per month (for the bhaada check).
+ * - trips.pay_days / bhatta_per_day_inr / bhatta_inr / bachat_share_pct / bachat_litres_x10 /
+ *   bachat_inr: the driver's pay and the rules it used, fixed once when the trip is settled
+ *   (pay_days stays NULL on trips settled before this existed).
+ * - trips.driver_ack / driver_ack_at: the driver's answer after settlement: 'got' or 'not'.
  */
 const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string }> = [
   { table: "trucks", column: "fleet_id", ddl: "INTEGER REFERENCES fleets(id)" },
@@ -206,6 +213,19 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: "entries", column: "lat", ddl: "REAL" },
   { table: "entries", column: "lng", ddl: "REAL" },
   { table: "entries", column: "photo_path", ddl: "TEXT" },
+  { table: "fleets", column: "bhatta_per_day_inr", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bhatta_per_day_inr >= 0)" },
+  { table: "fleets", column: "bachat_share_pct", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bachat_share_pct BETWEEN 0 AND 100)" },
+  { table: "fleets", column: "diesel_check", ddl: "INTEGER NOT NULL DEFAULT 1 CHECK (diesel_check IN (0, 1))" },
+  { table: "fleets", column: "diesel_margin_pct", ddl: "INTEGER NOT NULL DEFAULT 10 CHECK (diesel_margin_pct BETWEEN 0 AND 100)" },
+  { table: "trucks", column: "fixed_monthly_inr", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (fixed_monthly_inr >= 0)" },
+  { table: "trips", column: "pay_days", ddl: "INTEGER" },
+  { table: "trips", column: "bhatta_per_day_inr", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bhatta_per_day_inr >= 0)" },
+  { table: "trips", column: "bhatta_inr", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bhatta_inr >= 0)" },
+  { table: "trips", column: "bachat_share_pct", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bachat_share_pct BETWEEN 0 AND 100)" },
+  { table: "trips", column: "bachat_inr", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bachat_inr >= 0)" },
+  { table: "trips", column: "bachat_litres_x10", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bachat_litres_x10 >= 0)" },
+  { table: "trips", column: "driver_ack", ddl: "TEXT CHECK (driver_ack IN ('got', 'not'))" },
+  { table: "trips", column: "driver_ack_at", ddl: "INTEGER" },
 ];
 
 /** Indexes on the added columns (created after the columns exist). */
@@ -227,13 +247,33 @@ export function migrate(db: DB): void {
   db.exec(ACCOUNTS_SQL);
   db.exec(LIVE_SQL);
   const namesAdded = !hasColumn(db, "trucks", "name");
+  const moneyAdded = !hasColumn(db, "fleets", "bhatta_per_day_inr");
   for (const { table, column, ddl } of ADDED_COLUMNS) {
     if (!hasColumn(db, table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
   }
   // A volume from before truck names: the demo trucks get their seed names once.
   if (namesAdded) nameSeedTrucks(db);
+  // A volume from before the money rules: the sample fleet gets its sample rules once, here.
+  if (moneyAdded) {
+    const sample = db.prepare("SELECT id FROM fleets WHERE join_code = ?").get(SEED.fleet.joinCode) as { id: number } | undefined;
+    if (sample) setSampleMoney(db, sample.id);
+  }
   db.exec(ADDED_INDEXES_SQL);
   adoptLegacyData(db);
+}
+
+/** The sample fleet's trip money rules and truck costs (seed-data.ts SAMPLE_MONEY). */
+export function setSampleMoney(db: DB, fleetId: number): void {
+  db.prepare("UPDATE fleets SET bhatta_per_day_inr = ?, bachat_share_pct = ?, diesel_check = 1, diesel_margin_pct = ? WHERE id = ?").run(
+    SAMPLE_MONEY.bhattaPerDayInr,
+    SAMPLE_MONEY.bachatSharePct,
+    SAMPLE_MONEY.dieselMarginPct,
+    fleetId,
+  );
+  const trucks = db.prepare("SELECT id, plate FROM trucks WHERE fleet_id = ?").all(fleetId) as { id: number; plate: string }[];
+  for (const t of trucks) {
+    db.prepare("UPDATE trucks SET fixed_monthly_inr = ? WHERE id = ?").run(SAMPLE_MONEY.fixedByPlate[t.plate] ?? SAMPLE_MONEY.fixedOtherInr, t.id);
+  }
 }
 
 /** Gives the seed plates their seed names where no name is set yet. */

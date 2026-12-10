@@ -97,7 +97,7 @@ function ReportBody({ report: r }: { report: Report }) {
         <Stat
           label={t("report.earning")}
           value={signedInr(r.earningInr)}
-          note={before(r.previous.earningInr)}
+          note={r.driverPayInr > 0 ? `${t("report.afterPay", { amount: formatInr(r.driverPayInr) })} · ${before(r.previous.earningInr)}` : before(r.previous.earningInr)}
           tone={r.earningInr < 0 ? "text-gk-red" : undefined}
         />
         <Stat

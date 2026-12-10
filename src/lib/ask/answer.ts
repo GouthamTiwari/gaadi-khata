@@ -16,6 +16,8 @@ import { ASK_PHRASES, type AskPhrases } from "@/lib/voice/ask-phrases";
 import { lexicon, placeName } from "@/lib/voice/lexicon";
 import { indianDigits, spokenAmount, spokenCount, spokenNumber } from "@/lib/voice/numbers";
 import { SUMMARY_PHRASES } from "@/lib/voice/summary-phrases";
+import { cleanBhaada, readBhaada } from "@/lib/bhaada";
+import { bhaadaAnswer, bhaadaNeed, type BhaadaAnswer } from "./bhaada-answer";
 import { cleanQuestion, periodRange, readQuestion, type Names } from "./question";
 import { PERIOD_KEY, type Question } from "./types";
 
@@ -41,8 +43,10 @@ export interface Answer {
 
 export type AskResult =
   | Answer
+  | BhaadaAnswer
   | { status: "which"; options: { label: string; question: Question }[]; speech: string }
-  | { status: "unknown"; speech: string };
+  /** hint: what to say instead, when part of the question was understood. */
+  | { status: "unknown"; speech: string; hint?: string };
 
 /** Rows on a card: enough to explain the number, few enough to read at a glance. */
 const MAX_ROWS = 4;
@@ -62,16 +66,26 @@ export function fleetNames(fleetId: number, db: DB = getDb()): Names {
   };
 }
 
-/** `ask` is the owner's words, or a question the screen sends back after a tap. */
+/** `ask` is the owner's words, a question the screen sends back after a tap, or the bhaada form. */
 export function askLedger(
   fleet: Fleet,
-  ask: { text: string } | { question: unknown },
+  ask: { text: string } | { question: unknown } | { bhaada: unknown },
   lang: AppLang,
   now: number = Date.now(),
   db: DB = getDb(),
 ): AskResult {
   const t = translator(lang);
   const names = fleetNames(fleet.id, db);
+  // A load's price ("700 km, 32,000 bhaada, faayda hoga?") is its own kind of question.
+  if ("bhaada" in ask) {
+    const input = cleanBhaada(ask.bhaada, names.trucks.map((x) => x.id));
+    return input ? bhaadaAnswer(fleet, input, lang, now, db) : { status: "unknown", speech: t("ask.unknown") };
+  }
+  if ("text" in ask) {
+    const load = readBhaada(ask.text, names.trucks);
+    if (load?.kind === "bhaada") return bhaadaAnswer(fleet, load.input, lang, now, db);
+    if (load?.kind === "need") return bhaadaNeed(lang);
+  }
   const reading =
     "text" in ask
       ? readQuestion(ask.text, names)
@@ -200,14 +214,16 @@ function spend(c: Ctx): Found {
 }
 
 /** Freight and spends by date, like the Reports screen: voice entries plus freight typed when a trip was closed. */
-function moneyInOut(c: Ctx): { freight: number; spent: number } {
+function moneyInOut(c: Ctx): { freight: number; spent: number; pay: number } {
   const { from, to } = periodRange(c.q.period, c.now);
   const entries = reportEntries(c.fleet.id, from, to, c.db).filter(ofQuestion(c.q));
   const trips = closedTrips(c.fleet.id, from, to, c.db).filter(
     (x) => (c.q.truckId === null || x.truck_id === c.q.truckId) && (c.q.driverId === null || x.driver_id === c.q.driverId),
   );
   const of = (effect: string) => sum(entries.filter((e) => categoryEffect(e.category) === effect).map((e) => e.amount_inr));
-  return { freight: of("income") + sum(trips.map((x) => x.freight_inr)), spent: of("spend") };
+  // Bhatta and diesel rewards are paid when a trip is settled, so they count on that day.
+  const pay = sum(trips.map((x) => (x.bhatta_inr ?? 0) + (x.bachat_inr ?? 0)));
+  return { freight: of("income") + sum(trips.map((x) => x.freight_inr)), spent: of("spend"), pay };
 }
 
 function freight(c: Ctx): Found {
@@ -225,8 +241,8 @@ function freight(c: Ctx): Found {
 
 function earning(c: Ctx): Found {
   const { t, lang } = c;
-  const { freight: got, spent } = moneyInOut(c);
-  const left = got - spent;
+  const { freight: got, spent, pay } = moneyInOut(c);
+  const left = got - spent - pay;
   const label = t(left < 0 ? "ask.loss" : "report.earning");
   return {
     when: t(PERIOD_KEY[c.q.period]),
@@ -235,11 +251,12 @@ function earning(c: Ctx): Found {
     rows: [
       { label: t("settle.freight"), value: formatInr(got) },
       { label: t("settle.spends"), value: formatInr(spent) },
+      ...(pay > 0 ? [{ label: t("report.driverPay"), value: formatInr(pay) }] : []),
     ],
     href: "/owner/reports",
     say: [
       tell(c, left < 0 ? "lost" : "earned", { amount: spokenAmount(Math.abs(left), lang) }),
-      tell(c, "inAndOut", { in: spokenAmount(got, lang), out: spokenAmount(spent, lang) }),
+      tell(c, "inAndOut", { in: spokenAmount(got, lang), out: spokenAmount(spent + pay, lang) }),
     ],
   };
 }

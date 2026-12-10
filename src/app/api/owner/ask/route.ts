@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const MAX_CHARS = 300;
 
 /**
- * POST /api/owner/ask (owner) { text, lang } or { question, lang } → the answer
+ * POST /api/owner/ask (owner) { text, lang }, { question, lang } or { bhaada, lang } → the answer
  * from his own fleet's ledger, a "which one?" list, or "unknown". It only reads,
  * the question is not stored, and it goes to no other service.
  */
@@ -21,10 +21,11 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readJsonObject(request);
   const lang = isAppLang(body?.lang) ? body.lang : DEFAULT_LANG;
   const text = typeof body?.text === "string" ? body.text.trim() : "";
-  if (!body || (!text && !body.question)) return jsonError(400, "invalid", "Send a question");
+  if (!body || (!text && !body.question && !body.bhaada)) return jsonError(400, "invalid", "Send a question");
   if (text.length > MAX_CHARS) return jsonError(413, "too_long", `At most ${MAX_CHARS} characters`);
   try {
-    return Response.json(askLedger(me.value.fleet, text ? { text } : { question: body.question }, lang));
+    const ask = text ? { text } : body.bhaada ? { bhaada: body.bhaada } : { question: body.question };
+    return Response.json(askLedger(me.value.fleet, ask, lang));
   } catch (err) {
     return errorResponse(err);
   }

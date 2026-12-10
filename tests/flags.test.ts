@@ -60,7 +60,7 @@ describe("diesel over mileage", () => {
     const flags = computeFlags([e], TRIPS);
     expect(flags).toHaveLength(1);
     expect(flags[0]).toMatchObject({ entryId: e.id, truckId: 1, tripId: 1, rule: "diesel_over_mileage" });
-    expect(flags[0].en).toBe("Diesel 200 L is more than 142 L allowed for 500 km at 3.5 km/l");
+    expect(flags[0].en).toBe("Diesel 200 L; this trip should need about 142 L (500 km at 3.5 km/l). Check the tyres, air filter and load first.");
     expect(flags[0].hi).toContain("200 लीटर");
     expect(flags[0].hi).toContain("142 लीटर");
   });
@@ -80,7 +80,7 @@ describe("diesel over mileage", () => {
     const flags = computeFlags([second, first], TRIPS); // input order does not matter
     expect(flags.map((f) => f.entryId)).toEqual([second.id]);
     expect(flags[0].en).toBe(
-      "Diesel 150 L on this trip (this fill 30 L) is more than 142 L allowed for 500 km at 3.5 km/l",
+      "Diesel 150 L on this trip (this fill 30 L); it should need about 142 L (500 km at 3.5 km/l). Check the tyres, air filter and load first.",
     );
   });
 
@@ -93,7 +93,7 @@ describe("diesel over mileage", () => {
   it("uses each truck's own mileage: 7788 allows 140 L, so 141 L is flagged there", () => {
     const e = diesel(141, { trip_id: 2, truck_id: 2 });
     const [f] = computeFlags([e], TRIPS);
-    expect(f.en).toBe("Diesel 141 L is more than 140 L allowed for 420 km at 3 km/l");
+    expect(f.en).toBe("Diesel 141 L; this trip should need about 140 L (420 km at 3 km/l). Check the tyres, air filter and load first.");
   });
 
   it("a diesel entry without litres, or in another unit, is not judged", () => {

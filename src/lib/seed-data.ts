@@ -54,6 +54,15 @@ export const SEED: SeedData = {
   ],
 };
 
+/** The sample owner's trip money rules and his trucks' EMI, insurance and permit per month. */
+export const SAMPLE_MONEY = {
+  bhattaPerDayInr: 500,
+  bachatSharePct: 50,
+  dieselMarginPct: 10,
+  fixedByPlate: { "TS08 UA 4521": 62000, "AP39 TB 7788": 60000, "MH31 CQ 9087": 65000, "KA01 AF 3345": 58000 } as Record<string, number>,
+  fixedOtherInr: 60000,
+} as const;
+
 /** "Try the demo" buttons → seeded usernames (POST /api/auth/demo { as }). */
 export const DEMO_LOGINS = { owner: "ramesh", raju: "raju", suresh: "suresh" } as const;
 export type DemoLogin = keyof typeof DEMO_LOGINS;

@@ -55,6 +55,9 @@ export interface TripLine {
   closedAt: number | null;
   freightInr: number;
   spendInr: number;
+  /** Bhatta and diesel reward paid to the driver at settlement (task 27). */
+  driverPayInr: number;
+  /** Freight − spends − driver pay. */
   earningInr: number;
 }
 
@@ -96,8 +99,10 @@ export interface Report {
   to: number;
   freightInr: number;
   spendInr: number;
+  /** Bhatta and rewards of trips settled in the period: part of what the owner paid out. */
+  driverPayInr: number;
   earningInr: number;
-  previous: { freightInr: number; spendInr: number; earningInr: number };
+  previous: { freightInr: number; spendInr: number; driverPayInr: number; earningInr: number };
   costPerKmInr: number | null;
   tripCount: number;
   km: number;
@@ -126,6 +131,8 @@ const isFreight = (e: LedgerEntry) => categoryEffect(e.category) === "income";
 const within = (ms: number | null, from: number, to: number) => ms !== null && ms >= from && ms < to;
 const sum = (ns: readonly number[]) => ns.reduce((a, b) => a + b, 0);
 const perKm = (spend: number, km: number) => (km > 0 ? Math.round(spend / km) : null);
+/** What a settled trip paid its driver (0 for trips settled before pay was tracked). */
+const payOf = (trip: Pick<ReportTrip, "bhatta_inr" | "bachat_inr">) => (trip.bhatta_inr ?? 0) + (trip.bachat_inr ?? 0);
 
 /** One trip's money from its confirmed entries. */
 export function tripLine(trip: ReportTrip, entries: readonly MoneyLine[]): TripLine {
@@ -143,7 +150,8 @@ export function tripLine(trip: ReportTrip, entries: readonly MoneyLine[]): TripL
     closedAt: trip.closed_at,
     freightInr: money.freightReceivedInr,
     spendInr: money.spendsInr,
-    earningInr: money.freightReceivedInr - money.spendsInr,
+    driverPayInr: payOf(trip),
+    earningInr: money.freightReceivedInr - money.spendsInr - payOf(trip),
   };
 }
 
@@ -159,7 +167,8 @@ export function buildReport(input: ReportInput): Report {
     );
     const freightInr = sum(rows.filter(isFreight).map((e) => e.amount_inr)) + sum(closed.map((t) => t.freight_inr));
     const spendInr = sum(rows.filter(isSpend).map((e) => e.amount_inr));
-    return { freightInr, spendInr, earningInr: freightInr - spendInr };
+    const driverPayInr = sum(closed.map(payOf));
+    return { freightInr, spendInr, driverPayInr, earningInr: freightInr - spendInr - driverPayInr };
   };
 
   const totals = moneyIn(from, to);
