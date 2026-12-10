@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /**
  * POST /api/auth/login { username, pin } → { user, fleet } + cookie.
  * 400 invalid shape (not counted as a wrong PIN), 401 wrong_pin,
- * 429 locked (5 wrong PINs → 60 s; Retry-After header), 403 removed.
+ * 429 locked (every 5 wrong PINs: 1 min, 15 min, 1 h, then 24 h; also per address; Retry-After header), 403 removed.
  */
 export async function POST(request: Request): Promise<Response> {
   const body = await readJsonObject(request);

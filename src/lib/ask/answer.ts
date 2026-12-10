@@ -24,6 +24,8 @@ import { PERIOD_KEY, type Question } from "./types";
 export interface AnswerRow {
   label: string;
   value: string;
+  /** The row is one entry: tapping it opens the entry in full. */
+  entryId?: number;
 }
 
 export interface Answer {
@@ -347,6 +349,7 @@ function check(c: Ctx): Found {
     rows: flagged.map((e) => ({
       label: `${e.truck_name ?? e.truck_plate} · ${t(`cat.${e.category}`)}`,
       value: formatInr(e.amount_inr),
+      entryId: e.id,
     })),
     href: none ? null : "/owner/ledger",
     say: none

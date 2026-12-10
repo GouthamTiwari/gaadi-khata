@@ -1,20 +1,20 @@
 "use client";
 
 // Owner "Ledger" tab: every entry as a clean row (category icon, amount, truck,
-// time, status, play). Tap a row for its details and why it was flagged.
+// time, status, play). Tap a row for the whole entry (EntryDetail.tsx).
 // Cancelled rows stay visible, struck through (audit trail).
 
 import { useEffect, useRef, useState } from "react";
-import { Chip, clockTime, EmptyState, Icon, PhotoThumb, StatusPill } from "@/components/ui";
-import { CATEGORY_ICON, categoryKey, flagKey, paymentKey } from "@/components/driver/labels";
+import { Chip, clockTime, EmptyState, Icon, StatusPill } from "@/components/ui";
+import { CATEGORY_ICON, categoryKey, paymentKey } from "@/components/driver/labels";
 import { istDayStart, spendTotal } from "@/lib/dashboard";
-import { mapsUrl } from "@/lib/geo";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
 import type { OwnerEntry } from "@/lib/owner-data";
 import OwnerFrame from "./OwnerFrame";
 import { useOwner } from "./OwnerContext";
+import { EntrySheet } from "./EntryDetail";
 import TripLinks from "./TripLinks";
 
 export default function LedgerView() {
@@ -22,6 +22,7 @@ export default function LedgerView() {
   const { truckFilter, setTruckFilter } = useOwner();
   const audio = useAudioPlayer();
   const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
   return (
     <OwnerFrame title={t("tab.ledger")}>
       {(feed) => {
@@ -58,9 +59,10 @@ export default function LedgerView() {
               )
             ) : (
               byDay(shown).map(({ day, rows }) => (
-                <DaySection key={day} day={day} rows={rows} audio={audio} clips={shown.some((e) => e.audio_url !== null)} />
+                <DaySection key={day} day={day} rows={rows} audio={audio} clips={shown.some((e) => e.audio_url !== null)} onOpen={setOpenId} />
               ))
             )}
+            <EntrySheet entryId={openId} known={feed.entries.find((e) => e.id === openId) ?? null} onClose={() => setOpenId(null)} />
           </>
         );
       }}
@@ -86,10 +88,11 @@ interface DaySectionProps {
   audio: AudioPlayer;
   /** Some entry in the list has a voice clip: every row then keeps room for ▶, so amounts line up. */
   clips: boolean;
+  onOpen: (id: number) => void;
 }
 
 /** One day: its date and spend total, then its entries. */
-function DaySection({ day, rows, audio, clips }: DaySectionProps) {
+function DaySection({ day, rows, audio, clips, onOpen }: DaySectionProps) {
   const { lang } = useLang();
   const date = new Intl.DateTimeFormat(langInfo(lang).bcp47, { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "long" });
   return (
@@ -100,35 +103,26 @@ function DaySection({ day, rows, audio, clips }: DaySectionProps) {
       </h2>
       <ul className="overflow-hidden rounded-[20px] border border-gk-text/[0.08] bg-gk-surface">
         {rows.map((e) => (
-          <LedgerRow key={e.id} entry={e} audio={audio} clips={clips} />
+          <LedgerRow key={e.id} entry={e} audio={audio} clips={clips} onOpen={onOpen} />
         ))}
       </ul>
     </section>
   );
 }
 
-function LedgerRow({ entry, audio, clips }: { entry: OwnerEntry; audio: AudioPlayer; clips: boolean }) {
+function LedgerRow({ entry, audio, clips, onOpen }: { entry: OwnerEntry; audio: AudioPlayer; clips: boolean; onOpen: (id: number) => void }) {
   const { t, lang } = useLang();
   const time = clockTime(entry.created_at, langInfo(lang).bcp47);
-  const position = entry.lat !== null && entry.lng !== null ? { lat: entry.lat, lng: entry.lng } : null;
-  const [open, setOpen] = useState(false);
   const cancelled = entry.status === "cancelled";
   const flagged = !cancelled && entry.flags.length > 0;
-  const details = [
-    t(categoryKey(entry.category)),
-    t(paymentKey(entry.payment_mode)),
-    entry.quantity !== null ? `${entry.quantity} ${entry.unit === "litre" ? t("unit.litre") : (entry.unit ?? "")}`.trim() : null,
-    entry.place,
-    entry.driver_name,
-  ].filter(Boolean);
 
   return (
     <li className="group border-b border-gk-muted/30 last:border-b-0">
       <div className={`flex items-center gap-3 ps-4 ${clips ? "pe-2" : "pe-4"}`}>
         <button
           type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="dialog"
+          onClick={() => onOpen(entry.id)}
           className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 text-start"
         >
           <span
@@ -171,33 +165,7 @@ function LedgerRow({ entry, audio, clips }: { entry: OwnerEntry; audio: AudioPla
         </button>
         {entry.audio_url ? <PlayButton entry={entry} audio={audio} /> : clips && <span aria-hidden className="size-12 shrink-0" />}
       </div>
-      {open && (
-        <div className="flex flex-col gap-2 pb-4 pe-4 ps-[4.25rem] motion-safe:animate-gk-fade-in">
-          <p className="text-callout text-gk-subtle">{details.join(" · ")}</p>
-          {entry.transcript && <p className="text-callout text-gk-text">“{entry.transcript}”</p>}
-          {entry.photo_url && <PhotoThumb src={entry.photo_url} label={t("photo.bill")} className="h-40 w-32" />}
-          {position && (
-            <a href={mapsUrl(position)} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-1.5 self-start text-callout text-gk-sky hover:underline">
-              <Icon name="pin" size={16} />
-              {t("map.open")}
-            </a>
-          )}
-          {flagged && (
-            <ul className="flex flex-col gap-1.5">
-              {entry.flags.map((f) => {
-                const key = flagKey(f.rule);
-                return (
-                  <li key={f.rule} className="flex items-start gap-2 text-callout text-gk-red">
-                    <Icon name="flag" size={16} className="mt-0.5" />
-                    <span>{key ? t(key) : f.en}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {audio.failedId === entry.id && <p className="text-caption text-gk-yellow">{t("voice.playFailed")}</p>}
-        </div>
-      )}
+      {audio.failedId === entry.id && <p className="pb-3 pe-4 ps-[4.25rem] text-caption text-gk-yellow">{t("voice.playFailed")}</p>}
     </li>
   );
 }

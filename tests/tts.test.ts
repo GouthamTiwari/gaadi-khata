@@ -228,3 +228,11 @@ describe("speak()", () => {
     expect(speechTimeoutMs("a".repeat(10_000))).toBe(30_000);
   });
 });
+
+describe("amounts on the phone's own voice", () => {
+  it("says lakh and crore the way people do, like ElevenLabs gets them", async () => {
+    const synth = new FakeSynth([HI, EN]);
+    await speak("Total spend is ₹1,31,000 today.", "en", { env: envOf(synth) });
+    expect(synth.spoken[0].text).toBe("Total spend is ₹one lakh thirty-one thousand today.");
+  });
+});

@@ -1,5 +1,6 @@
 import { askLedger } from "@/lib/ask/answer";
 import { requireUser } from "@/lib/auth/guard";
+import { limitResponse } from "@/lib/auth/rate";
 import { jsonError, readJsonObject } from "@/lib/auth/http";
 import { DEFAULT_LANG, isAppLang } from "@/lib/langs";
 import { errorResponse } from "@/lib/owner-data";
@@ -18,6 +19,8 @@ const MAX_CHARS = 300;
 export async function POST(request: Request): Promise<Response> {
   const me = requireUser(request, "owner");
   if (!me.ok) return me.response;
+  const slow = limitResponse("ask", me.value.user.id);
+  if (slow) return slow;
   const body = await readJsonObject(request);
   const lang = isAppLang(body?.lang) ? body.lang : DEFAULT_LANG;
   const text = typeof body?.text === "string" ? body.text.trim() : "";

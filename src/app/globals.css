@@ -157,6 +157,15 @@ body {
   outline-offset: 2px;
 }
 
+/*
+ * Inside a container that clips (a scrolling row of chips, a list with rounded
+ * corners), a ring drawn outside the control is cut into two half-moons. There it is
+ * drawn just inside the control instead, so it is always whole.
+ */
+.gk-screen [class*="overflow-"] :focus-visible {
+  outline-offset: -3px;
+}
+
 .gk-screen ::selection {
   background: rgb(204 208 206 / 0.3);
 }

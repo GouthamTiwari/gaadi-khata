@@ -179,6 +179,14 @@ CREATE TABLE IF NOT EXISTS trip_photos (
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS trip_photos_trip ON trip_photos (trip_id);
+
+-- Wrong-PIN counts per username ("u:raju") and per network address ("ip:…"), see auth/lockout.ts.
+CREATE TABLE IF NOT EXISTS login_guard (
+  key          TEXT PRIMARY KEY,
+  wrong        INTEGER NOT NULL CHECK (wrong >= 0),
+  locked_until INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+) STRICT;
 `;
 
 /**
@@ -470,6 +478,11 @@ export function getDb(): DB {
     globalForDb.__gaadiKhataDb = openDb(defaultDbPath());
   }
   return globalForDb.__gaadiKhataDb;
+}
+
+/** The shared connection if one is open, without opening (or creating) a database. */
+export function openedDb(): DB | null {
+  return globalForDb.__gaadiKhataDb ?? null;
 }
 
 /** Closes and forgets the shared connection (tests use this to switch DATA_DIR). */

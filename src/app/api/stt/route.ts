@@ -4,6 +4,7 @@
 // 404 key_not_set when no key: the screen then keeps the browser's transcript.
 
 import { requireUser } from "@/lib/auth/guard";
+import { limitResponse } from "@/lib/auth/rate";
 import { DEFAULT_LANG, isAppLang } from "@/lib/langs";
 import { MAX_CLIP_BYTES, readSttConfig, SttError, transcribe } from "@/lib/voice/scribe";
 
@@ -15,6 +16,8 @@ const jsonError = (status: number, error: string, message: string) => Response.j
 export async function POST(request: Request) {
   const me = requireUser(request);
   if (!me.ok) return me.response;
+  const slow = limitResponse("stt", me.value.user.id);
+  if (slow) return slow;
 
   const config = readSttConfig();
   if (!config) return jsonError(404, "key_not_set", "ElevenLabs speech-to-text is not set up; using the browser's");

@@ -13,6 +13,7 @@
 // passed in through `TtsEnv` so tests can fake it. Nothing here ever throws; when
 // speech is missing the text simply stays on screen.
 import { isAppLang, langInfo, type AppLang } from "@/lib/langs";
+import { speakable } from "@/lib/voice/speakable";
 import type { Lang } from "@/lib/types";
 
 // Minimal shapes of the browser objects we use (real ones fit them).
@@ -292,7 +293,9 @@ export async function speak(what: SpeakText | string, lang: Lang | AppLang, opti
   if (mine !== generation) return { outcome: "cancelled", plan: null };
 
   const plan = planVoice(voices, lang === "en" && DEVANAGARI.test(input.text) ? "hi" : lang);
-  const text = plan.teluguFallback && input.hindiFallback ? input.hindiFallback : input.text;
+  const hindi = plan.teluguFallback && input.hindiFallback;
+  // Amounts said the way people say them ("one lakh thirty-one thousand"), as ElevenLabs gets them.
+  const text = speakable(hindi ? input.hindiFallback! : input.text, hindi ? "hi" : (lang as AppLang));
 
   return new Promise<SpeakResult>((resolve) => {
     let settled = false;

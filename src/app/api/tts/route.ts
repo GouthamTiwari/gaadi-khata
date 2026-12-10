@@ -7,6 +7,7 @@
 // response body, a header we send back, or a log line.
 import { jsonError, readJsonObject } from "@/lib/auth/http";
 import { requireUser } from "@/lib/auth/guard";
+import { limitResponse } from "@/lib/auth/rate";
 import { isAppLang } from "@/lib/langs";
 import { MAX_TTS_CHARS } from "@/lib/voice/chunks";
 import { readElevenLabsConfig, synthesize, TtsError } from "@/lib/voice/elevenlabs";
@@ -17,6 +18,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request): Promise<Response> {
   const me = requireUser(request);
   if (!me.ok) return me.response;
+  const slow = limitResponse("tts", me.value.user.id);
+  if (slow) return slow;
 
   const config = readElevenLabsConfig();
   if (!config) return jsonError(404, "key_not_set", "ElevenLabs is not set up; using the browser voice");

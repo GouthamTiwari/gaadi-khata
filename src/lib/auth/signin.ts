@@ -2,7 +2,7 @@
 
 import { getDb, type DB } from "@/lib/db";
 import { jsonError } from "@/lib/auth/http";
-import { lockRemainingMs, recordGoodPin, recordWrongPin } from "@/lib/auth/lockout";
+import { clientAddress, lockRemainingMs, recordGoodPin, recordWrongPin } from "@/lib/auth/lockout";
 import { burnPinCheck, verifyPin } from "@/lib/auth/pin";
 import { sessionCookie } from "@/lib/auth/session";
 import { removedResponse } from "@/lib/auth/guard";
@@ -29,22 +29,25 @@ function lockedResponse(ms: number): Response {
  * Username + PIN → response. Order matters:
  * 1. a locked username gets 429 even with the right PIN;
  * 2. a wrong PIN (or unknown username, same answer and same time) gets 401,
- *    and the fifth wrong one locks the username for 60 s (429);
+ *    and every fifth wrong one locks the username, longer each time (429; lockout.ts);
+ *    many wrong PINs from one address lock that address too;
  * 3. the right PIN for a removed driver gets 403 "removed".
  * `username` and `pin` are already cleaned.
  */
 export function loginWithPin(request: Request, username: string, pin: string, db: DB = getDb()): Response {
-  const lockedMs = lockRemainingMs(username);
+  const now = Date.now();
+  const address = clientAddress(request);
+  const lockedMs = lockRemainingMs(username, now, db, address);
   if (lockedMs > 0) return lockedResponse(lockedMs);
 
   const user = getUserByUsername(username, db);
   const ok = user ? verifyPin(pin, user) : (burnPinCheck(pin), false);
   if (!ok || !user) {
-    const { lockedMs: nowLocked } = recordWrongPin(username);
+    const { lockedMs: nowLocked } = recordWrongPin(username, now, db, address);
     if (nowLocked > 0) return lockedResponse(nowLocked);
     return jsonError(401, "wrong_pin", "Username or PIN is wrong");
   }
-  recordGoodPin(username);
+  recordGoodPin(username, db);
   return finishSignIn(request, user, db);
 }
 

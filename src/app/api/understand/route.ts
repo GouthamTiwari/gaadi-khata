@@ -1,5 +1,6 @@
 import { understand, type UnderstandResult } from "@/lib/ai";
 import { requireUser } from "@/lib/auth/guard";
+import { limitResponse } from "@/lib/auth/rate";
 import { parse } from "@/lib/parser";
 import type { Lang } from "@/lib/types";
 
@@ -26,6 +27,8 @@ function badRequest(error: string) {
 export async function POST(request: Request) {
   const me = requireUser(request);
   if (!me.ok) return me.response;
+  const slow = limitResponse("understand", me.value.user.id);
+  if (slow) return slow;
   let body: unknown;
   try {
     body = await request.json();

@@ -19,6 +19,7 @@ import { cancelSpeech } from "@/lib/speech/tts";
 import { useListen } from "@/lib/speech/useListen";
 import type { BhaadaInput } from "@/lib/bhaada";
 import { BhaadaCard, BhaadaForm } from "./BhaadaCheck";
+import { EntrySheet } from "./EntryDetail";
 import { useOwner } from "./OwnerContext";
 
 const ANY: Question = { topic: "spend", category: null, payment: null, doc: null, period: "month", truckId: null, driverId: null };
@@ -186,6 +187,7 @@ function AnswerCard({ answer, disabled, onAsk }: CardProps & { answer: Answer })
   const { t, lang } = useLang();
   const { setTruckFilter } = useOwner();
   const { question } = answer;
+  const [openId, setOpenId] = useState<number | null>(null);
   return (
     <div className="flex flex-col gap-3 rounded-[18px] bg-gk-raised/50 p-4 motion-safe:animate-gk-fade-in" data-testid="ask-answer">
       <div className="flex items-start justify-between gap-3">
@@ -207,12 +209,32 @@ function AnswerCard({ answer, disabled, onAsk }: CardProps & { answer: Answer })
       </div>
       {answer.rows.length > 0 && (
         <dl className="flex flex-col">
-          {answer.rows.map((r, i) => (
-            <div key={i} className="flex justify-between gap-4 border-t border-gk-text/[0.08] py-2 text-callout">
-              <dt className="min-w-0 break-words text-gk-subtle">{r.label}</dt>
-              <dd className="text-end font-semibold tabular-nums">{r.value}</dd>
-            </div>
-          ))}
+          {answer.rows.map((r, i) =>
+            r.entryId !== undefined ? (
+              // One entry: the whole row opens it in full.
+              <div key={i} className="border-t border-gk-text/[0.08]">
+                <dt className="sr-only">{r.label}</dt>
+                <dd>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(r.entryId!)}
+                    className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center justify-between gap-4 rounded-[12px] px-2 py-2 text-start text-callout transition-colors hover:bg-gk-raised/60"
+                  >
+                    <span className="min-w-0 break-words text-gk-subtle">{r.label}</span>
+                    <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums">
+                      {r.value}
+                      <Icon name="chevron" size={15} className="text-gk-muted" />
+                    </span>
+                  </button>
+                </dd>
+              </div>
+            ) : (
+              <div key={i} className="flex justify-between gap-4 border-t border-gk-text/[0.08] py-2 text-callout">
+                <dt className="min-w-0 break-words text-gk-subtle">{r.label}</dt>
+                <dd className="text-end font-semibold tabular-nums">{r.value}</dd>
+              </div>
+            ),
+          )}
         </dl>
       )}
       {HAS_PERIOD.includes(question.topic) && (
@@ -224,6 +246,7 @@ function AnswerCard({ answer, disabled, onAsk }: CardProps & { answer: Answer })
           ))}
         </div>
       )}
+      <EntrySheet entryId={openId} onClose={() => setOpenId(null)} />
       {answer.href && answer.href !== "/owner" && (
         <Link
           href={answer.href}

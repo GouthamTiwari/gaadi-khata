@@ -1,8 +1,10 @@
-// The last step before a sentence goes to ElevenLabs. English amounts are written
-// out the way people in India say them, so "1,10,124" is "one lakh ten thousand…"
-// and never "one, ten, one hundred twenty-four". Hindi and Telugu arrive in words
-// already (numbers.ts); the other languages keep their digits, which the model
-// reads in the language it is told to speak. The screen keeps the digits.
+// The last step before a sentence is spoken, by ElevenLabs or by the phone's own
+// voice. English amounts are written out the way people in India say them, so
+// "1,10,124" is "one lakh ten thousand…" and never "one, ten, one hundred twenty-four".
+// In every other language a number of a lakh or more becomes "1 लाख 31 हजार 250"
+// (the language's own words for crore, lakh and thousand, and small digits, which
+// every voice reads correctly); smaller numbers keep their digits. Hindi and Telugu
+// amounts mostly arrive in words already (numbers.ts). The screen keeps the digits.
 
 import type { AppLang } from "@/lib/langs";
 
@@ -42,10 +44,48 @@ const TOLL: Partial<Record<AppLang, [RegExp, string]>> = {
   ur: [/(^|[؛۔] )ٹول،/g, "$1ٹول ٹیکس،"],
 };
 
+/** Crore, lakh and thousand in each language, as people say them with a number before. */
+const BIG_WORDS: Record<Exclude<AppLang, "en">, [crore: string, lakh: string, thousand: string]> = {
+  hi: ["करोड़", "लाख", "हज़ार"],
+  mr: ["कोटी", "लाख", "हजार"],
+  bn: ["কোটি", "লাখ", "হাজার"],
+  te: ["కోట్లు", "లక్షలు", "వేలు"],
+  ta: ["கோடி", "லட்சம்", "ஆயிரம்"],
+  gu: ["કરોડ", "લાખ", "હજાર"],
+  ur: ["کروڑ", "لاکھ", "ہزار"],
+  kn: ["ಕೋಟಿ", "ಲಕ್ಷ", "ಸಾವಿರ"],
+  ml: ["കോടി", "ലക്ഷം", "ആയിരം"],
+};
+
+/** 131250 in Marathi → "1 लाख 31 हजार 250". */
+export function lakhForm(n: number, lang: Exclude<AppLang, "en">): string {
+  const [crore, lakh, thousand] = BIG_WORDS[lang];
+  const parts: string[] = [];
+  const c = Math.floor(n / 10_000_000);
+  const l = Math.floor((n % 10_000_000) / 100_000);
+  const t = Math.floor((n % 100_000) / 1000);
+  const rest = n % 1000;
+  if (c) parts.push(`${c} ${crore}`);
+  if (l) parts.push(`${l} ${lakh}`);
+  if (t) parts.push(`${t} ${thousand}`);
+  if (rest || parts.length === 0) parts.push(String(rest));
+  return parts.join(" ");
+}
+
 export function speakable(original: string, lang: AppLang): string {
   const toll = TOLL[lang];
   const text = toll ? original.replace(toll[0], toll[1]) : original;
-  if (lang !== "en") return text;
+  if (lang !== "en") {
+    return text.replace(NUMBER, (raw) => {
+      const trailing = raw.endsWith(",") ? "," : "";
+      const whole = raw.replace(/,$/, "");
+      if (whole.includes(".") || whole.length > 1 && whole.startsWith("0")) return raw;
+      const n = Number(whole.replace(/,/g, ""));
+      // Below a lakh every voice reads the digits right; a long run without commas is a code, not an amount.
+      if (!Number.isSafeInteger(n) || n < 100_000 || (!whole.includes(",") && whole.length > 9)) return raw;
+      return `${lakhForm(n, lang)}${trailing}`;
+    });
+  }
   return text.replace(NUMBER, (raw) => {
     const trailing = raw.endsWith(",") ? "," : "";
     const [whole, fraction] = raw.replace(/,/g, "").split(".");
