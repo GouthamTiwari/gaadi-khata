@@ -37,6 +37,8 @@ function confirmation(a: Analysis): ParseResult | null {
   const only = (set: Set<string>) => keys.every((k) => set.has(k) || SETS.polite.has(k));
   const some = (set: Set<string>) => keys.some((k) => set.has(k) && !SETS.polite.has(k));
   if (only(SETS.yes) && some(SETS.yes)) return emptyResult("confirm_yes");
+  // "Ji." on its own is a yes.
+  if (keys.every((k) => k === "ji")) return emptyResult("confirm_yes");
   if (only(SETS.no) && some(SETS.no)) return emptyResult("confirm_no");
   return null;
 }
@@ -60,7 +62,7 @@ function cancellation(a: Analysis, lang: Lang): ParseResult | null {
 
 // --- correction ----------------------------------------------------------
 
-interface Valued<V> {
+export interface Valued<V> {
   value: V;
   start: number;
   end: number;
@@ -73,16 +75,16 @@ function correction(a: Analysis): ParseResult | null {
   return fix ? { ...emptyResult("correction"), correction: fix } : null;
 }
 
-function categoriesOf(a: Analysis): Array<Valued<Category>> {
+export function categoriesOf(a: Analysis): Array<Valued<Category>> {
   return a.categories.filter((c) => !c.weak);
 }
 
-function quantitiesOf(a: Analysis): Array<Valued<number>> {
+export function quantitiesOf(a: Analysis): Array<Valued<number>> {
   // "80 litre nahi": the "no" comes after the unit.
   return a.quantities.map((q) => ({ value: q.value, start: q.span.start, end: unitAt(a.tokens, q.span.end)?.end ?? q.span.end }));
 }
 
-function amountsOf(a: Analysis): Array<Valued<number>> {
+export function amountsOf(a: Analysis): Array<Valued<number>> {
   return a.amounts.filter((m) => m.strong).map((m) => ({ value: m.value, start: m.span.start, end: m.span.end }));
 }
 
@@ -96,7 +98,7 @@ function nextContentAt(tokens: Token[], i: number): Token | undefined {
 }
 
 /** Is this value the wrong one? "500 nahi", "500 ki jagah", "not 500", "was not a 500". */
-function isRejected(a: Analysis, v: Valued<string | number>): boolean {
+export function isRejected(a: Analysis, v: Valued<string | number>): boolean {
   const next = nextContentAt(a.tokens, v.end);
   if (next && insteadAfterLexicon.matchAt(a.tokens, next.i)) return true;
   // "not 500": right before the value, or with only small words between.
@@ -217,6 +219,8 @@ function negatedOrPastValue(a: Analysis): Correction | null {
   if (amounts.length > 1) return null;
   if (amounts.length === 1 && (leadNo || !categories.length)) return { field: "amount_inr", value: amounts[0].value };
   if (amounts.length) return null;
+  // "mechanic wala UPI tha": the spend says which entry, the payment is what changes.
+  if (categories.length === 1 && a.payments.length === 1) return { field: "payment_mode", value: a.payments[0].value };
   if (categories.length === 1) return { field: "category", value: categories[0].value };
   if (a.payments.length === 1) return { field: "payment_mode", value: a.payments[0].value };
   if (a.quantities.length === 1) return { field: "quantity", value: a.quantities[0].value };

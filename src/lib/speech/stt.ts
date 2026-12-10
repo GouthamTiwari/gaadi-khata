@@ -14,10 +14,11 @@ import type { Lang } from "@/lib/types";
 import {
   browserRecorderEnv,
   startRecorder,
+  TIMESLICE_MS,
   type ClipRecorder,
   type RecorderEnv,
 } from "@/lib/speech/recorder";
-import { MAX_RECORD_MS, SpeechEnd, startMeter, type LevelMeter, type MeterFactory } from "@/lib/speech/level";
+import { ANSWER, levelOfChunk, MAX_RECORD_MS, SpeechEnd, startMeter, type LevelMeter, type MeterFactory } from "@/lib/speech/level";
 
 // ---------------------------------------------------------------------------
 // 1. Pure helpers
@@ -237,11 +238,13 @@ export function shouldRecordAudio(userAgent: string): boolean {
 }
 
 /**
- * When the server can turn a clip into text (ElevenLabs), Android records only and leaves
- * the browser's recogniser off: mixed languages are understood and the voice note is kept.
+ * When the server can turn a clip into text (ElevenLabs), phones record only and leave the
+ * browser's recogniser off: mixed languages are understood, the voice note is kept, and a
+ * one-word "haan" is heard. (On a Samsung S26 Ultra, 9 Dec 2026, Chrome's recogniser answered
+ * "no match" to it every time; Scribe heard it every time, in about half a second.)
  */
 export function shouldRecordOnly(userAgent: string, serverTranscribes: boolean): boolean {
-  return serverTranscribes && isAndroid(userAgent);
+  return serverTranscribes && (isAndroid(userAgent) || /iphone|ipad|ipod/i.test(userAgent));
 }
 
 /** Press shorter than this = tap (start and keep listening); longer = hold-to-talk. */
@@ -419,6 +422,8 @@ export interface VoiceCaptureOptions {
   onListening?: () => void;
   /** Live text as it changes. */
   onInterim?: (text: string) => void;
+  /** Return the clip even when the recogniser understood nothing, so it can be heard again elsewhere. */
+  keepClip?: boolean;
   /** Every recognition result, split into settled (final) and still-guessed (interim) text. */
   onHeard?: (heard: HeardText) => void;
   /** Called exactly once, always asynchronously. */
@@ -438,6 +443,8 @@ export interface ClipCaptureOptions {
   onLevel?: (level: number) => void;
   /** True while the button is held down: a pause then is only a pause. */
   isHeld?: () => boolean;
+  /** An answer to a question ("haan") instead of a whole spend: shorter waits. */
+  answer?: boolean;
   /**
    * Called exactly once, always asynchronously. `ok` carries a clip and no text: the caller
    * sends the clip to be transcribed.
@@ -457,7 +464,17 @@ export function startClipCapture(options: ClipCaptureOptions, env: VoiceEnv = br
   let asked: "stop" | "abort" | null = null;
   let aborted = false;
   let done = false;
-  const speech = new SpeechEnd();
+  const listenFor = () => (options.answer ? new SpeechEnd(ANSWER.silenceMs, ANSWER.noSpeechMs) : new SpeechEnd());
+  const speech = listenFor();
+  // The stand-in when the meter is dead: the same rules on the size of the recorded pieces.
+  const bySize = listenFor();
+  let meterWorks = false;
+  let heardMs = 0;
+  const onChunk = (bytes: number) => {
+    heardMs += TIMESLICE_MS;
+    if (heardMs <= TIMESLICE_MS) return; // the first piece carries the file's header
+    if (bySize.push(levelOfChunk(bytes), heardMs) === "stop" && !meterWorks && !options.isHeld?.()) void end("stop");
+  };
 
   const deliver = (outcome: CaptureOutcome, extra: Partial<VoiceCaptureResult> = {}) => {
     if (done) return;
@@ -479,7 +496,8 @@ export function startClipCapture(options: ClipCaptureOptions, env: VoiceEnv = br
     }
     const audio = await clip.stop();
     if (aborted) return deliver("aborted");
-    deliver(audio && !speech.silent ? "ok" : "empty", audio && !speech.silent ? { audio } : {});
+    const silent = meterWorks ? speech.silent : bySize.silent;
+    deliver(audio && !silent ? "ok" : "empty", audio && !silent ? { audio } : {});
   };
 
   const begin = async () => {
@@ -487,7 +505,7 @@ export function startClipCapture(options: ClipCaptureOptions, env: VoiceEnv = br
       await Promise.resolve();
       return deliver("insecure");
     }
-    const started = await startRecorder(env.recorder);
+    const started = await startRecorder(env.recorder, onChunk);
     if (started.status !== "recording") return deliver(started.status === "unavailable" ? "error" : started.status);
     clip = started.recorder;
     if (asked) {
@@ -497,10 +515,11 @@ export function startClipCapture(options: ClipCaptureOptions, env: VoiceEnv = br
     }
     meter =
       env.meter?.(started.stream, (level, at) => {
+        meterWorks ||= level > 0;
         options.onLevel?.(level);
         if (speech.push(level, at) === "stop" && !options.isHeld?.()) void end("stop");
       }) ?? null;
-    limit = setTimeout(() => void end("stop"), MAX_RECORD_MS);
+    limit = setTimeout(() => void end("stop"), options.answer ? ANSWER.maxMs : MAX_RECORD_MS);
     options.onListening?.();
   };
 
@@ -553,7 +572,7 @@ export function startVoiceCapture(
       transcript: keepsText ? transcript : "",
       confidence: keepsText ? confidence : null,
       // "noisy" keeps the clip too: a server transcriber may still hear it (mixed languages).
-      audio: keepsText ? audio : null,
+      audio: keepsText || (options.keepClip && outcome === "empty") ? audio : null,
     });
   };
 

@@ -6,7 +6,7 @@
 
 import type { DialogueEvent, DialogueState } from "@/lib/dialogue";
 import type { AppLang } from "@/lib/langs";
-import { questionSpeech, readbackSpeech, reaskSpeech } from "@/lib/voice";
+import { howPaidSpeech, questionSpeech, readbackSpeech, reaskSpeech } from "@/lib/voice";
 import { fixedLineSpeech } from "@/lib/voice/lines";
 
 /** A hint about how the dialogue got to an idle line (the state alone cannot tell). */
@@ -30,7 +30,7 @@ export function idleReason(before: DialogueState, event: DialogueEvent): IdleRea
 export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReason = null): string | null {
   switch (state.phase) {
     case "review":
-      return (state.unclear ? reaskSpeech(state.draft.entries, lang) : readbackSpeech(state.draft.entries, lang)) || null;
+      return (state.unclear || state.asked > 1 ? reaskSpeech(state.draft.entries, lang) : readbackSpeech(state.draft.entries, lang)) || null;
     case "asking": {
       const { ask } = state;
       switch (ask.kind) {
@@ -40,6 +40,8 @@ export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReas
           return questionSpeech("two_amounts", lang, { amounts: ask.options, category: ask.pending.category ?? undefined });
         case "category":
           return questionSpeech("missing_category", lang, { amount: ask.pending.amount_inr ?? undefined });
+        case "payment":
+          return howPaidSpeech(ask.draft.entries, lang);
         case "personal":
           return questionSpeech("personal_or_trip", lang);
         case "duplicate":

@@ -16,6 +16,7 @@ export {
   fieldValueSpeech,
   questionSpeech,
   reaskSpeech,
+  howPaidSpeech,
   readbackSpeech,
   type CheckField,
   type QuestionKind,

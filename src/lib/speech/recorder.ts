@@ -11,7 +11,7 @@ export const MIN_CLIP_BYTES = 1024;
 const STOP_TIMEOUT_MS = 1500;
 
 /** Chunk size while recording; small slices mean a crash still leaves most of the clip. */
-const TIMESLICE_MS = 250;
+export const TIMESLICE_MS = 250;
 
 /** Preferred formats, best first. Chrome/Edge/Firefox take webm/opus; Safari takes mp4. */
 export const MIME_CANDIDATES = [
@@ -123,7 +123,7 @@ function releaseStream(stream: StreamLike): void {
 }
 
 /** Opens the mic and starts keeping a clip. Never throws. */
-export async function startRecorder(env: RecorderEnv = browserRecorderEnv()): Promise<RecorderStart> {
+export async function startRecorder(env: RecorderEnv = browserRecorderEnv(), onChunk?: (bytes: number) => void): Promise<RecorderStart> {
   if (!env.getUserMedia) return { status: "unavailable" };
 
   let stream: StreamLike;
@@ -145,6 +145,7 @@ export async function startRecorder(env: RecorderEnv = browserRecorderEnv()): Pr
     const chunks: Blob[] = [];
     recorder.ondataavailable = (event) => {
       if (event.data && event.data.size > 0) chunks.push(event.data);
+      onChunk?.(event.data?.size ?? 0);
     };
     recorder.start(TIMESLICE_MS);
     return { status: "recording", recorder: wrapRecorder(recorder, stream, chunks, mimeType), stream };

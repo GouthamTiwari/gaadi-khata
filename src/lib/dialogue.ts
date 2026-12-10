@@ -31,9 +31,12 @@ import {
   askWhichAmount,
   categoryLabel,
   correctionOf,
+  detailsOf,
   reply,
+  type Details,
 } from "@/lib/parser";
 import { buildReadback, buildReask, DISCARDED_LINE, entryPhrase, paymentWord, readbackLang, type ReadbackLang } from "@/lib/readback";
+import { categoryEffect } from "@/lib/money";
 import type { Category, FieldConfidence, Lang, ParsedEntry, ParseResult, PaymentMode } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
@@ -52,6 +55,8 @@ export interface Draft {
   audio: Blob | null;
   /** The one "is this field right?" question was already asked (or not needed). */
   fieldChecked: boolean;
+  /** "Cash or UPI?" was already asked; once is enough. */
+  paymentAsked?: boolean;
 }
 
 /** The entry still missing a piece (amount, category, or which of two amounts). */
@@ -82,8 +87,13 @@ export type Ask =
   /** `draft` was already confirmed in review; `indexes` are the entries that look saved already. */
   | { kind: "duplicate"; draft: Draft; indexes: number[] }
   | { kind: "cancel"; entry: SavedEntry; when?: string }
-  /** `audio` is the driver saying the correction; it is kept with the corrected copy. */
-  | { kind: "edit_saved"; entry: SavedEntry; fixed: ParsedEntry; transcript: string; audio: Blob | null };
+  /** How it was paid was not said: "repair, 1,800. Cash or UPI?" */
+  | { kind: "payment"; draft: Draft }
+  /**
+   * `audio` is the driver saying the correction; it is kept with the corrected copy. `orNew` is
+   * the same sentence as a spend of its own, for when the answer is "no, that was another one".
+   */
+  | { kind: "edit_saved"; entry: SavedEntry; fixed: ParsedEntry; transcript: string; audio: Blob | null; orNew?: Draft };
 
 export type AskKind = Ask["kind"];
 
@@ -161,6 +171,11 @@ export interface DialogueContext {
   tripOpen: boolean;
   /** The open trip, so cancel / correction only look at this trip's rows. */
   tripId: number | null;
+  /** Ask how it was paid when that was not said. */
+  askPayment?: boolean;
+  /** The trip's saved entries and the server's clock, for "woh 1800 UPI tha" right after saving. */
+  recent?: readonly SavedEntry[];
+  now?: number;
 }
 
 export interface Step {
@@ -272,6 +287,8 @@ export function categoryFromAnswer(result: ParseResult): Category | null {
   return null;
 }
 
+/** "Don't know" in answer to "cash or UPI?". */
+const NOT_SURE = /\b(pata nahi|pata nhi|yaad nahi|yaad nhi|malum nahi|maloom nahi|don'?t know|dont know|not sure|skip|chhodo|chodo|rehne do|teliyadu|gurthu ledu)\b|पता नहीं|याद नहीं|मालूम नहीं|छोड़ो|रहने दो|తెలియదు|గుర్తు లేదు/i;
 const PERSONAL_WORDS = /\b(personal|persnal|parsonal|ghar|ghar ka|ghar ke|family|apna|apne|khud|niji|intiki|illu|sontham|sonta)\b|निजी|घर|పర్సనల్|ఇంటి/i;
 const TRIP_WORDS = /\b(trip|trp|gaadi|gadi|truck|business|dhandha|safar|kharcha|kharch|kharchu|bandi|lorry)\b|ट्रिप|गाड़ी|ట్రిప్|బండి/i;
 
@@ -453,6 +470,10 @@ export function chipsFor(ask: Ask): Chip[] {
         { id: "no", label: no },
       ];
     }
+    case "payment": {
+      const toll = ask.draft.entries.some((e) => e.category === "toll");
+      return (toll ? ["fastag", "cash", "upi", "credit"] : ["cash", "upi", "card", "credit"]).map((p) => ({ id: `payment:${p}`, label: p }));
+    }
     case "amount":
       return []; // any number: the mic or the typing box
   }
@@ -505,6 +526,8 @@ function questionText(ask: Ask, l: L, asked: number): string {
     }
     case "cancel":
       return askCancel(l, { category: ask.entry.category, amount_inr: ask.entry.amount_inr, when: ask.when });
+    case "payment":
+      return `${ask.draft.entries.map((e) => entryPhrase(e, l)).join("; ")}. ${l === "te" ? "Cash aa, UPI aa?" : "Cash diya ya UPI?"}`;
     case "edit_saved": {
       const before = entryPhrase(entryOfRow(ask.entry), l);
       const after = entryPhrase(ask.fixed, l);
@@ -540,11 +563,111 @@ function toReview(draft: Draft, ctx: DialogueContext): Step {
     const low = firstUncertainField(draft);
     if (low) return ask({ kind: "field", draft: { ...draft, fieldChecked: true }, ...low }, ctx);
   }
+  if (ctx.askPayment && !draft.paymentAsked && draft.entries.some(paymentMissing)) {
+    return ask({ kind: "payment", draft: { ...draft, fieldChecked: true, paymentAsked: true } }, ctx);
+  }
   const prompt = bilingual(ctx, (l) => buildReadback(draft.entries, l));
   return {
     state: { phase: "review", draft: { ...draft, fieldChecked: true }, prompt, asked: 1, error: null, unclear: null },
     effects: [{ type: "say", text: prompt.text, listen: true }],
   };
+}
+
+const paymentMissing = (e: ParsedEntry) => e.payment_mode === "unknown" && categoryEffect(e.category) === "spend";
+
+/** The entry with what was just said filled in. Only what was said changes. */
+function withDetails(entry: ParsedEntry, d: Details): ParsedEntry {
+  return {
+    ...entry,
+    ...(d.payment ? { payment_mode: d.payment } : {}),
+    ...(d.litres && entry.category === "diesel" ? { quantity: d.litres, unit: "litre" } : {}),
+    ...(d.place ? { place: d.place } : {}),
+  };
+}
+
+const sameEntry = (a: ParsedEntry, b: ParsedEntry) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Something said about the entry that was just saved: "woh mechanic ka 1800 phonepe kiya",
+ * "UPI tha", "80 litre". Null when it is not about one of them, or adds nothing.
+ */
+function aboutSaved(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: DialogueContext): Step | null {
+  const now = ctx.now ?? 0;
+  const rows = (ctx.recent ?? []).filter(
+    (r) => r.status === "confirmed" && (ctx.tripId === null || r.trip_id === ctx.tripId) && now - r.created_at <= VOICE_EDIT_WINDOW_MS,
+  );
+  if (!rows.length) return null;
+  // Right after saving, a bare "nahi" or "cancel" can only be about that entry.
+  if (event.result.intent === "confirm_no") return ask({ kind: "cancel", entry: newest([...rows])! }, ctx);
+  // "1800 upi wala cancel karo" names the entry to cancel; it is not a new detail for it.
+  if (event.result.intent === "cancel") return null;
+
+  const d = detailsOf(event.text);
+  if (d.another || (!d.payment && !d.litres && !d.place)) return null;
+  const named = d.amount !== undefined || d.category !== undefined;
+  if (!named && !d.only) return null;
+  const entry = newest(rows.filter((r) => (d.amount === undefined || r.amount_inr === d.amount) && (d.category === undefined || r.category === d.category)));
+  if (!entry) return null;
+  // A whole spend again ("toll 100 cash") is about the saved one only if it points back ("woh",
+  // "tha") or fills in the payment that was missing. It may still be a second one, so "no" means that.
+  const whole = event.result.intent === "expense" && event.result.entries.length === 1;
+  if (event.result.intent === "expense" && !whole) return null;
+  if (whole && !d.refers && !(d.payment && entry.payment_mode === "unknown")) return null;
+  const before = entryOfRow(entry);
+  const fixed = withDetails(before, d);
+  if (sameEntry(fixed, before)) return null;
+  const orNew: Draft | undefined = whole
+    ? { entries: event.result.entries, confidence: event.result.confidence, transcript: event.text, audio: event.audio ?? null, fieldChecked: false }
+    : undefined;
+  return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, event.text), audio: event.audio ?? null, orNew }, ctx);
+}
+
+/**
+ * Anything said while a read-back waits for its yes that is not a yes or a no: a detail ("UPI
+ * se", "haan, cash"), the same spend said again with another amount, a bare new amount, or one
+ * more spend. Returns the new draft, or null when the words mean none of these.
+ */
+function revise(draft: Draft, event: Extract<DialogueEvent, { type: "utterance" }>): Draft | null {
+  const { result, text } = event;
+  const d = detailsOf(text);
+  const done = (entries: ParsedEntry[], confidence = draft.confidence): Draft | null =>
+    entries.length === draft.entries.length && entries.every((e, i) => sameEntry(e, draft.entries[i]))
+      ? null
+      : { ...draft, entries, confidence, fieldChecked: true, transcript: `${draft.transcript} | ${text}`.slice(0, 2000) };
+  const change = (index: number, entry: ParsedEntry | null) => (entry ? done(draft.entries.map((e, i) => (i === index ? entry : e))) : null);
+  const said = { category: d.category, amount_inr: d.amount };
+
+  if (result.intent === "correction" && result.correction) {
+    const index = draftIndex(draft.entries, correctionOf(text));
+    const fixed = applyCorrection(draft.entries[index], result.correction);
+    // "nahi 1800 tha, UPI se": both at once.
+    return change(index, fixed && withDetails(fixed, result.correction.field === "payment_mode" ? { ...d, payment: undefined } : d));
+  }
+  if (result.intent === "expense" && result.entries.length === 1) {
+    const [again] = result.entries;
+    const index = d.another ? -1 : draft.entries.findIndex((e) => e.category === again.category);
+    if (index >= 0) return change(index, { ...withDetails(draft.entries[index], d), amount_inr: again.amount_inr });
+  }
+  // Another spend: it joins the ones already read back.
+  if (result.intent === "expense" && result.entries.length) {
+    return done([...draft.entries, ...result.entries], [...draft.confidence, ...result.confidence.map((c) => ({ ...c }))]);
+  }
+  if (d.payment || d.litres || d.place) {
+    if (!d.only && d.amount === undefined && d.category === undefined) return null;
+    const named = d.category !== undefined || d.amount !== undefined;
+    // "dono cash": a payment without a name is for every entry that has none yet.
+    if (!named && d.payment && draft.entries.some(paymentMissing)) return done(draft.entries.map((e) => (paymentMissing(e) ? withDetails(e, d) : e)));
+    const index = draftIndex(draft.entries, said);
+    // "phonepe se 1800" about the only entry: the amount is new as well.
+    const amount = d.amount !== undefined && d.category === undefined && draft.entries.length === 1 ? { amount_inr: d.amount } : {};
+    return change(index, { ...withDetails(draft.entries[index], d), ...amount });
+  }
+  // "1800": only a new amount.
+  if (result.intent === "clarify" && result.question_type === "missing_category" && result.target?.amount_inr && !result.entries.length) {
+    const index = draft.entries.length - 1;
+    return change(index, { ...draft.entries[index], amount_inr: result.target.amount_inr });
+  }
+  return null;
 }
 
 /** Completes the pending entry when both pieces are known, else asks for the missing one. */
@@ -629,6 +752,8 @@ function fromList(event: Extract<DialogueEvent, { type: "edit" | "remove" }>, ct
 /** A new utterance with nothing pending. */
 function fromIdle(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: DialogueContext): Step {
   const { result, text } = event;
+  const about = aboutSaved(event, ctx);
+  if (about) return about;
   const draft: Draft = {
     entries: result.entries,
     confidence: result.confidence,
@@ -685,20 +810,17 @@ function inReview(state: Extract<DialogueState, { phase: "review" }>, event: Dia
     return { state: { phase: "checking", draft: state.draft }, effects: [{ type: "check_duplicates", entries: state.draft.entries }] };
   }
   if (answer === "no") return toIdle(ctx, bilingual(ctx, (l) => DISCARDED_LINE[l]));
-  if (event.type === "silence") return { state, effects: [] }; // the ✓ / ✗ buttons wait
+  if (event.type === "silence") {
+    // Nothing heard: ask once more out loud, then the ✓ / ✗ buttons wait.
+    if (state.asked >= 2) return { state, effects: [] };
+    const prompt = bilingual(ctx, (l) => buildReask(state.draft.entries, l));
+    return { state: { ...state, prompt, asked: 2, error: null }, effects: [{ type: "say", text: prompt.text, listen: true }] };
+  }
   if (event.type !== "utterance") return { state, effects: [] };
 
-  // "nahi, 11,000 tha" / "diesel nahi toll tha": edit the unconfirmed entry, read it back again.
-  const fix = event.result.intent === "correction" ? event.result.correction : undefined;
-  if (fix) {
-    const index = draftIndex(state.draft.entries, correctionOf(event.text));
-    const edited = applyCorrection(state.draft.entries[index], fix);
-    if (edited) {
-      const entries = state.draft.entries.map((e, i) => (i === index ? edited : e));
-      const confidence = state.draft.confidence.map((c, i) => (i === index ? { ...c, [fix.field]: ANSWERED } : c));
-      return toReview({ ...state.draft, entries, confidence, fieldChecked: true }, ctx);
-    }
-  }
+  // "nahi, 11,000 tha", "UPI se", "aur toll 200": change what is waiting, and read it back again.
+  const revised = revise(state.draft, event);
+  if (revised) return toReview(revised, ctx);
   // Anything else is "not confirmed": ask once more, then wait for the buttons.
   if (state.asked < 2) {
     const prompt = bilingual(ctx, (l) => buildReask(state.draft.entries, l));
@@ -712,7 +834,9 @@ function inReview(state: Extract<DialogueState, { phase: "review" }>, event: Dia
 
 function inAsking(state: Extract<DialogueState, { phase: "asking" }>, event: DialogueEvent, ctx: DialogueContext): Step {
   const a = state.ask;
-  if (event.type === "silence") return unclearWhileAsking(state, ctx, null);
+  if (event.type === "silence") {
+    return a.kind === "payment" && state.asked >= 2 ? toReview(a.draft, ctx) : unclearWhileAsking(state, ctx, null);
+  }
   const answer = answerOf(event);
   const result = event.type === "utterance" ? event.result : null;
   const heard = event.type === "utterance" ? event.text : null;
@@ -770,17 +894,30 @@ function inAsking(state: Extract<DialogueState, { phase: "asking" }>, event: Dia
       if (answer === "no") return toIdle(ctx, line("cancelKept", ctx));
       break;
     }
+    case "payment": {
+      const payment = chip?.startsWith("payment:") ? (chip.slice(8) as PaymentMode) : undefined;
+      if (payment) return toReview({ ...a.draft, entries: a.draft.entries.map((e) => (paymentMissing(e) ? { ...e, payment_mode: payment } : e)) }, ctx);
+      const revised = event.type === "utterance" ? revise(a.draft, event) : null;
+      // Something else was changed ("nahi, 1800 tha"): the payment is still open.
+      if (revised) return toReview({ ...revised, paymentAsked: false }, ctx);
+      // A yes, a no, "yaad nahi", or nothing twice: it is saved as not said.
+      if (answer || state.asked >= 2 || (heard && NOT_SURE.test(heard))) return toReview(a.draft, ctx);
+      break;
+    }
     case "edit_saved": {
       if (answer === "yes") {
         if (!ctx.tripOpen) return toIdle(ctx, line("tripClosed", ctx));
         const draft: Draft = { entries: [a.fixed], confidence: [{}], transcript: a.transcript, audio: a.audio, fieldChecked: true };
         return toSaving(draft, a.entry.id);
       }
-      if (answer === "no") return toIdle(ctx, line("unchanged", ctx));
+      if (answer === "no") return a.orNew ? toReview(a.orNew, ctx) : toIdle(ctx, line("unchanged", ctx));
       // "nahi, 12000 tha" again: fix the proposal and ask again.
       const fix = result?.intent === "correction" ? result.correction : undefined;
-      const fixed = fix ? applyCorrection(a.fixed, fix) : null;
-      if (fixed) return ask({ ...a, fixed }, ctx);
+      const changed = fix ? applyCorrection(a.fixed, fix) : null;
+      const said = heard ? detailsOf(heard) : null;
+      // "nahi, cash" / "aur Nagpur mein": one more detail for the same entry.
+      const fixed = changed ?? (said?.only ? withDetails(a.fixed, said) : null);
+      if (fixed && !sameEntry(fixed, a.fixed)) return ask({ ...a, fixed }, ctx);
       break;
     }
   }
@@ -867,9 +1004,12 @@ function inLooking(state: Extract<DialogueState, { phase: "looking" }>, event: D
   }
   const entry = findCorrected(event.rows, correctionOf(state.text), event.now, ctx.tripId);
   if (entry === "old") return toIdle(ctx, line("tooOld", ctx));
-  const fixed = entry ? applyCorrection(entryOfRow(entry), state.correction) : null;
-  if (!entry || !fixed) return toIdle(ctx, line("nothingToFix", ctx));
-  if (JSON.stringify(fixed) === JSON.stringify(entryOfRow(entry))) return toIdle(ctx, line("unchanged", ctx)); // already so
+  const changed = entry ? applyCorrection(entryOfRow(entry), state.correction) : null;
+  if (!entry || !changed) return toIdle(ctx, line("nothingToFix", ctx));
+  // "nahi 1800 tha, UPI se": what else was said goes along.
+  const also = detailsOf(state.text);
+  const fixed = withDetails(changed, state.correction.field === "payment_mode" ? { ...also, payment: undefined } : also);
+  if (sameEntry(fixed, entryOfRow(entry))) return toIdle(ctx, line("unchanged", ctx)); // already so
   return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, state.text), audio: state.audio }, ctx);
 }
 

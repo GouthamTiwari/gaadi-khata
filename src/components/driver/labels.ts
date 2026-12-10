@@ -61,6 +61,7 @@ export function chipLabel(chip: Chip, askKind: string, t: Translate): string {
     const c = id.slice("category:".length) as Category;
     return c in CATEGORY_ICON ? t(categoryKey(c)) : chip.label;
   }
+  if (id.startsWith("payment:")) return t(paymentKey(id.slice("payment:".length) as PaymentMode));
   if (id === "trip") return t("chip.trip");
   if (id === "personal") return t("chip.personal");
   if (id === "yes" || id === "no") {

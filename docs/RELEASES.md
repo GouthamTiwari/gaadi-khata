@@ -1,0 +1,37 @@
+# Releases
+
+Gaadi Khata has two versions. Each is a git tag, so either one can be checked out and run on its own:
+
+```
+git checkout v1.0.0     # the version submitted to the Scaler x Wispr Flow hackathon
+git checkout v2.0.0     # the version for the finals on 13 Dec 2026
+docker compose up --build
+```
+
+Each task's full notes are in `docs/changelogs/<NN>-<name>.md`, and `docs/CHANGELOG.md` has one line per task. Every commit is one patch: `git show <commit>` shows exactly what it changed.
+
+| Version | Tag | Branch | Date | Tests |
+|---|---|---|---|---|
+| Hackathon submission | `v1.0.0` | `main` (commit `3e8e3e4`) | 30 Nov 2026 | 660 |
+| Finals | `v2.0.0` | `finals/prep` | 10 Dec 2026 | 1,031 |
+
+## v2.0.0: finals (10 Dec 2026)
+
+Built after the shortlist, for the finale at Scaler, Electronic City, Bengaluru. Everything in v1.0.0 still works, including starting with no keys.
+
+| Task | What it adds | Commit |
+|---|---|---|
+| 23 | Laptop layout for the owner, Reports, a map of where each driver was last seen (only with the driver's consent), truck paper reminders, an owner resetting a driver's PIN, one live feed, sample history | `7ea7a8c`, `c39081a`, `c008b2a` |
+| 24 | On Android, the clip is recorded and read by ElevenLabs; a tap screen after two misses; the owner asks the ledger by voice ("Ask your khata"); bill and delivery-slip photos; the trip account as a WhatsApp message | `c293f6c` |
+| 25 | Changing a saved entry by voice within two minutes ("nahi nahi, 800 nahi 100 tha") or from the list later; Eleven v4 voices with whole sentences in ten languages; the owner's bottom menu no longer hides Sign out | `3899a76` |
+| 26 | Voice first on phones: one-word "haan" and "yes" understood the first time; the mic stops by itself and ignores a TV; "cash or UPI?" when it was not said; the payment of a saved entry changed by voice ("that 1800 mechanic was UPI") | see `v2.0.0` |
+
+## v1.0.0: hackathon submission (30 Nov 2026)
+
+The version the judges received: repo, demo video and pitch deck.
+
+- Driver speaks a spend in Hindi, Telugu, English or a mix; the rule parser reads it, the app reads it back, and nothing is saved without a yes (tasks 04 to 08).
+- Owner screen with trucks, ledger and flags; evening summary and trip settlement (tasks 09, 10).
+- Owner and driver accounts with a fleet join code, ten languages, the redesign, native-script voices and optional ElevenLabs (tasks 16 to 19).
+- Dashboards with truck names; driver cash only goes down for what the driver pays (tasks 21, 22).
+- Docker with no keys needed, README, deck and demo video (tasks 01, 02, 13).

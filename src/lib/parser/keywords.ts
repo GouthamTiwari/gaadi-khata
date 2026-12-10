@@ -92,7 +92,7 @@ export const SHARE_WORDS = ["dono", "donon", "both", "sab", "sabhi", "saare", "s
 
 export const YES_WORDS = ["haan", "han", "ha", "haa", "haanji", "hanji", "ok", "okay", "okey", "okk", "theek",
   "thik", "thek", "sahi", "bilkul", "yes", "yeah", "yep", "yup", "correct", "right", "done", "confirm", "avunu",
-  "avnu", "aunu", "sari", "sare", "save", "हाँ", "हां", "ठीक", "అవును", "సరే", "సరి"];
+  "avnu", "aunu", "sari", "sare", "save", "oke", "yas", "yess", "ya", "perfect", "sure", "absolutely", "chalega", "hao", "hau", "ho", "ohk", "हाँ", "ओके", "यस", "हो", "ఓకే", "ఎస్", "हां", "ठीक", "అవును", "సరే", "సరి"];
 export const NO_WORDS = ["nahi", "nahin", "nai", "nhi", "nhin", "na", "naa", "no", "nope", "galat", "wrong", "kaadu", "kadu",
   "vaddu", "mat", "nako", "नहीं", "गलत", "కాదు", "వద్దు"];
 /** "not 500": English puts the "no" before the wrong value, the Indian languages after it. */
@@ -115,7 +115,7 @@ export const SAID_WORDS = ["said", "told", "bola", "boli", "kaha", "likha", "che
 export const BUT_WORDS = ["but", "lekin", "magar", "kani", "लेकिन", "मगर", "కానీ"];
 /** Words that can sit beside yes/no without changing it ("haan ji", "galat hai"). */
 export const POLITE_WORDS = ["ji", "hai", "bhai", "sir", "sahab", "boss", "yaar", "please", "karo", "kar", "do",
-  "bilkul", "ekdum", "andi", "garu", "है", "जी"];
+  "bilkul", "ekdum", "andi", "garu", "it", "its", "that", "s", "is", "है", "जी"];
 export const FILLER_WORDS = ["hmm", "hm", "umm", "um", "uh", "ah", "aa", "aaa", "err", "arre", "are", "oh", "ohh",
   "acha", "accha", "achha"];
 

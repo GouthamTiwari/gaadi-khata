@@ -56,6 +56,10 @@ export type { InputVia };
 
 /** Pause between the app finishing a sentence and the mic opening for the answer. */
 const ECHO_GAP_MS = 350;
+/** Shorter where the app records itself: opening the phone's mic takes about 0.2 s more. */
+const ECHO_GAP_RECORD_MS = 120;
+/** Times the mic opens again by itself when nothing was heard, before the app asks aloud. */
+const QUIET_RETRIES = 1;
 
 /**
  * The one seam for driver input: every finished utterance (spoken, typed, and later the
@@ -198,6 +202,11 @@ export default function DriverScreen() {
     lastSpoken: string | null;
     /** One quiet re-listen per question after an echo; a second echo counts as silence. */
     echoRetried: boolean;
+    /** Quiet re-listens after hearing nothing, per question. */
+    quiet: number;
+    /** The trip's saved entries, and how far this phone's clock is from the server's. */
+    recent: SavedEntry[];
+    skewMs: number;
     /** False after the driver left this screen: late answers must not speak, listen or save. */
     alive: boolean;
     /** Bumped whenever the photo or its entry changes; a photo still being made smaller for an older one is dropped. */
@@ -227,6 +236,9 @@ export default function DriverScreen() {
     sayToken: 0,
     lastSpoken: null,
     echoRetried: false,
+    quiet: 0,
+    recent: [],
+    skewMs: 0,
     alive: true,
     billSeq: 0,
     billBusy: false,
@@ -306,6 +318,13 @@ export default function DriverScreen() {
     if (truckId !== null && meTripId !== null) void loadInfo(truckId);
   }, [meTripId, truckId, loadInfo]);
 
+  // "Woh 1800 UPI tha" right after saving: the dialogue looks at these.
+  useEffect(() => {
+    if (!overview) return;
+    session.current.recent = overview.recent;
+    session.current.skewMs = overview.serverTime - Date.now();
+  }, [overview]);
+
   // ---- voice plan (which language the app can speak here) ---------------------
 
   /** Looks up (once per language) which voice reads back; null when the browser cannot speak. */
@@ -328,6 +347,9 @@ export default function DriverScreen() {
       // Unknown truck info: let the save itself report the problem.
       tripOpen: s.info ? trip?.status === "open" : true,
       tripId: trip?.id ?? null,
+      askPayment: true,
+      recent: s.recent,
+      now: Date.now() + s.skewMs,
     };
   }, [appLang, lang]);
 
@@ -390,9 +412,10 @@ export default function DriverScreen() {
         if (ring.current) ring.current.style.transform = "";
         handlers.current[purpose](result);
       };
-      if (purpose === "spend" && shouldRecordOnly(navigator.userAgent, scribeReady())) {
-        setRecordOnly(true);
+      if (shouldRecordOnly(navigator.userAgent, scribeReady())) {
+        setRecordOnly(purpose === "spend");
         s.capture = startClipCapture({
+          answer: purpose === "confirm",
           isHeld: () => held.current,
           onListening: () => {
             setMic("listening");
@@ -410,6 +433,7 @@ export default function DriverScreen() {
       s.capture = startVoiceCapture(
         {
           lang: captureLang,
+          keepClip: purpose === "confirm",
           onListening: () => setMic("listening"),
           onInterim: setLive,
           onHeard: (heard) => {
@@ -424,8 +448,8 @@ export default function DriverScreen() {
           },
           onDone,
         },
-        // An answer is not kept as a clip, so the recorder is skipped for it.
-        purpose === "confirm" ? { ...browserVoiceEnv(), recorder: {} } : undefined,
+        // An answer's clip is only for a second opinion by ElevenLabs; without it the recorder is skipped.
+        purpose === "confirm" && !scribeReady() ? { ...browserVoiceEnv(), recorder: {} } : undefined,
       );
       if (purpose === "confirm") {
         s.confirmTimer = setTimeout(() => s.capture?.stop(), CONFIRM_LISTEN_MS);
@@ -506,6 +530,7 @@ export default function DriverScreen() {
       const token = ++s.sayToken;
       s.lastSpoken = text;
       s.echoRetried = false;
+      s.quiet = 0;
       if (listen) setUiStep("speaking");
       // ElevenLabs when the server has it on, else the phone's voice (speakNatural falls back).
       const res = await speakNatural(text, appLang);
@@ -513,7 +538,8 @@ export default function DriverScreen() {
       if (res.outcome === "cancelled" || token !== s.sayToken) return;
       if (!listen) return;
       // Let the speaker's tail fade before the mic opens, so it does not hear itself.
-      await new Promise((resolve) => setTimeout(resolve, ECHO_GAP_MS));
+      const gap = shouldRecordOnly(navigator.userAgent, scribeReady()) ? ECHO_GAP_RECORD_MS : ECHO_GAP_MS;
+      await new Promise((resolve) => setTimeout(resolve, gap));
       if (token !== s.sayToken) return;
       listenForAnswer();
     },
@@ -686,36 +712,73 @@ export default function DriverScreen() {
     [cancelSaved, checkDuplicates, lookupEntries, missed, saveEntries, sayThen, t],
   );
 
+  /** Nothing was heard: listen once more quietly, then let the dialogue ask again (or wait for a tap). */
+  const heardNothing = useCallback(() => {
+    const s = session.current;
+    if (s.quiet < QUIET_RETRIES) {
+      s.quiet += 1;
+      listenForAnswer();
+      return;
+    }
+    setUiStep("waiting");
+    dispatch({ type: "silence" });
+  }, [dispatch, listenForAnswer]);
+
+  /** The driver's answer in words. */
+  const takeReply = useCallback(
+    (reply: string) => {
+      const s = session.current;
+      // The app's own question leaking back from the speaker is not an answer.
+      if (isEcho(reply, s.lastSpoken)) {
+        if (!s.echoRetried) {
+          s.echoRetried = true;
+          listenForAnswer();
+        } else {
+          setUiStep("waiting");
+        }
+        return;
+      }
+      answer(reply);
+    },
+    [answer, listenForAnswer],
+  );
+
   const handleConfirmCapture = useCallback(
     (result: VoiceCaptureResult) => {
-      if (!isWaitingForDriver(session.current.dlg)) return;
-      if (result.outcome === "ok" || (result.outcome === "noisy" && result.transcript)) {
-        // Judge the whole reply, including words still being guessed when listening stopped.
-        const reply = finalReplyText(result.transcript, session.current.replyHeard);
-        // The app's own question leaking back from the speaker is not an answer.
-        if (isEcho(reply, session.current.lastSpoken)) {
-          if (!session.current.echoRetried) {
-            session.current.echoRetried = true;
-            listenForAnswer();
-          } else {
-            setUiStep("waiting");
-          }
-          return;
-        }
-        answer(reply);
+      const s = session.current;
+      if (!isWaitingForDriver(s.dlg)) return;
+      // Judge the whole reply, including words still being guessed when listening stopped.
+      const reply = finalReplyText(result.transcript, s.replyHeard);
+      const { intent } = parse(reply, lang);
+      const clear = reply !== "" && intent !== "unrecognised" && intent !== "empty";
+      // ElevenLabs hears the answer: always on a phone, elsewhere when the browser did not get it.
+      if (result.audio && !clear && scribeReady()) {
+        const question = s.dlg;
+        setUiStep("hearing");
+        void transcribeClip(result.audio, appLang).then((text) => {
+          // Answered by a tap meanwhile, or the driver left: this one is too late.
+          if (!s.alive || s.dlg !== question || s.capture) return;
+          if (text === null) s.scribeDownUntil = Date.now() + FALLBACK_MS;
+          const heard = (text ?? reply).trim();
+          if (heard) takeReply(heard);
+          else heardNothing();
+        });
+        return;
+      }
+      if (reply && (result.outcome === "ok" || result.outcome === "noisy")) {
+        takeReply(reply);
+        return;
+      }
+      if (result.outcome === "empty" || result.outcome === "ok") {
+        heardNothing();
         return;
       }
       setUiStep("waiting");
       if (result.outcome === "aborted") return;
-      if (result.outcome === "empty") {
-        // Silence: the dialogue re-asks once, then gives up to idle (never stuck asking).
-        dispatch({ type: "silence" });
-        return;
-      }
       // The sheet already offers ✓ / ✗, chips and a keyboard button, so only say why voice stopped.
       if (VOICE_NOTICES[result.outcome].offerTyping) setNotice({ kind: result.outcome });
     },
-    [answer, dispatch, listenForAnswer],
+    [appLang, heardNothing, lang, takeReply],
   );
 
   // ---- the seam -------------------------------------------------------------
@@ -935,7 +998,7 @@ export default function DriverScreen() {
   const busy = mic !== "idle";
   const waiting = isWaitingForDriver(dlg);
   const working = isBusy(dlg);
-  const answerListening = busy && waiting && uiStep === "listening";
+  const answerListening = waiting && ((busy && uiStep === "listening") || uiStep === "hearing");
   const understandingLoading = understanding?.status === "loading";
   const inDialogue = waiting || working;
 

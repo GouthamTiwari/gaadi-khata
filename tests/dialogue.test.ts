@@ -105,9 +105,12 @@ describe("PROJECT_CONTEXT §4 rows", () => {
     expect(gaveUp.effects).toContainEqual({ type: "offer_typing" });
     expect(saves(gaveUp.effects)).toEqual([]);
 
-    // Silence during the read-back: nothing changes, ✓ / ✗ wait.
+    // Silence during the read-back: asked once more aloud, then ✓ / ✗ wait. Never saved.
     const review = step(INITIAL_STATE, say(seed("pc001")), HI).state;
-    expect(step(review, { type: "silence" }, HI)).toEqual({ state: review, effects: [] });
+    const second = step(review, { type: "silence" }, HI);
+    expect(second.state).toMatchObject({ phase: "review", asked: 2 });
+    expect(second.effects).toEqual([expect.objectContaining({ type: "say", listen: true })]);
+    expect(step(second.state, { type: "silence" }, HI)).toEqual({ state: second.state, effects: [] });
   });
 
   it("Noisy input, low STT confidence, or gibberish transcript", () => {

@@ -64,5 +64,6 @@ function reasonText(p: Pending): string {
   }
 }
 
+export { detailsOf, type Details } from "./details";
 export { amountToHindiWords, amountToTeluguWords, amountToWords, parseNumber, parseNumbers } from "./numbers";
 export { askAmount, askCancel, askCategory, askPersonal, askWhichAmount, categoryLabel, reply } from "./questions";

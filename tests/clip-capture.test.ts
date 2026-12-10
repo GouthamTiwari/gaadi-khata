@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pressKey, tappedEntry } from "@/components/driver/TapEntry";
 import { validateExtraction } from "@/lib/ai/validate";
 import { INITIAL_STATE, step, type DialogueContext } from "@/lib/dialogue";
-import { MAX_RECORD_MS, NO_SPEECH_MS, SILENCE_MS, SpeechEnd, type MeterFactory } from "@/lib/speech/level";
+import { ANSWER, MAX_RECORD_MS, NO_SPEECH_MS, SILENCE_MS, SpeechEnd, type MeterFactory } from "@/lib/speech/level";
 import type { RecorderCtorLike, RecorderEnv, RecorderLike } from "@/lib/speech/recorder";
 import { shouldRecordOnly, startClipCapture, type VoiceCaptureResult, type VoiceEnv } from "@/lib/speech/stt";
 
@@ -13,8 +13,9 @@ const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/142.0 Mobile Sa
 const LAPTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0 Safari/537.36";
 
 describe("when to record only", () => {
-  it("is Android with a server that transcribes, nothing else", () => {
+  it("is a phone with a server that transcribes, nothing else", () => {
     expect(shouldRecordOnly(ANDROID, true)).toBe(true);
+    expect(shouldRecordOnly("Mozilla/5.0 (iPhone; CPU iPhone OS 20_0 like Mac OS X) Safari/604.1", true)).toBe(true);
     expect(shouldRecordOnly(ANDROID, false)).toBe(false);
     expect(shouldRecordOnly(LAPTOP, true)).toBe(false);
   });
@@ -40,6 +41,25 @@ describe("SpeechEnd", () => {
 
   it("treats a steady engine as background", () => {
     expect(run([[0.05, 1000], [0.25, 2000], [0.05, 4000]])).toBeLessThan(3100 + SILENCE_MS);
+  });
+
+  it("does not wait for a TV in the background", () => {
+    const stopped = run([[0, 400], [0.25, 800], [0.02, 300], [0.03, 8000]])!;
+    expect(stopped).toBeLessThan(1400 + SILENCE_MS);
+  });
+
+  it("keeps listening after a horn or a slammed door in the middle of a sentence", () => {
+    // Speech ends at 5100 ms: a single loud reading at 2000 ms must not make the rest of it look quiet.
+    const stopped = run([[0.005, 1000], [0.06, 1000], [0.6, 100], [0.06, 3000], [0.005, 5000]])!;
+    expect(stopped).toBeGreaterThanOrEqual(5000 + SILENCE_MS);
+    expect(stopped).toBeLessThan(5300 + SILENCE_MS);
+  });
+
+  it("waits less after a one-word answer", () => {
+    const s = new SpeechEnd(ANSWER.silenceMs, ANSWER.noSpeechMs);
+    s.push(0.3, 0);
+    expect(s.push(0, 600)).toBe("go");
+    expect(s.push(0, 700)).toBe("stop");
   });
 
   it("gives up when nobody speaks", () => {
@@ -134,6 +154,50 @@ describe("startClipCapture", () => {
     await flush();
     expect(c.done).toEqual([{ outcome: "empty", transcript: "", confidence: null, audio: null }]);
     expect(meterStop).toHaveBeenCalledOnce();
+  });
+
+  it("notices the end from the recorded pieces when the meter reads nothing", async () => {
+    let piece: ((bytes: number) => void) | undefined;
+    class Pieces {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable: RecorderLike["ondataavailable"] = null;
+      onstop: RecorderLike["onstop"] = null;
+      onerror: RecorderLike["onerror"] = null;
+      start() {
+        this.state = "recording";
+        piece = (bytes) => this.ondataavailable?.({ data: new Blob([new Uint8Array(bytes)]) });
+      }
+      stop() {
+        this.state = "inactive";
+        this.onstop?.();
+      }
+    }
+    const recorder: RecorderEnv = { getUserMedia: async () => ({ getTracks: () => [] }), MediaRecorder: Pieces as unknown as RecorderCtorLike };
+    const deadMeter: MeterFactory = (_stream, onLevel) => {
+      onLevel(0, 0);
+      return { stop() {} };
+    };
+    const begin = async () => {
+      const done: VoiceCaptureResult[] = [];
+      startClipCapture({ onDone: (r) => void done.push(r), answer: true }, env({ recorder, meter: deadMeter }));
+      await flush();
+      return done;
+    };
+    // The sizes a Samsung S26 Ultra really produced for "haan".
+    const said = await begin();
+    for (const bytes of [204, 86, 86, 1676, 4846, 2311, 86, 86]) piece!(bytes);
+    await flush();
+    expect(said).toHaveLength(0);
+    piece!(86);
+    await flush();
+    expect(said[0].outcome).toBe("ok");
+    // And for nobody speaking: not sent anywhere.
+    const nobody = await begin();
+    for (let i = 0; i < 22; i++) piece!(i === 0 ? 1200 : 86);
+    await flush();
+    expect(nobody[0]).toMatchObject({ outcome: "empty", audio: null });
   });
 
   it("a pause while the button is held is only a pause", async () => {

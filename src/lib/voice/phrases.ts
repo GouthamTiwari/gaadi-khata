@@ -77,6 +77,8 @@ interface Phrases {
   /** "Two entries" before a list of several spends (a colon follows). */
   entries(count: string): string;
   yesOrNo: string;
+  /** The payment was not said. */
+  howPaid: string;
   noExpense: string;
   silence: string;
   noise: string;
@@ -104,6 +106,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} फिर से बताइए।`,
     entries: (c) => `${c} एंट्री`,
     yesOrNo: "हाँ या नहीं बोलिए।",
+    howPaid: "पैसे कैसे दिए, कैश या यूपीआई?",
     noExpense: "ठीक है, कोई एंट्री नहीं।",
     silence: "कुछ सुनाई नहीं दिया, फिर से बोलिए।",
     noise: "आवाज़ साफ़ नहीं आई, फिर से बोलिए।",
@@ -125,6 +128,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} पुन्हा सांगा.`,
     entries: (c) => `${c} नोंदी`,
     yesOrNo: "हो किंवा नाही सांगा.",
+    howPaid: "पैसे कसे दिले, रोख की यूपीआय?",
     noExpense: "ठीक आहे, कोणतीही नोंद नाही.",
     silence: "काही ऐकू आले नाही, पुन्हा बोला.",
     noise: "आवाज स्पष्ट आला नाही, पुन्हा बोला.",
@@ -148,6 +152,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} আবার বলুন।`,
     entries: (c) => `${c} এন্ট্রি`,
     yesOrNo: "হ্যাঁ বা না বলুন।",
+    howPaid: "টাকা কীভাবে দিলেন, নগদ না ইউপিআই?",
     noExpense: "ঠিক আছে, কোনো এন্ট্রি নেই।",
     silence: "কিছু শোনা যায়নি, আবার বলুন।",
     noise: "আওয়াজ পরিষ্কার আসেনি, আবার বলুন।",
@@ -171,6 +176,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} మళ్ళీ చెప్పండి.`,
     entries: (c) => `${c} ఎంట్రీలు`,
     yesOrNo: "అవును లేదా కాదు చెప్పండి.",
+    howPaid: "డబ్బు ఎలా ఇచ్చారు, క్యాష్ ఆ, యూపీఐ ఆ?",
     noExpense: "సరే, ఎంట్రీ ఏమీ లేదు.",
     silence: "ఏమీ వినిపించలేదు, మళ్ళీ చెప్పండి.",
     noise: "సరిగ్గా వినిపించలేదు, మళ్ళీ చెప్పండి.",
@@ -193,6 +199,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} மீண்டும் சொல்லுங்கள்.`,
     entries: (c) => `${c} பதிவுகள்`,
     yesOrNo: "ஆமாம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+    howPaid: "பணம் எப்படிக் கொடுத்தீர்கள், ரொக்கமா, யுபிஐயா?",
     noExpense: "சரி, எந்தப் பதிவும் இல்லை.",
     silence: "எதுவும் கேட்கவில்லை, மீண்டும் சொல்லுங்கள்.",
     noise: "குரல் தெளிவாக இல்லை, மீண்டும் சொல்லுங்கள்.",
@@ -214,6 +221,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} ફરીથી કહો.`,
     entries: (c) => `${c} એન્ટ્રી`,
     yesOrNo: "હા કે ના બોલો.",
+    howPaid: "પૈસા કેવી રીતે આપ્યા, રોકડા કે યુપીઆઈ?",
     noExpense: "બરાબર, કોઈ એન્ટ્રી નથી.",
     silence: "કંઈ સંભળાયું નહીં, ફરીથી બોલો.",
     noise: "અવાજ સ્પષ્ટ ન આવ્યો, ફરીથી બોલો.",
@@ -237,6 +245,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} دوبارہ بتائیے۔`,
     entries: (c) => `${c} اندراج`,
     yesOrNo: "ہاں یا نہیں بولیے۔",
+    howPaid: "پیسے کیسے دیے، نقد یا یو پی آئی؟",
     noExpense: "ٹھیک ہے، کوئی اندراج نہیں۔",
     silence: "کچھ سنائی نہیں دیا، پھر سے بولیے۔",
     noise: "آواز صاف نہیں آئی، پھر سے بولیے۔",
@@ -258,6 +267,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} ಮತ್ತೆ ಹೇಳಿ.`,
     entries: (c) => `${c} ಎಂಟ್ರಿಗಳು`,
     yesOrNo: "ಹೌದು ಅಥವಾ ಇಲ್ಲ ಅಂತ ಹೇಳಿ.",
+    howPaid: "ಹಣ ಹೇಗೆ ಕೊಟ್ಟಿರಿ, ನಗದಾ ಅಥವಾ ಯುಪಿಐ?",
     noExpense: "ಸರಿ, ಯಾವುದೇ ಎಂಟ್ರಿ ಇಲ್ಲ.",
     silence: "ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ.",
     noise: "ಧ್ವನಿ ಸ್ಪಷ್ಟವಾಗಿ ಬರಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ.",
@@ -279,6 +289,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `${label} വീണ്ടും പറയൂ.`,
     entries: (c) => `${c} എൻട്രികൾ`,
     yesOrNo: "അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.",
+    howPaid: "പണം എങ്ങനെ കൊടുത്തു, ക്യാഷ് ആണോ യുപിഐ ആണോ?",
     noExpense: "ശരി, എൻട്രി ഒന്നുമില്ല.",
     silence: "ഒന്നും കേട്ടില്ല, വീണ്ടും പറയൂ.",
     noise: "ശബ്ദം വ്യക്തമായില്ല, വീണ്ടും പറയൂ.",
@@ -300,6 +311,7 @@ const PHRASES: Record<AppLang, Phrases> = {
     again: (label) => `Please say the ${label.toLowerCase()} again.`,
     entries: (c) => `${capitalise(c)} entries`,
     yesOrNo: "Please say yes or no.",
+    howPaid: "How did you pay, cash or UPI?",
     noExpense: "Okay, no entry.",
     silence: "I didn't hear anything. Please speak again.",
     noise: "The voice wasn't clear. Please speak again.",
@@ -418,6 +430,15 @@ export function entrySpeech(entry: ParsedEntry, lang: AppLang): string {
  * No entries:  "" (nothing to confirm).
  */
 export function readbackSpeech(entries: readonly ParsedEntry[], lang: AppLang): string {
+  return entriesThen(entries, lang, lexicon(lang).confirm);
+}
+
+/** The entries, then "how did you pay?" instead of "is that right?". */
+export function howPaidSpeech(entries: readonly ParsedEntry[], lang: AppLang): string {
+  return entriesThen(entries, lang, (PHRASES[lang] ?? PHRASES.hi).howPaid);
+}
+
+function entriesThen(entries: readonly ParsedEntry[], lang: AppLang, question: string): string {
   if (!entries.length) return "";
   const lex = lexicon(lang);
   const p = PHRASES[lang] ?? PHRASES.hi;
@@ -426,7 +447,7 @@ export function readbackSpeech(entries: readonly ParsedEntry[], lang: AppLang): 
     phrases.length === 1
       ? phrases[0]
       : `${p.entries(spokenCount(phrases.length, lang))}: ${phrases.join(lex.semicolon)}`;
-  return `${body}${lex.stop} ${lex.confirm}`;
+  return `${body}${lex.stop} ${question}`;
 }
 
 /** The second (last) ask after an unclear reply: "हाँ या नहीं बोलिए। <read-back>". */

@@ -115,7 +115,7 @@ Optional keys go in a `.env` file (copy `.env.example`), then `docker compose up
 What happens if a paid service is slow, down or too costly:
 
 - **The parser always runs.** The AI is asked only about sentences the parser already reads as an expense, every AI answer is checked against a JSON schema and against the parser, and if the amounts differ the app asks the driver instead of guessing. A 5-second limit, an error or a bad reply means the parser's result is used.
-- **ElevenLabs listening** has a 20-second limit; on any failure the browser's transcript is used. On Android only the clip is recorded, so there the driver is asked to say it again and the browser's recogniser listens for the next two minutes. **ElevenLabs speaking** falls back to the browser voice.
+- **ElevenLabs listening** has a 20-second limit; on any failure the browser's transcript is used. On Android and iPhone only the clip is recorded (spends and yes/no answers alike), so there the driver is asked to say it again and the browser's recogniser listens for the next two minutes. **ElevenLabs speaking** falls back to the browser voice.
 - **Too costly:** empty the variable and restart. Everything keeps working without it.
 
 ## Architecture
@@ -205,6 +205,9 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 | Several spends in one sentence | Separate cards, one read-back, one confirm |
 | Correction ("nahi, 11,000 tha") before the yes | Fixes the entry waiting for a yes and reads it back again |
 | Correction after saving | Within two minutes by voice, later from the list; always asks for a yes first |
+| How it was paid not said ("mechanic ko 2000 diye") | Asks once "cash or UPI?"; "don't know" moves on to the read-back |
+| A detail after saving ("that 1800 mechanic was UPI", "woh mechanic ka 1800 PhonePe se kiya") | Within two minutes, asks for a yes, then cancels the old row and saves the corrected copy; a no makes it a new spend |
+| A one-word answer on a phone ("haan", "ok", "అవును") | With an ElevenLabs key it is recorded and read by ElevenLabs, because Chrome on Android often hears nothing in one word |
 | Cancel ("kal wala advance cancel karo") | Asks to confirm, then marks the entry cancelled |
 | Possible duplicate (same category and amount within 2 minutes) | Asks if it is the same one |
 | Personal spend ("ghar pe 3000 bheje") | Asks "trip or personal?"; personal is not saved |
@@ -222,7 +225,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 943 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
+`npm test` runs 1,031 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services.
 
 ## Privacy and data
 

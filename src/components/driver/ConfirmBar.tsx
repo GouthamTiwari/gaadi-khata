@@ -8,7 +8,7 @@ import { Button, FieldError, Icon } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { message } from "./labels";
 
-export type ConfirmStep = "speaking" | "listening" | "waiting" | "saving" | "error";
+export type ConfirmStep = "speaking" | "listening" | "hearing" | "waiting" | "saving" | "error";
 
 interface ConfirmBarProps {
   /** The read-back sentence (in the language actually spoken, or the driver's own when shown). */
@@ -68,6 +68,8 @@ export function StepLine({ step, waitingText }: { step: ConfirmStep; waitingText
   const text =
     step === "speaking"
       ? t("confirm.reading")
+      : step === "hearing"
+        ? t("mic.thinking")
       : step === "listening"
         ? t("confirm.listening")
         : step === "saving"
