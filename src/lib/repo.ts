@@ -387,8 +387,14 @@ function tripPay(trip: Trip, confirmed: readonly MoneyRow[], now: number, db: DB
     if (trip.pay_days === null || trip.pay_days === undefined) return { ...noPay(true), ...ack };
     const share = trip.bachat_share_pct;
     const worked = truck && share > 0 ? bachatFor({ distanceKm: trip.distance_km, mileageKmplX10: truck.mileage_kmpl_x10, fills, sharePct: share }) : null;
-    // The stored figures are what was paid; the rest only explains them.
-    const bachat = worked ? { ...worked, savedLitres: trip.bachat_litres_x10 / 10, inamInr: trip.bachat_inr } : null;
+    // The stored figures are what was paid; the rest only explains them. A reward that was
+    // paid stays, even if the explaining figures cannot be worked out again (older rules).
+    const stored = { savedLitres: trip.bachat_litres_x10 / 10, inamInr: trip.bachat_inr };
+    const bachat = worked
+      ? { ...worked, ...stored }
+      : trip.bachat_inr > 0
+        ? { expectedLitres: 0, usedLitres: 0, capped: false, estimatedFills: 0, pricePerLitreInr: 0, sharePct: share, ...stored }
+        : null;
     return {
       days: trip.pay_days,
       bhattaPerDayInr: trip.bhatta_per_day_inr,

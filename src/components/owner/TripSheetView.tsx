@@ -127,18 +127,25 @@ function SheetBody({ sheet }: { sheet: TripSheet }) {
           .map((e) => ({ src: e.photo_url!, label: `${t(categoryKey(e.category))}, ${formatInr(e.amount_inr)}` }))}
       />
 
-      <Panel className="ms-auto w-full sm:max-w-sm">
+      {/* Two sides of one trip: what the owner made, and the driver's own account. */}
+      <Panel className="grid gap-6 sm:grid-cols-2">
         <dl className="flex flex-col gap-2 text-callout">
           <Sum label={t("settle.freight")} value={s.freightReceivedInr} />
           <Sum label={t("settle.spends")} value={s.spendsInr} />
-          {s.bhattaInr > 0 && <Sum label={t("settle.bhatta", { days: sheet.pay.days, rate: formatInr(sheet.pay.bhattaPerDayInr) })} value={s.bhattaInr} />}
-          {s.bachatInr > 0 && <Sum label={t("settle.bachat", { litres: sheet.pay.bachat?.savedLitres ?? 0 })} value={s.bachatInr} />}
+          {s.driverPayInr > 0 && <Sum label={t("report.driverPay")} value={s.driverPayInr} />}
+          {s.creditInr > 0 && <Sum label={t("settle.credit")} value={s.creditInr} />}
           <Sum label={t("settle.earning")} value={s.tripEarningInr} strong />
+        </dl>
+        <dl className="flex flex-col gap-2 text-callout">
           <Sum label={t("trip.advance")} value={s.totalAdvanceInr} />
           <Sum label={t("settle.driverPaid")} value={s.driverPaidInr} />
-          {s.creditInr > 0 && <Sum label={t("settle.credit")} value={s.creditInr} />}
+          {s.bhattaInr > 0 && <Sum label={t("settle.bhatta", { days: sheet.pay.days, rate: formatInr(sheet.pay.bhattaPerDayInr) })} value={s.bhattaInr} />}
+          {s.bachatInr > 0 && <Sum label={t("settle.bachat", { litres: sheet.pay.bachat?.savedLitres ?? 0 })} value={s.bachatInr} />}
+          <div className="border-y border-gk-text/[0.08] py-2 font-semibold">
+            <dt className="sr-only">{t("settle.title")}</dt>
+            <dd>{due}</dd>
+          </div>
         </dl>
-        <p className="mt-3 border-t border-gk-text/[0.08] pt-3 text-body font-semibold">{due}</p>
       </Panel>
     </>
   );

@@ -85,11 +85,7 @@ export function DriverPay({ data, cashInr, disabled }: { data: DriverOverview | 
                 ? t("pay.youReturn", { amount: formatInr(settled.due.amountInr) })
                 : t("pay.even")}
           </p>
-          {settled.pay.bhattaInr > 0 && (
-            <p className="text-callout text-gk-subtle tabular-nums">
-              {t("pay.bhatta", { days: settled.pay.days, rate: formatInr(settled.pay.bhattaPerDayInr) })} = {formatInr(settled.pay.bhattaInr)}
-            </p>
-          )}
+          <Hisaab settled={settled} />
           {settled.pay.bachat && settled.pay.bachat.inamInr > 0 && (
             <p className="flex items-center gap-2 rounded-[14px] bg-gk-green/15 px-3 py-2 text-callout font-semibold text-gk-green">
               <Icon name="sparkle" size={18} />
@@ -147,6 +143,35 @@ export function DriverPay({ data, cashInr, disabled }: { data: DriverOverview | 
         </Panel>
       )}
     </div>
+  );
+}
+
+/**
+ * The account, line by line, so the total is never a mystery. From his side: what he
+ * spent comes back to him (+), the advance he took goes back (−), then his bhatta and
+ * reward (+). The lines add up to "You get" (or, below zero, "You return").
+ */
+function Hisaab({ settled }: { settled: NonNullable<DriverOverview["settled"]> }) {
+  const { t } = useLang();
+  const lines: { label: string; value: string; tone?: string }[] = [
+    { label: t("pay.spentOwn"), value: `+ ${formatInr(settled.driverPaidInr)}` },
+    { label: t("pay.advanceTaken"), value: `− ${formatInr(settled.advanceInr)}` },
+    ...(settled.pay.bhattaInr > 0
+      ? [{ label: t("pay.bhatta", { days: settled.pay.days, rate: formatInr(settled.pay.bhattaPerDayInr) }), value: `+ ${formatInr(settled.pay.bhattaInr)}` }]
+      : []),
+    ...(settled.pay.bachat && settled.pay.bachat.inamInr > 0
+      ? [{ label: t("pay.rewardLine", { litres: settled.pay.bachat.savedLitres }), value: `+ ${formatInr(settled.pay.bachat.inamInr)}`, tone: "text-gk-green" }]
+      : []),
+  ];
+  return (
+    <dl className="flex flex-col rounded-[14px] bg-gk-raised/40 px-3 py-1 text-callout">
+      {lines.map((l) => (
+        <div key={l.label} className="flex justify-between gap-3 border-b border-gk-text/[0.06] py-2 last:border-b-0">
+          <dt className="min-w-0 text-gk-subtle">{l.label}</dt>
+          <dd className={`shrink-0 font-semibold tabular-nums ${l.tone ?? "text-gk-text"}`}>{l.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

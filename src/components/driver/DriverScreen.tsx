@@ -1072,7 +1072,8 @@ export default function DriverScreen() {
         </header>
         {/* Between trips: the last settled trip's pay, and "did you get it?". */}
         {me.truck && <DriverPay data={overview} cashInr={null} disabled={false} />}
-        <div className="flex flex-1 items-center justify-center">
+        {/* Alone, the message sits in the middle; under a settled trip it follows the card. */}
+        <div className={`flex justify-center ${overview?.settled ? "pt-6" : "flex-1 items-center"}`}>
           <EmptyState
             icon={me.truck ? "calendar" : "truck"}
             title={t(me.truck ? "empty.noTrip" : "empty.noTruck")}

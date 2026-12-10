@@ -5,7 +5,12 @@
 import { createElement } from "react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { closeDb } from "@/lib/db";
+import { signedIn } from "./support/session";
 import { GET as getConfig } from "@/app/api/config/route";
 import { MAX_TEXT_LENGTH, POST } from "@/app/api/understand/route";
 import EntryCard, { EntryCardList, isLowConfidence } from "@/components/driver/EntryCard";
@@ -36,8 +41,13 @@ const PC001_ENTRY: ParsedEntry = {
 
 let fetchMock: Mock<typeof fetch>;
 let warnSpy: Mock<(...args: unknown[]) => void>;
+let dataDir: string;
 
 beforeEach(() => {
+  // The route needs a signed-in user, so each test gets its own seeded database.
+  dataDir = mkdtempSync(path.join(os.tmpdir(), "gk-understand-"));
+  vi.stubEnv("DATA_DIR", dataDir);
+  closeDb();
   for (const name of AI_VARS) vi.stubEnv(name, undefined);
   fetchMock = vi.fn<typeof fetch>(() => Promise.reject(new Error("no network in tests")));
   vi.stubGlobal("fetch", fetchMock);
@@ -45,6 +55,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  closeDb();
+  rmSync(dataDir, { recursive: true, force: true });
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -79,13 +91,7 @@ function aiSays(entries: ParsedEntry[], needs_clarification = false) {
 }
 
 function postRaw(body: string): Promise<Response> {
-  return POST(
-    new Request("http://localhost/api/understand", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-    }),
-  );
+  return POST(signedIn("raju", "http://localhost/api/understand", { method: "POST", headers: { "Content-Type": "application/json" }, body }));
 }
 
 async function postJson(body: unknown): Promise<{ status: number; json: UnderstandResult; raw: string }> {

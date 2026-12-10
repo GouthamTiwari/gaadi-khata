@@ -56,35 +56,43 @@ export default function TodayView() {
 
             <AskPanel />
 
-            <div className="grid items-start gap-5 lg:grid-cols-3">
-              <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">
+            {/*
+              One grid, so nothing leaves a hole. Laptop: attention and the week on the left,
+              the day on the right at the same height, every truck full width below.
+              Phone: attention, then the trucks (what an owner looks for first), then the rest.
+              The page is in phone order (what Tab and screen readers follow); the laptop places it by grid.
+            */}
+            <div className="grid gap-5 lg:grid-cols-3">
+              <div className="flex min-w-0 flex-col gap-5 lg:col-span-2 lg:col-start-1 lg:row-start-1">
                 <Attention feed={f} onOpen={openTruck} />
-                <Panel aria-labelledby="owner-week" className="flex flex-col gap-3">
+                {/* Takes whatever height the right column leaves, so the two columns end together. */}
+                <Panel aria-labelledby="owner-week" className="flex min-w-0 flex-1 flex-col gap-3">
                   <SectionLabel id="owner-week">{t("dash.last7")}</SectionLabel>
-                  <WeekChart days={overview.week} />
+                  <div className="flex flex-1 flex-col justify-end">
+                    <WeekChart days={overview.week} tall />
+                  </div>
                 </Panel>
-                <section aria-labelledby="owner-trucks" className="flex flex-col gap-3">
-                  <SectionLabel id="owner-trucks">{t("fleet.trucks")}</SectionLabel>
-                  {f.trucks.length === 0 ? (
-                    <EmptyState icon="truck" title={t("fleet.noTrucks")} hint={t("fleet.noTrucksHint")} />
-                  ) : (
-                    <ul className="grid gap-3 md:grid-cols-2">
-                      {f.trucks.map((tr) => (
-                        <li key={tr.truck.id} className="min-w-0">
-                          <TruckCard
-                            truck={tr}
-                            live={f.live.find((l) => l.truckId === tr.truck.id)}
-                            nowMs={f.serverTime}
-                            onOpen={openTruck}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
               </div>
-
-              <div className="flex min-w-0 flex-col gap-5">
+              <section aria-labelledby="owner-trucks" className="flex min-w-0 flex-col gap-3 lg:col-span-3 lg:row-start-2">
+                <SectionLabel id="owner-trucks">{t("fleet.trucks")}</SectionLabel>
+                {f.trucks.length === 0 ? (
+                  <EmptyState icon="truck" title={t("fleet.noTrucks")} hint={t("fleet.noTrucksHint")} />
+                ) : (
+                  <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+                    {f.trucks.map((tr) => (
+                      <li key={tr.truck.id} className="min-w-0">
+                        <TruckCard
+                          truck={tr}
+                          live={f.live.find((l) => l.truckId === tr.truck.id)}
+                          nowMs={f.serverTime}
+                          onOpen={openTruck}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <div className="flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-start-1">
                 <SummaryButton />
                 <TodayByCategory feed={f} />
                 <Activity feed={f} bcp47={bcp47} />

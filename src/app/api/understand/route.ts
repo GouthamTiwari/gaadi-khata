@@ -1,4 +1,5 @@
 import { understand, type UnderstandResult } from "@/lib/ai";
+import { requireUser } from "@/lib/auth/guard";
 import { parse } from "@/lib/parser";
 import type { Lang } from "@/lib/types";
 
@@ -20,8 +21,11 @@ function badRequest(error: string) {
  * Bad input → 400. Odd text (emoji, gibberish, other scripts) is never an error:
  * it comes back as an "empty" or "unrecognised" result with status 200.
  * Nothing is saved here; saving happens only after the driver confirms (Task 07).
+ * Signed-in users only (401 otherwise): with an AI key set, every call can cost money.
  */
 export async function POST(request: Request) {
+  const me = requireUser(request);
+  if (!me.ok) return me.response;
   let body: unknown;
   try {
     body = await request.json();

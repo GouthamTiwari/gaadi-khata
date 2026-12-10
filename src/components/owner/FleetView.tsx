@@ -54,8 +54,12 @@ export default function FleetView() {
         };
         return (
           <>
-            <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
-            <section className="flex min-w-0 flex-col gap-2 max-lg:order-2">
+            <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem] lg:grid-rows-[auto_1fr]">
+            <div className="lg:col-start-2 lg:row-start-1">
+              <JoinCodeCard code={fleet.joinCode} fleetName={fleet.name} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+            <section className="flex min-w-0 flex-col gap-2">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-title2 font-semibold">{t("fleet.trucks")}</h2>
                 <Button variant="plain" size="md" icon="plus" onClick={() => setAdding(true)}>
@@ -90,15 +94,7 @@ export default function FleetView() {
                 </ul>
               )}
             </section>
-
-            <div className="contents min-w-0 flex-col gap-6 lg:flex">
-            <div className="max-lg:order-1">
-              <JoinCodeCard code={fleet.joinCode} fleetName={fleet.name} />
-            </div>
-            <div className="max-lg:order-4">
-              <MoneyRules rules={fleet.rules} />
-            </div>
-            <section className="flex flex-col gap-2 max-lg:order-3">
+            <section className="flex flex-col gap-2">
               <h2 className="px-1 text-title2 font-semibold">{t("fleet.drivers")}</h2>
               {drivers.length === 0 ? (
                 <EmptyState icon="people" title={t("fleet.noDrivers")} hint={t("fleet.noDriversHint")} />
@@ -129,7 +125,9 @@ export default function FleetView() {
                 </ul>
               )}
             </section>
-
+            </div>
+            <div className="lg:col-start-2 lg:row-start-2">
+              <MoneyRules rules={fleet.rules} />
             </div>
             </div>
 

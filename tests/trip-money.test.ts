@@ -348,3 +348,21 @@ describe("the sample fleet's rules", () => {
     expect(rulesOf(getFleet(1)!)).toEqual({ bhattaPerDayInr: 0, bachatSharePct: 0, dieselCheck: false, dieselMarginPct: 20 });
   });
 });
+
+describe("the driver's account adds up", () => {
+  it.each([
+    ["the owner pays him", [entry("diesel", 12090, 130), entry("toll", 600)], 0],
+    ["he returns money", [entry("food", 300)], 0],
+    ["nothing is due", [entry("diesel", 9000, 100)], 1000],
+  ] as const)("%s: spent − advance + bhatta + reward = what he is shown", (_, spends, topUp) => {
+    setFleetRules(1, RULES);
+    const tripId = rajuTrip();
+    insertConfirmedEntries(tripId, [...spends], "spends", null);
+    if (topUp > 0) insertConfirmedEntries(tripId, [{ ...entry("driver_advance", topUp), payment_mode: "cash" }], "advance", null);
+    closeTrip(tripId, 0);
+    const s = driverOverview(getUserByUsername("raju")!.id).settled!;
+    const sum = s.driverPaidInr - s.advanceInr + s.pay.bhattaInr + (s.pay.bachat?.inamInr ?? 0);
+    const shown = s.due.direction === "owner_to_driver" ? s.due.amountInr : s.due.direction === "driver_to_owner" ? -s.due.amountInr : 0;
+    expect(sum).toBe(shown);
+  });
+});

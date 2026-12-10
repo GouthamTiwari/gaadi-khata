@@ -4,7 +4,7 @@ Gaadi Khata has two versions. Each is a git tag, so either one can be checked ou
 
 ```
 git checkout v1.0.0     # the version submitted to the Scaler x Wispr Flow hackathon
-git checkout v2.1.0     # the version for the finals on 13 Dec 2026 (v2.0.0 was its first part)
+git checkout v2.2.0     # the version for the finals on 13 Dec 2026 (v2.0.0 and v2.1.0 were its first parts)
 docker compose up --build
 ```
 
@@ -14,7 +14,14 @@ Each task's full notes are in `docs/changelogs/<NN>-<name>.md`, and `docs/CHANGE
 |---|---|---|---|---|
 | Hackathon submission | `v1.0.0` | `main` (commit `3e8e3e4`) | 30 Nov 2026 | 660 |
 | Finals, first part | `v2.0.0` | `finals/prep` | 10 Dec 2026 | 1,031 |
-| Finals | `v2.1.0` | `finals/prep` | 11 Dec 2026 | 1,067 |
+| Finals, trip money | `v2.1.0` | `finals/prep` | 11 Dec 2026 | 1,067 |
+| Finals | `v2.2.0` | `finals/prep` | 11 Dec 2026 | 1,194 |
+
+## v2.2.0: finals, tests, security and layout (11 Dec 2026)
+
+| Task | What it adds | Commit |
+|---|---|---|
+| 28 | `/api/understand` needs sign-in (it could call a paid AI for anyone); a security test that finds every API route by itself; random-input tests; the driver's settled account line by line; Today, Reports, Fleet and the trip sheet laid out without gaps, in phone order for keyboards and screen readers | see `v2.2.0` |
 
 ## v2.1.0: finals, trip money (11 Dec 2026)
 

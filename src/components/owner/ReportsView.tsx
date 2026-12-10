@@ -107,78 +107,80 @@ function ReportBody({ report: r }: { report: Report }) {
         />
       </section>
 
+      {/*
+        Two columns that each stack their own cards, so a tall card on one side never
+        leaves a hole on the other. On a phone the columns dissolve and order-* keeps the reading order.
+      */}
       <div className="grid items-start gap-5 lg:grid-cols-3">
-        <Panel aria-labelledby="rep-flow" className="flex min-w-0 flex-col gap-3 lg:col-span-2">
-          <SectionLabel id="rep-flow">{t("report.inOut")}</SectionLabel>
-          <ColumnChart
-            caption={t("report.inOut")}
-            series={[
-              { label: t("settle.freight"), fill: "bg-gk-in" },
-              { label: t("dash.spent"), fill: "bg-gk-out" },
-            ]}
-            columns={r.buckets.map((b, i) => ({
-              key: b.from,
-              tick: (r.buckets.length - 1 - i) % every === 0 ? day.format(b.from) : "",
-              name: b.to - b.from > 86_400_000 ? `${day.format(b.from)} – ${day.format(b.to - 1)}` : day.format(b.from),
-              values: [b.freightInr, b.spendInr],
-            }))}
-          />
-        </Panel>
-        <Panel aria-labelledby="rep-insights" className="flex flex-col gap-3">
-          <SectionLabel id="rep-insights">{t("report.standsOut")}</SectionLabel>
-          {r.insights.length === 0 ? (
-            <p className="text-callout text-gk-subtle">{t("report.nothing")}</p>
-          ) : (
-            <ul className="flex flex-col gap-3.5">
-              {r.insights.map((i) => (
-                <li key={i.kind} className="flex items-start gap-3 text-callout">
-                  <Icon name={INSIGHT_LOOK[i.kind].icon} size={20} className={`mt-0.5 ${INSIGHT_LOOK[i.kind].tone}`} />
-                  <span>{insightText(i, t)}</span>
-                </li>
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-2 max-lg:contents">
+          <Panel aria-labelledby="rep-flow" className="flex min-w-0 flex-col gap-3 max-lg:order-1">
+            <SectionLabel id="rep-flow">{t("report.inOut")}</SectionLabel>
+            <ColumnChart
+              caption={t("report.inOut")}
+              series={[
+                { label: t("settle.freight"), fill: "bg-gk-in" },
+                { label: t("dash.spent"), fill: "bg-gk-out" },
+              ]}
+              columns={r.buckets.map((b, i) => ({
+                key: b.from,
+                tick: (r.buckets.length - 1 - i) % every === 0 ? day.format(b.from) : "",
+                name: b.to - b.from > 86_400_000 ? `${day.format(b.from)} – ${day.format(b.to - 1)}` : day.format(b.from),
+                values: [b.freightInr, b.spendInr],
+              }))}
+            />
+          </Panel>
+          <Panel aria-labelledby="rep-trucks" className="min-w-0 max-lg:order-3">
+            <SectionLabel id="rep-trucks">{t("report.byTruck")}</SectionLabel>
+            <Rows>
+              {r.trucks.map((tr) => (
+                <Line
+                  key={tr.truckId}
+                  title={<bdi>{tr.name ?? tr.plate}</bdi>}
+                  facts={[
+                    t("report.tripCount", { count: tr.trips }),
+                    t("dash.km", { km: tr.km.toLocaleString("en-IN") }),
+                    tr.kmpl !== null ? t("report.kmpl", { kmpl: tr.kmpl }) : null,
+                    tr.costPerKmInr !== null ? `${t("report.costPerKm")} ${ltr(formatInr(tr.costPerKmInr))}` : null,
+                  ]}
+                  amountInr={tr.freightInr - tr.spendInr}
+                />
               ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
-
-      <div className="grid items-start gap-5 lg:grid-cols-3">
-        <Panel aria-labelledby="rep-trucks" className="min-w-0 lg:col-span-2">
-          <SectionLabel id="rep-trucks">{t("report.byTruck")}</SectionLabel>
-          <Rows>
-            {r.trucks.map((tr) => (
-              <Line
-                key={tr.truckId}
-                title={<bdi>{tr.name ?? tr.plate}</bdi>}
-                facts={[
-                  t("report.tripCount", { count: tr.trips }),
-                  t("dash.km", { km: tr.km.toLocaleString("en-IN") }),
-                  tr.kmpl !== null ? t("report.kmpl", { kmpl: tr.kmpl }) : null,
-                  tr.costPerKmInr !== null ? `${t("report.costPerKm")} ${ltr(formatInr(tr.costPerKmInr))}` : null,
-                ]}
-                amountInr={tr.freightInr - tr.spendInr}
-              />
-            ))}
-          </Rows>
-        </Panel>
-        <Panel aria-labelledby="rep-cats" className="flex flex-col gap-3">
-          <SectionLabel id="rep-cats">{t("dash.byCategory")}</SectionLabel>
-          <BarList
-            label={t("dash.byCategory")}
-            rows={r.categories.map((c) => ({
-              key: c.category,
-              icon: CATEGORY_ICON[c.category] ?? "receipt",
-              label: t(categoryKey(c.category)),
-              value: formatInr(c.amountInr),
-              share: share(c.amountInr, r.categories[0].amountInr),
-            }))}
-          />
-        </Panel>
-      </div>
-
-      <div className="grid items-start gap-5 lg:grid-cols-3">
-        <Trips trips={r.trips} day={day} />
-        <div className="flex min-w-0 flex-col gap-5">
-          <Panel aria-labelledby="rep-drivers">
+            </Rows>
+          </Panel>
+          <div className="min-w-0 max-lg:order-5">
+            <Trips trips={r.trips} day={day} />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-5 max-lg:contents">
+          <Panel aria-labelledby="rep-insights" className="flex flex-col gap-3 max-lg:order-2">
+            <SectionLabel id="rep-insights">{t("report.standsOut")}</SectionLabel>
+            {r.insights.length === 0 ? (
+              <p className="text-callout text-gk-subtle">{t("report.nothing")}</p>
+            ) : (
+              <ul className="flex flex-col gap-3.5">
+                {r.insights.map((i) => (
+                  <li key={i.kind} className="flex items-start gap-3 text-callout">
+                    <Icon name={INSIGHT_LOOK[i.kind].icon} size={20} className={`mt-0.5 ${INSIGHT_LOOK[i.kind].tone}`} />
+                    <span>{insightText(i, t)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel aria-labelledby="rep-cats" className="flex flex-col gap-3 max-lg:order-4">
+            <SectionLabel id="rep-cats">{t("dash.byCategory")}</SectionLabel>
+            <BarList
+              label={t("dash.byCategory")}
+              rows={r.categories.map((c) => ({
+                key: c.category,
+                icon: CATEGORY_ICON[c.category] ?? "receipt",
+                label: t(categoryKey(c.category)),
+                value: formatInr(c.amountInr),
+                share: share(c.amountInr, r.categories[0].amountInr),
+              }))}
+            />
+          </Panel>
+          <Panel aria-labelledby="rep-drivers" className="max-lg:order-6">
             <SectionLabel id="rep-drivers">{t("report.byDriver")}</SectionLabel>
             <Rows>
               {r.drivers.map((d) => (
@@ -195,9 +197,9 @@ function ReportBody({ report: r }: { report: Report }) {
               ))}
             </Rows>
           </Panel>
-          <div className="flex flex-col gap-2">
-            <Download kind="ledger" days={r.days} label={t("report.ledgerFile")} />
-            <Download kind="trips" days={r.days} label={t("report.tripsFile")} />
+          <div className="flex flex-col gap-2 max-lg:order-7">
+          <Download kind="ledger" days={r.days} label={t("report.ledgerFile")} />
+          <Download kind="trips" days={r.days} label={t("report.tripsFile")} />
           </div>
         </div>
       </div>
@@ -235,7 +237,7 @@ function Trips({ trips, day }: { trips: TripLine[]; day: Intl.DateTimeFormat }) 
   const [all, setAll] = useState(false);
   const shown = all ? trips : trips.slice(0, TRIP_ROWS);
   return (
-    <Panel aria-labelledby="rep-trips" className="min-w-0 lg:col-span-2">
+    <Panel aria-labelledby="rep-trips" className="min-w-0">
       <SectionLabel id="rep-trips">{t("report.trips")}</SectionLabel>
       {trips.length === 0 && <p className="pt-2 text-callout text-gk-subtle">{t("report.noTrips")}</p>}
       <Rows>

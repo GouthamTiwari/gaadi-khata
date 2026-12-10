@@ -41,6 +41,9 @@ export interface SettledPay {
   pay: TripPay;
   due: { direction: DueDirection; amountInr: number };
   ack: PayAck | null;
+  /** The account line by line: advance given, what he paid himself, his bhatta and reward. */
+  advanceInr: number;
+  driverPaidInr: number;
 }
 
 export interface DriverOverview {
@@ -104,6 +107,8 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
           closedAt: last.closed_at!,
           pay: lastTotals.pay,
           due: computeSettlement(lastTotals).due,
+          advanceInr: lastTotals.totalAdvanceInr,
+          driverPaidInr: lastTotals.driverPaidInr,
           ack: last.driver_ack ?? null,
         }
       : null;
