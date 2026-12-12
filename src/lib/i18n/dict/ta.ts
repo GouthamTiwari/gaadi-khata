@@ -9,7 +9,6 @@ export const ta: Dict = {
   "common.back": "பின்னால்",
   "common.cancel": "வேண்டாம்",
   "common.close": "மூடு",
-  "common.done": "முடிந்தது",
   "common.retry": "மீண்டும் முயற்சிக்கவும்",
   "common.loading": "ஏற்றுகிறது…",
   "common.send": "அனுப்பு",
@@ -27,8 +26,6 @@ export const ta: Dict = {
   "welcome.createFleetHint": "லாரி உரிமையாளர்களுக்கு",
   "welcome.joinFleet": "ஃப்ளீட்டில் சேரு",
   "welcome.joinFleetHint": "டிரைவர்களுக்கு, ஓனர் தந்த கோடுடன்",
-  "welcome.haveAccount": "ஏற்கனவே கணக்கு இருக்கிறதா?",
-  "welcome.newHere": "முதல் முறையா?",
 
   "demo.title": "மாதிரி ஃப்ளீட்டைப் பாருங்கள்",
   "demo.hint": "கற்பனை லாரிகள், டிரிப்கள். பதிவு தேவையில்லை.",
@@ -89,7 +86,6 @@ export const ta: Dict = {
   "tab.today": "இன்று",
   "tab.ledger": "கணக்கு",
   "tab.fleet": "ஃப்ளீட்",
-  "tab.settings": "அமைப்புகள்",
 
   "driver.balance": "உங்களிடம் மீதி",
 
@@ -104,12 +100,9 @@ export const ta: Dict = {
   "cash.youOwe": "{driver}க்கு தர வேண்டும்",
 
   "cash.youOweDriver": "டிரைவருக்குத் தர வேண்டும்",
-  "driver.truck": "லாரி",
-  "driver.trip": "டிரிப்",
 
   "mic.label": "மைக்",
   "mic.hold": "அழுத்திப் பிடித்துப் பேசுங்கள்",
-  "mic.release": "விடுங்கள், அனுப்புகிறோம்",
   "mic.tapStop": "நிறுத்த தட்டுங்கள்",
   "mic.starting": "மைக் திறக்கிறது…",
   "mic.listening": "கேட்கிறோம்…",
@@ -118,7 +111,6 @@ export const ta: Dict = {
 
   "type.instead": "டைப் செய்து அனுப்பு",
   "type.placeholder": "என்ன செலவு என்று எழுதுங்கள்",
-  "type.hide": "டைப்பிங்கை மூடு",
 
   "heard.youSaid": "நீங்கள் சொன்னது",
   "heard.appAsks": "ஆப் கேட்கிறது",
@@ -158,8 +150,6 @@ export const ta: Dict = {
   "voice.playFailed": "குரல் ஒலிக்கவில்லை. எழுதியதைப் படியுங்கள்.",
 
   "key.notSet": "கீ அமைக்கவில்லை",
-  "key.aiOff": "AI கீ அமைக்கவில்லை. ஆப்பின் சொந்த பார்சர் வேலை செய்கிறது.",
-  "key.voiceOff": "குரல் கீ அமைக்கவில்லை. போனின் குரல் வேலை செய்கிறது.",
 
   "field.amount": "தொகை",
   "field.category": "எதற்கு",
@@ -168,7 +158,6 @@ export const ta: Dict = {
   "field.payment": "எப்படி கொடுத்தீர்கள்",
   "field.vehicle": "வண்டி",
   "field.paidTo": "யாருக்கு கொடுத்தீர்கள்",
-  "field.notSaid": "சொல்லவில்லை",
   "unit.litre": "லிட்டர்",
   "unit.tyre": "டயர்",
 
@@ -191,17 +180,14 @@ export const ta: Dict = {
   "pay.credit": "கடன்",
   "pay.unknown": "சொல்லவில்லை",
 
-  "status.saved": "சேமித்தது",
   "status.cancelled": "ரத்து",
   "status.check": "சரிபார்",
-  "flag.title": "இவற்றைச் சரிபாருங்கள்",
   "flag.count": "சரிபார்க்க: {count}",
   "flag.diesel": "டிரிப்புக்குத் தேவையைவிட அதிக டீசல்",
   "flag.toll": "10 நிமிடத்தில் ஒரே டோல் இரண்டு முறை",
   "flag.bigSpend": "₹20,000-க்கு மேல் செலவு",
 
   "owner.spentToday": "இன்றைய செலவு",
-  "owner.tripBalance": "டிரிப் மீதி",
   "owner.cashWithDriver": "டிரைவரிடம்",
   "summary.button": "இன்றைய கணக்கு",
   "summary.stop": "நிறுத்து",
@@ -209,12 +195,9 @@ export const ta: Dict = {
   "ledger.time": "நேரம்",
   "ledger.truck": "லாரி",
   "ledger.driver": "டிரைவர்",
-  "ledger.status": "நிலை",
   "ledger.play": "குரலைக் கேளுங்கள்",
   "ledger.stop": "குரலை நிறுத்து",
-  "ledger.noClip": "குரல் இல்லை",
   "ledger.allTrucks": "எல்லா லாரிகளும்",
-  "ledger.onlyTruck": "இந்த லாரி மட்டும்",
 
   "fleet.drivers": "டிரைவர்கள்",
   "fleet.trucks": "லாரிகள்",
@@ -226,7 +209,6 @@ export const ta: Dict = {
   "fleet.removeDriver": "டிரைவரை நீக்கு",
   "fleet.removeConfirm": "{name}-ஐ நீக்கவா? அவர் பதிவுகள் இருக்கும்.",
   "fleet.removed": "நீக்கப்பட்டார்",
-  "fleet.active": "செயலில்",
   "fleet.noDrivers": "இன்னும் டிரைவர்கள் இல்லை",
   "fleet.noDriversHint": "டிரைவர்களுக்கு சேரும் கோடை அனுப்புங்கள்.",
   "fleet.noTrucks": "இன்னும் லாரிகள் இல்லை",
@@ -272,7 +254,6 @@ export const ta: Dict = {
   "dlg.cancelling": "ரத்து ஆகிறது…",
   "entry.cancelFailed": "ரத்து ஆகவில்லை. மீண்டும் முயலவும்.",
   "entry.oldCancelled": "பழைய பதிவு ரத்து ஆனது",
-  "entry.oldNotCancelled": "பழைய பதிவு ரத்து ஆகவில்லை, அதை ரத்து செய்யவும்.",
   "voice.teluguFallback": "இந்த போனில் தெலுங்கு குரல் இல்லை, இந்தியில் படிக்கிறோம்.",
   "flag.none": "எல்லாம் சரி",
   "err.plateTaken": "இந்த லாரி எண் ஏற்கனவே உள்ளது.",
@@ -287,20 +268,13 @@ export const ta: Dict = {
   "dash.recent": "சமீபத்திய பதிவுகள்",
   "dash.noEntries": "இந்த டிரிப்பில் இன்னும் பதிவு இல்லை.",
   "dash.nothingToday": "இன்று செலவு இல்லை.",
-  "dash.dieselOf": "{allowed} இல் {used} L",
-  "dash.dieselHint": "இந்தப் பயணத்துக்கு அனுமதிக்கப்பட்ட டீசல் = தூரம் ÷ லாரியின் மைலேஜ். இதைவிட அதிகம் நிரப்பினால் உரிமையாளருக்கு எச்சரிக்கை செல்லும்.",
-  "dash.nearLimit": "வரம்பை நெருங்குகிறது",
-  "dash.overLimit": "வரம்பை மீறியது",
-  "dash.thisWeek": "இந்த வாரம்",
   "dash.openTrips": "நடக்கும் டிரிப்கள்",
   "dash.last7": "கடந்த 7 நாட்கள்",
   "dash.byCategory": "எதற்கு செலவு",
   "dash.activity": "சமீபத்திய செயல்பாடு",
-  "dash.chartAlt": "நாள்தோறும் செலவு: {list}",
   "dash.toCheck": "சரிபார்க்க",
   "fleet.truckName": "லாரி பெயர்",
   "fleet.truckNameHint": "விருப்பம், எ.கா. லட்சுமி",
-  "fleet.editTruck": "லாரியை மாற்று",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "வரைபடம்",
   "tab.reports": "ரிப்போர்ட்",
@@ -381,7 +355,6 @@ export const ta: Dict = {
   "ask.unknown": "செலவு, டிரைவரிடம் உள்ள பணம், லாபம், மைலேஜ், சரிபார்க்க வேண்டிய பதிவுகள், ஆவணங்கள், லாரி எங்கே என்று சொல்ல முடியும்.",
   "ask.which": "எது?",
   "ask.none": "இதற்கு செலவு எதுவும் இல்லை.",
-  "ask.most": "அதிகம்: {name}, {amount}",
   "ask.loss": "நஷ்டம்",
   "ask.mileage": "மைலேஜ்",
   "ask.noMileage": "முடிந்த எந்த ட்ரிப்பிலும் எல்லா டீசல் லிட்டரும் பதிவாகவில்லை.",

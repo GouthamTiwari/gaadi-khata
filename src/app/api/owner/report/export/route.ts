@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { errorResponse } from "@/lib/owner-data";
 import { fleetReport } from "@/lib/owner-feed";
 import { reportEntries } from "@/lib/repo-live";
@@ -15,7 +16,7 @@ export function GET(request: Request): Response {
   const days = parseDays(q.get("days"));
   const kind = q.get("kind");
   if (!days || (kind !== "ledger" && kind !== "trips")) {
-    return Response.json({ error: "invalid", message: "days: 7, 30 or 90; kind: ledger or trips" }, { status: 400 });
+    return jsonError(400, "invalid", "days: 7, 30 or 90; kind: ledger or trips");
   }
   try {
     const now = Date.now();

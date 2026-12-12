@@ -1,14 +1,11 @@
 import { requireUser, truckAccess } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { errorResponse } from "@/lib/owner-data";
 import { cancelEntry, getEntry } from "@/lib/repo";
 
 // SQLite is a native Node module.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function bad(status: number, error: string, message: string): Response {
-  return Response.json({ error, message }, { status });
-}
 
 /**
  * PATCH /api/entries/<id>  body: { "status": "cancelled" }
@@ -27,24 +24,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const me = requireUser(request);
   if (!me.ok) return me.response;
   const { id: rawId } = await params;
-  if (!/^\d{1,9}$/.test(rawId) || Number(rawId) <= 0) return bad(400, "invalid", "entry id must be a positive whole number");
+  if (!/^\d{1,9}$/.test(rawId) || Number(rawId) <= 0) return jsonError(400, "invalid", "entry id must be a positive whole number");
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return bad(400, "invalid_body", 'send JSON: { "status": "cancelled" }');
+    return jsonError(400, "invalid_body", 'send JSON: { "status": "cancelled" }');
   }
   const keys = body && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : null;
   if (!keys || keys.length !== 1 || (body as { status?: unknown }).status !== "cancelled") {
-    return bad(400, "invalid", 'only { "status": "cancelled" } is allowed');
+    return jsonError(400, "invalid", 'only { "status": "cancelled" } is allowed');
   }
 
   try {
     const existing = getEntry(Number(rawId));
-    if (!existing) return bad(404, "not_found", `entry ${rawId} not found`);
+    if (!existing) return jsonError(404, "not_found", `entry ${rawId} not found`);
     const access = truckAccess(me.value, existing.truck_id);
-    if (!access.ok) return access.response.status === 404 ? bad(404, "not_found", `entry ${rawId} not found`) : access.response;
+    if (!access.ok) return access.response.status === 404 ? jsonError(404, "not_found", `entry ${rawId} not found`) : access.response;
     const { audio_path, photo_path, ...entry } = cancelEntry(existing.id);
     return Response.json({ entry: { ...entry, has_audio: audio_path !== null, has_photo: photo_path !== null } });
   } catch (err) {

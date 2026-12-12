@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { errorResponse } from "@/lib/owner-data";
 import { closeTrip, getTrip, getTruck } from "@/lib/repo";
 import { computeSettlement } from "@/lib/settle";
@@ -8,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function badRequest(message: string) {
-  return Response.json({ error: "invalid", message }, { status: 400 });
+  return jsonError(400, "invalid", message);
 }
 
 /**
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   try {
     const trip = Number.isSafeInteger(tripId) && tripId > 0 ? getTrip(tripId) : null;
     if (trip && getTruck(trip.truck_id)?.fleet_id !== me.value.fleet.id) {
-      return Response.json({ error: "not_found", message: `trip ${tripId} not found` }, { status: 404 });
+      return jsonError(404, "not_found", `trip ${tripId} not found`);
     }
     // closeTrip checks the id and the amount (whole rupees) and throws RepoError otherwise.
     const totals = closeTrip(tripId, freightInr);

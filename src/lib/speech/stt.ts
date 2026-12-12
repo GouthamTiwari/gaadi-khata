@@ -350,12 +350,6 @@ export const VOICE_NOTICES: Record<NoticeKind, VoiceNotice> = {
   },
 };
 
-/** Shown when the words came through but the clip did not (never blocks the flow). */
-export const AUDIO_NOT_SAVED = {
-  hi: "इस फ़ोन पर आवाज़ की क्लिप सेव नहीं हुई",
-  en: "Audio clip not saved on this device",
-} as const;
-
 // ---------------------------------------------------------------------------
 // 3. One listening session
 // ---------------------------------------------------------------------------

@@ -9,8 +9,8 @@ import { Button, Chip, Icon, StatusPill, SwitchRow, TextField } from "@/componen
 import type { BhaadaAnswer } from "@/lib/ask/bhaada-answer";
 import { BHAADA_LIMITS, type BhaadaInput } from "@/lib/bhaada";
 import { useLang } from "@/lib/i18n/LangProvider";
-import { speakNatural } from "@/lib/speech/natural";
 import { useOwner } from "./OwnerContext";
+import { SpeakAgain } from "./SpeakAgain";
 
 /** Whole number from a box: digits with or without commas; null when empty or not a number. */
 function wholeOf(text: string): number | null {
@@ -100,7 +100,6 @@ export function BhaadaForm({ disabled, onCheck, onClose }: { disabled: boolean; 
 const TONE = { good: "saved", thin: "check", loss: "flag" } as const;
 
 export function BhaadaCard({ answer, disabled }: { answer: BhaadaAnswer; disabled: boolean }) {
-  const { t, lang } = useLang();
   const tone = answer.verdict === "quote" ? null : TONE[answer.verdict];
   const headTone = answer.verdict === "loss" ? "text-gk-red" : answer.verdict === "good" ? "text-gk-green" : "text-gk-text";
   return (
@@ -122,15 +121,7 @@ export function BhaadaCard({ answer, disabled }: { answer: BhaadaAnswer; disable
           )}
           <p className={`break-words text-title font-semibold tabular-nums ${headTone}`}>{answer.headline}</p>
         </div>
-        <button
-          type="button"
-          aria-label={t("ask.again")}
-          disabled={disabled}
-          onClick={() => void speakNatural(answer.speech, lang)}
-          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-gk-raised text-gk-text"
-        >
-          <Icon name="speaker" size={20} />
-        </button>
+        <SpeakAgain speech={answer.speech} disabled={disabled} />
       </div>
       <Rows rows={answer.prices} strong />
       <Rows rows={answer.rows} lastStrong />

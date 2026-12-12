@@ -20,7 +20,6 @@ export const en = {
   "common.back": "Back",
   "common.cancel": "Cancel",
   "common.close": "Close",
-  "common.done": "Done",
   "common.retry": "Try again",
   "common.loading": "Loading…",
   "common.send": "Send",
@@ -40,8 +39,6 @@ export const en = {
   "welcome.createFleetHint": "For truck owners",
   "welcome.joinFleet": "Join a fleet",
   "welcome.joinFleetHint": "For drivers, with your owner's code",
-  "welcome.haveAccount": "Already have an account?",
-  "welcome.newHere": "New here?",
 
   // One-tap demo accounts (V2_CONTRACT §3)
   "demo.title": "Look around a sample fleet",
@@ -109,7 +106,6 @@ export const en = {
   "tab.today": "Today",
   "tab.ledger": "Ledger",
   "tab.fleet": "Fleet",
-  "tab.settings": "Settings",
 
   // Driver screen
   "driver.balance": "Cash with you",
@@ -119,13 +115,10 @@ export const en = {
   "cash.onCredit": "On credit",
   "cash.youOwe": "You owe {driver}",
   "cash.youOweDriver": "You owe the driver",
-  "driver.truck": "Truck",
-  "driver.trip": "Trip",
 
   // Mic button
   "mic.label": "Microphone",
   "mic.hold": "Hold to speak",
-  "mic.release": "Let go to send",
   "mic.tapStop": "Tap to stop",
   "mic.starting": "Opening mic…",
   "mic.listening": "Listening…",
@@ -135,7 +128,6 @@ export const en = {
   // Typing fallback
   "type.instead": "Type instead",
   "type.placeholder": "Type what you spent",
-  "type.hide": "Hide typing",
 
   // What was heard
   "heard.youSaid": "You said",
@@ -181,8 +173,6 @@ export const en = {
 
   // Optional keys
   "key.notSet": "Key not set",
-  "key.aiOff": "AI key not set. Using the built-in parser.",
-  "key.voiceOff": "Voice key not set. Using the phone's voice.",
 
   // Entry card fields
   "field.amount": "Amount",
@@ -192,7 +182,6 @@ export const en = {
   "field.payment": "Paid by",
   "field.vehicle": "Vehicle",
   "field.paidTo": "Paid to",
-  "field.notSaid": "Not said",
   "unit.litre": "litre",
   "unit.tyre": "tyre",
 
@@ -218,10 +207,8 @@ export const en = {
   "pay.unknown": "Not said",
 
   // Entry status and flags
-  "status.saved": "Saved",
   "status.cancelled": "Cancelled",
   "status.check": "Check",
-  "flag.title": "Check these",
   "flag.count": "To check: {count}",
   "flag.diesel": "More diesel than this trip needs",
   "flag.toll": "Same toll twice in 10 minutes",
@@ -229,7 +216,6 @@ export const en = {
 
   // Owner: today and summary
   "owner.spentToday": "Spent today",
-  "owner.tripBalance": "Trip balance",
   "owner.cashWithDriver": "Cash with driver",
   "summary.button": "Today's account",
   "summary.stop": "Stop",
@@ -238,12 +224,9 @@ export const en = {
   "ledger.time": "Time",
   "ledger.truck": "Truck",
   "ledger.driver": "Driver",
-  "ledger.status": "Status",
   "ledger.play": "Play voice note",
   "ledger.stop": "Stop voice note",
-  "ledger.noClip": "No voice note",
   "ledger.allTrucks": "All trucks",
-  "ledger.onlyTruck": "Only this truck",
 
   // Owner: fleet
   "fleet.drivers": "Drivers",
@@ -256,7 +239,6 @@ export const en = {
   "fleet.removeDriver": "Remove driver",
   "fleet.removeConfirm": "Remove {name}? Their entries stay.",
   "fleet.removed": "Removed",
-  "fleet.active": "Active",
   "fleet.noDrivers": "No drivers yet",
   "fleet.noDriversHint": "Share the join code with your drivers.",
   "fleet.noTrucks": "No trucks yet",
@@ -304,7 +286,6 @@ export const en = {
   "dlg.cancelling": "Cancelling…",
   "entry.cancelFailed": "Couldn't cancel. Try again.",
   "entry.oldCancelled": "Old entry cancelled",
-  "entry.oldNotCancelled": "Old entry not cancelled. Please cancel it.",
   "voice.teluguFallback": "No Telugu voice on this phone. Reading in Hindi.",
   "flag.none": "All good",
   "err.plateTaken": "This truck number is already added.",
@@ -319,20 +300,13 @@ export const en = {
   "dash.recent": "Recent entries",
   "dash.noEntries": "No entries on this trip yet.",
   "dash.nothingToday": "Nothing spent today.",
-  "dash.dieselOf": "{used} L used of {allowed} L allowed",
-  "dash.dieselHint": "Allowed for this trip = distance ÷ the truck's mileage. Filling more than this flags it for the owner.",
-  "dash.nearLimit": "Near limit",
-  "dash.overLimit": "Over limit",
-  "dash.thisWeek": "This week",
   "dash.openTrips": "Open trips",
   "dash.last7": "Last 7 days",
   "dash.byCategory": "Spend by category",
   "dash.activity": "Recent activity",
-  "dash.chartAlt": "Spend per day: {list}",
   "dash.toCheck": "To check",
   "fleet.truckName": "Truck name",
   "fleet.truckNameHint": "Optional, like Lakshmi",
-  "fleet.editTruck": "Edit truck",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "Map",
   "tab.reports": "Reports",
@@ -413,7 +387,6 @@ export const en = {
   "ask.unknown": "I can answer about spends, cash with drivers, earning, mileage, entries to check, papers and where a truck is.",
   "ask.which": "Which one?",
   "ask.none": "No spends for this.",
-  "ask.most": "Most: {name}, {amount}",
   "ask.loss": "Loss",
   "ask.mileage": "Mileage",
   "ask.noMileage": "No finished trip has all its diesel litres recorded.",

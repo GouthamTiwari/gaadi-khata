@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/guard";
 import { checkClip, MAX_AUDIO_BYTES, removeClip, saveClip } from "@/lib/audio-store";
 import { validateExtraction } from "@/lib/ai/validate";
+import { jsonError } from "@/lib/auth/http";
 import { isLatLng } from "@/lib/geo";
 import { formatInr } from "@/lib/money";
 import { errorResponse, withUrls } from "@/lib/owner-data";
@@ -25,10 +26,6 @@ function position(form: FormData): { lat: number; lng: number } | null {
     return typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   });
   return isLatLng(lat, lng) ? { lat, lng } : null;
-}
-
-function bad(status: number, error: string, message: string): Response {
-  return Response.json({ error, message }, { status });
 }
 
 function idField(form: FormData, name: string): number | null {
@@ -64,52 +61,52 @@ export async function POST(request: Request): Promise<Response> {
 
   const length = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
-    return bad(413, "too_large", `request is over ${MAX_BODY_BYTES} bytes`);
+    return jsonError(413, "too_large", `request is over ${MAX_BODY_BYTES} bytes`);
   }
 
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return bad(400, "invalid_body", "send multipart/form-data with entries, transcript, truckId and tripId");
+    return jsonError(400, "invalid_body", "send multipart/form-data with entries, transcript, truckId and tripId");
   }
 
   const truckId = idField(form, "truckId");
   const tripId = idField(form, "tripId");
-  if (!truckId || !tripId) return bad(400, "invalid", "truckId and tripId must be positive whole numbers");
+  if (!truckId || !tripId) return jsonError(400, "invalid", "truckId and tripId must be positive whole numbers");
 
   const transcript = form.get("transcript");
   if (typeof transcript !== "string" || transcript.length > MAX_TRANSCRIPT_CHARS) {
-    return bad(400, "invalid", `transcript must be text of at most ${MAX_TRANSCRIPT_CHARS} characters`);
+    return jsonError(400, "invalid", `transcript must be text of at most ${MAX_TRANSCRIPT_CHARS} characters`);
   }
 
   const rawEntries = form.get("entries");
-  if (typeof rawEntries !== "string") return bad(400, "no_entries", "entries (a JSON array) is required");
+  if (typeof rawEntries !== "string") return jsonError(400, "no_entries", "entries (a JSON array) is required");
   let entries: unknown;
   try {
     entries = JSON.parse(rawEntries);
   } catch {
-    return bad(400, "invalid", "entries must be valid JSON");
+    return jsonError(400, "invalid", "entries must be valid JSON");
   }
   if (!Array.isArray(entries) || entries.length === 0) {
-    return bad(400, "no_entries", "at least one entry is required");
+    return jsonError(400, "no_entries", "at least one entry is required");
   }
-  if (entries.length > MAX_ENTRIES) return bad(400, "invalid", `at most ${MAX_ENTRIES} entries per save`);
+  if (entries.length > MAX_ENTRIES) return jsonError(400, "invalid", `at most ${MAX_ENTRIES} entries per save`);
   // Same schema the parser and the AI path are held to, plus whole rupees.
   const checked = validateExtraction({ entries, needs_clarification: false, clarification_reason: null });
-  if (!checked.ok) return bad(400, "invalid", `entries do not match the schema: ${checked.error}`);
+  if (!checked.ok) return jsonError(400, "invalid", `entries do not match the schema: ${checked.error}`);
 
   const audio = form.get("audio");
-  if (audio !== null && typeof audio === "string") return bad(400, "invalid", "audio must be a file");
+  if (audio !== null && typeof audio === "string") return jsonError(400, "invalid", "audio must be a file");
   let clipExt: string | null = null;
   if (audio) {
     const clip = checkClip(audio);
-    if (!clip.ok) return bad(clip.status, clip.error, clip.message);
+    if (!clip.ok) return jsonError(clip.status, clip.error, clip.message);
     clipExt = clip.ext;
   }
   const photoFile = form.get("photo");
   const photo = photoFile === null ? null : await readPhoto(photoFile);
-  if (photo && !photo.ok) return bad(photo.status, photo.error, photo.message);
+  if (photo && !photo.ok) return jsonError(photo.status, photo.error, photo.message);
 
   try {
     // Read the clip first: from here to the insert nothing awaits, so the
@@ -117,12 +114,12 @@ export async function POST(request: Request): Promise<Response> {
     const clipBytes = audio && clipExt ? new Uint8Array(await audio.arrayBuffer()) : null;
 
     const mine = assignedTruck(me.value.user.id);
-    if (!mine) return bad(409, "no_truck", "No truck is assigned to you. Ask your owner");
-    if (mine.id !== truckId) return bad(403, "not_your_truck", "You can only record for your own truck");
+    if (!mine) return jsonError(409, "no_truck", "No truck is assigned to you. Ask your owner");
+    if (mine.id !== truckId) return jsonError(403, "not_your_truck", "You can only record for your own truck");
     const trip = getTrip(tripId);
-    if (!trip) return bad(404, "not_found", `trip ${tripId} not found`);
-    if (trip.truck_id !== truckId) return bad(400, "invalid", "trip does not belong to this truck");
-    if (trip.status !== "open") return bad(409, "trip_closed", "this trip is closed; no new entries");
+    if (!trip) return jsonError(404, "not_found", `trip ${tripId} not found`);
+    if (trip.truck_id !== truckId) return jsonError(400, "invalid", "trip does not belong to this truck");
+    if (trip.status !== "open") return jsonError(409, "trip_closed", "this trip is closed; no new entries");
 
     let audioPath: string | null = null;
     if (clipBytes && clipExt) audioPath = saveClip(clipBytes, clipExt);

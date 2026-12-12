@@ -9,7 +9,6 @@ export const te: Dict = {
   "common.back": "వెనక్కి",
   "common.cancel": "వద్దు",
   "common.close": "మూసేయండి",
-  "common.done": "అయిపోయింది",
   "common.retry": "మళ్ళీ ప్రయత్నించండి",
   "common.loading": "లోడ్ అవుతోంది…",
   "common.send": "పంపండి",
@@ -27,8 +26,6 @@ export const te: Dict = {
   "welcome.createFleetHint": "లారీ ఓనర్ల కోసం",
   "welcome.joinFleet": "ఫ్లీట్‌లో చేరండి",
   "welcome.joinFleetHint": "డ్రైవర్ల కోసం, ఓనర్ ఇచ్చిన కోడ్‌తో",
-  "welcome.haveAccount": "ఇప్పటికే అకౌంట్ ఉందా?",
-  "welcome.newHere": "మొదటిసారా?",
 
   "demo.title": "నమూనా ఫ్లీట్ చూడండి",
   "demo.hint": "కల్పిత లారీలు, ట్రిప్పులు. సైన్-అప్ అక్కర్లేదు.",
@@ -89,7 +86,6 @@ export const te: Dict = {
   "tab.today": "ఈరోజు",
   "tab.ledger": "లెక్క",
   "tab.fleet": "ఫ్లీట్",
-  "tab.settings": "సెట్టింగ్స్",
 
   "driver.balance": "మీ దగ్గర మిగిలింది",
 
@@ -104,12 +100,9 @@ export const te: Dict = {
   "cash.youOwe": "{driver}కి ఇవ్వాలి",
 
   "cash.youOweDriver": "డ్రైవర్‌కి ఇవ్వాలి",
-  "driver.truck": "లారీ",
-  "driver.trip": "ట్రిప్",
 
   "mic.label": "మైక్",
   "mic.hold": "నొక్కి పట్టి మాట్లాడండి",
-  "mic.release": "వదలండి, పంపిస్తాం",
   "mic.tapStop": "ఆపడానికి నొక్కండి",
   "mic.starting": "మైక్ ఆన్ అవుతోంది…",
   "mic.listening": "వింటున్నాం…",
@@ -118,7 +111,6 @@ export const te: Dict = {
 
   "type.instead": "టైప్ చేసి పంపండి",
   "type.placeholder": "ఏం ఖర్చు అయిందో రాయండి",
-  "type.hide": "టైపింగ్ మూసేయండి",
 
   "heard.youSaid": "మీరు చెప్పింది",
   "heard.appAsks": "యాప్ అడుగుతోంది",
@@ -158,8 +150,6 @@ export const te: Dict = {
   "voice.playFailed": "వాయిస్ ప్లే కాలేదు. రాసింది చదవండి.",
 
   "key.notSet": "కీ సెట్ చేయలేదు",
-  "key.aiOff": "AI కీ సెట్ చేయలేదు. యాప్ సొంత పార్సర్ వాడుతున్నాం.",
-  "key.voiceOff": "వాయిస్ కీ సెట్ చేయలేదు. ఫోన్ గొంతు వాడుతున్నాం.",
 
   "field.amount": "డబ్బు",
   "field.category": "దేనికి",
@@ -168,7 +158,6 @@ export const te: Dict = {
   "field.payment": "ఎలా ఇచ్చారు",
   "field.vehicle": "బండి",
   "field.paidTo": "ఎవరికి ఇచ్చారు",
-  "field.notSaid": "చెప్పలేదు",
   "unit.litre": "లీటర్",
   "unit.tyre": "టైర్",
 
@@ -191,17 +180,14 @@ export const te: Dict = {
   "pay.credit": "అప్పు",
   "pay.unknown": "చెప్పలేదు",
 
-  "status.saved": "సేవ్",
   "status.cancelled": "రద్దు",
   "status.check": "చూడండి",
-  "flag.title": "ఇవి చూడండి",
   "flag.count": "చూడాల్సినవి: {count}",
   "flag.diesel": "ట్రిప్‌కి కావాల్సినదానికంటే ఎక్కువ డీజిల్",
   "flag.toll": "10 నిమిషాల్లో అదే టోల్ రెండుసార్లు",
   "flag.bigSpend": "₹20,000 కంటే ఎక్కువ ఖర్చు",
 
   "owner.spentToday": "ఈరోజు ఖర్చు",
-  "owner.tripBalance": "ట్రిప్‌లో మిగిలింది",
   "owner.cashWithDriver": "డ్రైవర్ దగ్గర",
   "summary.button": "ఈరోజు లెక్క",
   "summary.stop": "ఆపండి",
@@ -209,12 +195,9 @@ export const te: Dict = {
   "ledger.time": "సమయం",
   "ledger.truck": "లారీ",
   "ledger.driver": "డ్రైవర్",
-  "ledger.status": "స్థితి",
   "ledger.play": "వాయిస్ వినండి",
   "ledger.stop": "వాయిస్ ఆపండి",
-  "ledger.noClip": "వాయిస్ లేదు",
   "ledger.allTrucks": "అన్ని లారీలు",
-  "ledger.onlyTruck": "ఈ లారీ మాత్రమే",
 
   "fleet.drivers": "డ్రైవర్లు",
   "fleet.trucks": "లారీలు",
@@ -226,7 +209,6 @@ export const te: Dict = {
   "fleet.removeDriver": "డ్రైవర్‌ని తీసేయండి",
   "fleet.removeConfirm": "{name}‌ని తీసేయాలా? వారి ఎంట్రీలు ఉంటాయి.",
   "fleet.removed": "తీసేశారు",
-  "fleet.active": "యాక్టివ్",
   "fleet.noDrivers": "ఇంకా డ్రైవర్లు లేరు",
   "fleet.noDriversHint": "డ్రైవర్లకు చేరే కోడ్ పంపండి.",
   "fleet.noTrucks": "ఇంకా లారీలు లేవు",
@@ -272,7 +254,6 @@ export const te: Dict = {
   "dlg.cancelling": "రద్దు అవుతోంది…",
   "entry.cancelFailed": "రద్దు కాలేదు. మళ్ళీ ప్రయత్నించండి.",
   "entry.oldCancelled": "పాత ఎంట్రీ రద్దు అయింది",
-  "entry.oldNotCancelled": "పాత ఎంట్రీ రద్దు కాలేదు, దాన్ని రద్దు చేయండి.",
   "voice.teluguFallback": "ఈ ఫోన్‌లో తెలుగు గొంతు లేదు, హిందీలో చదువుతున్నాం.",
   "flag.none": "అంతా బాగుంది",
   "err.plateTaken": "ఈ లారీ నంబర్ ఇప్పటికే ఉంది.",
@@ -287,20 +268,13 @@ export const te: Dict = {
   "dash.recent": "ఇటీవలి ఎంట్రీలు",
   "dash.noEntries": "ఈ ట్రిప్‌లో ఇంకా ఎంట్రీలు లేవు.",
   "dash.nothingToday": "ఈరోజు ఖర్చు లేదు.",
-  "dash.dieselOf": "{allowed} లో {used} L",
-  "dash.dieselHint": "ఈ ట్రిప్‌కు అనుమతించిన డీజిల్ = దూరం ÷ ట్రక్ మైలేజ్. ఇంతకంటే ఎక్కువ నింపితే యజమానికి ఫ్లాగ్ వెళ్తుంది.",
-  "dash.nearLimit": "పరిమితికి దగ్గర",
-  "dash.overLimit": "పరిమితి దాటింది",
-  "dash.thisWeek": "ఈ వారం",
   "dash.openTrips": "నడుస్తున్న ట్రిప్‌లు",
   "dash.last7": "గత 7 రోజులు",
   "dash.byCategory": "దేనికి ఖర్చు",
   "dash.activity": "ఇటీవలి పనులు",
-  "dash.chartAlt": "రోజువారీ ఖర్చు: {list}",
   "dash.toCheck": "చూడాలి",
   "fleet.truckName": "లారీ పేరు",
   "fleet.truckNameHint": "ఇష్టమైతే, ఉదా. లక్ష్మి",
-  "fleet.editTruck": "లారీ మార్చండి",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "మ్యాప్",
   "tab.reports": "రిపోర్ట్",
@@ -381,7 +355,6 @@ export const te: Dict = {
   "ask.unknown": "ఖర్చులు, డ్రైవర్ దగ్గర ఉన్న క్యాష్, లాభం, మైలేజ్, చెక్ చేయాల్సిన ఎంట్రీలు, కాగితాలు, లారీ ఎక్కడ ఉందో నేను చెప్పగలను.",
   "ask.which": "ఏది?",
   "ask.none": "దీనికి ఖర్చు ఏమీ లేదు.",
-  "ask.most": "ఎక్కువ: {name}, {amount}",
   "ask.loss": "నష్టం",
   "ask.mileage": "మైలేజ్",
   "ask.noMileage": "పూర్తయిన ఏ ట్రిప్‌లోనూ డీజిల్ లీటర్లు అన్నీ నమోదు కాలేదు.",

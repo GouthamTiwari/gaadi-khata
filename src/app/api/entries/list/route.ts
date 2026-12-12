@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { errorResponse, intParam, ownerEntries } from "@/lib/owner-data";
 import { assignedTruck, openTripOf } from "@/lib/repo";
 
@@ -29,7 +30,7 @@ export function GET(request: Request) {
     if (user.role === "driver") {
       const truck = assignedTruck(user.id);
       if (truckId !== undefined && truckId !== truck?.id) {
-        return Response.json({ error: "not_your_truck", message: "This truck is not assigned to you" }, { status: 403 });
+        return jsonError(403, "not_your_truck", "This truck is not assigned to you");
       }
       const trip = truck ? openTripOf(truck.id) : null;
       const entries = truck && trip ? ownerEntries({ fleetId: fleet.id, truckId: truck.id, tripId: trip.id, since, limit }) : [];

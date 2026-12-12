@@ -9,7 +9,6 @@ export const ur: Dict = {
   "common.back": "واپس",
   "common.cancel": "رہنے دیں",
   "common.close": "بند کریں",
-  "common.done": "ہو گیا",
   "common.retry": "پھر کوشش کریں",
   "common.loading": "لوڈ ہو رہا ہے…",
   "common.send": "بھیجیں",
@@ -27,8 +26,6 @@ export const ur: Dict = {
   "welcome.createFleetHint": "ٹرک مالکوں کے لیے",
   "welcome.joinFleet": "فلیٹ سے جڑیں",
   "welcome.joinFleetHint": "ڈرائیوروں کے لیے، مالک کے کوڈ سے",
-  "welcome.haveAccount": "پہلے سے کھاتہ ہے؟",
-  "welcome.newHere": "پہلی بار آئے ہیں؟",
 
   "demo.title": "نمونہ فلیٹ دیکھیں",
   "demo.hint": "فرضی ٹرک اور ٹرپ۔ سائن اپ نہیں چاہیے۔",
@@ -89,7 +86,6 @@ export const ur: Dict = {
   "tab.today": "آج",
   "tab.ledger": "حساب",
   "tab.fleet": "فلیٹ",
-  "tab.settings": "سیٹنگ",
 
   "driver.balance": "آپ کے پاس باقی",
 
@@ -104,12 +100,9 @@ export const ur: Dict = {
   "cash.youOwe": "{driver} کو دینے ہیں",
 
   "cash.youOweDriver": "ڈرائیور کو دینے ہیں",
-  "driver.truck": "ٹرک",
-  "driver.trip": "ٹرپ",
 
   "mic.label": "مائک",
   "mic.hold": "دبا کر بولیے",
-  "mic.release": "چھوڑیے، بھیج دیں گے",
   "mic.tapStop": "روکنے کے لیے دبائیے",
   "mic.starting": "مائک کھل رہا ہے…",
   "mic.listening": "سن رہے ہیں…",
@@ -118,7 +111,6 @@ export const ur: Dict = {
 
   "type.instead": "لکھ کر بھیجیں",
   "type.placeholder": "کیا خرچ ہوا، لکھیے",
-  "type.hide": "لکھنا بند کریں",
 
   "heard.youSaid": "آپ نے کہا",
   "heard.appAsks": "ایپ پوچھ رہی ہے",
@@ -158,8 +150,6 @@ export const ur: Dict = {
   "voice.playFailed": "آواز نہیں چلی۔ لکھا ہوا پڑھیے۔",
 
   "key.notSet": "کی سیٹ نہیں ہے",
-  "key.aiOff": "AI کی سیٹ نہیں ہے۔ ایپ کا اپنا پارسر چل رہا ہے۔",
-  "key.voiceOff": "وائس کی سیٹ نہیں ہے۔ فون کی آواز چل رہی ہے۔",
 
   "field.amount": "رقم",
   "field.category": "کس چیز پر",
@@ -168,7 +158,6 @@ export const ur: Dict = {
   "field.payment": "کیسے دیا",
   "field.vehicle": "گاڑی",
   "field.paidTo": "کس کو دیا",
-  "field.notSaid": "نہیں بتایا",
   "unit.litre": "لیٹر",
   "unit.tyre": "ٹائر",
 
@@ -191,17 +180,14 @@ export const ur: Dict = {
   "pay.credit": "ادھار",
   "pay.unknown": "نہیں بتایا",
 
-  "status.saved": "محفوظ",
   "status.cancelled": "منسوخ",
   "status.check": "جانچیں",
-  "flag.title": "انہیں جانچیں",
   "flag.count": "جانچنا ہے: {count}",
   "flag.diesel": "ٹرپ کی ضرورت سے زیادہ ڈیزل",
   "flag.toll": "10 منٹ میں ایک ہی ٹول دو بار",
   "flag.bigSpend": "₹20,000 سے بڑا خرچ",
 
   "owner.spentToday": "آج کا خرچ",
-  "owner.tripBalance": "ٹرپ میں باقی",
   "owner.cashWithDriver": "ڈرائیور کے پاس",
   "summary.button": "آج کا حساب",
   "summary.stop": "روکیں",
@@ -209,12 +195,9 @@ export const ur: Dict = {
   "ledger.time": "وقت",
   "ledger.truck": "ٹرک",
   "ledger.driver": "ڈرائیور",
-  "ledger.status": "حالت",
   "ledger.play": "آواز سنیں",
   "ledger.stop": "آواز روکیں",
-  "ledger.noClip": "آواز نہیں ہے",
   "ledger.allTrucks": "سب ٹرک",
-  "ledger.onlyTruck": "صرف یہ ٹرک",
 
   "fleet.drivers": "ڈرائیور",
   "fleet.trucks": "ٹرک",
@@ -226,7 +209,6 @@ export const ur: Dict = {
   "fleet.removeDriver": "ڈرائیور ہٹائیں",
   "fleet.removeConfirm": "{name} کو ہٹائیں؟ ان کے اندراج رہیں گے۔",
   "fleet.removed": "ہٹا دیا",
-  "fleet.active": "چالو",
   "fleet.noDrivers": "ابھی کوئی ڈرائیور نہیں",
   "fleet.noDriversHint": "ڈرائیوروں کو جڑنے کا کوڈ بھیجیے۔",
   "fleet.noTrucks": "ابھی کوئی ٹرک نہیں",
@@ -272,7 +254,6 @@ export const ur: Dict = {
   "dlg.cancelling": "منسوخ ہو رہا ہے…",
   "entry.cancelFailed": "منسوخ نہیں ہوا۔ پھر کوشش کریں۔",
   "entry.oldCancelled": "پرانا اندراج منسوخ ہوا",
-  "entry.oldNotCancelled": "پرانا اندراج منسوخ نہیں ہوا، اسے منسوخ کریں۔",
   "voice.teluguFallback": "اس فون میں تیلگو آواز نہیں، ہندی میں پڑھ رہے ہیں۔",
   "flag.none": "سب ٹھیک",
   "err.plateTaken": "یہ ٹرک نمبر پہلے سے شامل ہے۔",
@@ -287,20 +268,13 @@ export const ur: Dict = {
   "dash.recent": "حالیہ اندراج",
   "dash.noEntries": "اس ٹرپ میں ابھی کوئی اندراج نہیں۔",
   "dash.nothingToday": "آج کوئی خرچ نہیں۔",
-  "dash.dieselOf": "{allowed} میں سے {used} L",
-  "dash.dieselHint": "اس ٹرپ کے لیے طے شدہ ڈیزل = فاصلہ ÷ ٹرک کا مائلیج۔ اس سے زیادہ بھرنے پر مالک کو فلیگ جاتا ہے۔",
-  "dash.nearLimit": "حد کے قریب",
-  "dash.overLimit": "حد سے زیادہ",
-  "dash.thisWeek": "اس ہفتے",
   "dash.openTrips": "جاری ٹرپ",
   "dash.last7": "پچھلے 7 دن",
   "dash.byCategory": "کس پر خرچ",
   "dash.activity": "حالیہ سرگرمی",
-  "dash.chartAlt": "روزانہ خرچ: {list}",
   "dash.toCheck": "جانچیں",
   "fleet.truckName": "ٹرک کا نام",
   "fleet.truckNameHint": "چاہیں تو، جیسے لکشمی",
-  "fleet.editTruck": "ٹرک بدلیں",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "نقشہ",
   "tab.reports": "رپورٹ",
@@ -381,7 +355,6 @@ export const ur: Dict = {
   "ask.unknown": "میں خرچ، ڈرائیور کے پاس نقد، کمائی، مائلیج، چیک کرنے والی انٹری، کاغذات اور ٹرک کہاں ہے، یہ بتا سکتا ہوں۔",
   "ask.which": "کون سا؟",
   "ask.none": "اس میں کوئی خرچ نہیں۔",
-  "ask.most": "سب سے زیادہ: {name}، {amount}",
   "ask.loss": "نقصان",
   "ask.mileage": "مائلیج",
   "ask.noMileage": "کسی مکمل ٹرپ میں سارے ڈیزل کے لیٹر نہیں لکھے ہیں۔",

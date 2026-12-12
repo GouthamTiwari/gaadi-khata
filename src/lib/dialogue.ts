@@ -95,8 +95,6 @@ export type Ask =
    */
   | { kind: "edit_saved"; entry: SavedEntry; fixed: ParsedEntry; transcript: string; audio: Blob | null; orNew?: Draft };
 
-export type AskKind = Ask["kind"];
-
 /** A tappable answer under a question (ChoiceChips). `id` comes back in a `chip` event. */
 export interface Chip {
   id: string;

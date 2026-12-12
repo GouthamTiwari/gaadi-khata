@@ -1,4 +1,5 @@
 import { requireUser, truckAccess } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { formatInr } from "@/lib/money";
 import { errorResponse } from "@/lib/owner-data";
 import { getDriverView } from "@/lib/repo";
@@ -18,13 +19,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ truc
   if (!me.ok) return me.response;
   const { truckId: raw } = await params;
   if (!/^\d{1,9}$/.test(raw) || Number(raw) <= 0) {
-    return Response.json({ error: "invalid", message: "truckId must be a positive whole number" }, { status: 400 });
+    return jsonError(400, "invalid", "truckId must be a positive whole number");
   }
   try {
     const access = truckAccess(me.value, Number(raw));
     if (!access.ok) return access.response;
     const view = getDriverView(Number(raw));
-    if (!view) return Response.json({ error: "not_found", message: `truck ${raw} not found` }, { status: 404 });
+    if (!view) return jsonError(404, "not_found", `truck ${raw} not found`);
     const { truck, driver, trip, balanceInr } = view;
     return Response.json({
       truck: { id: truck.id, plate: truck.plate, name: truck.name ?? null },

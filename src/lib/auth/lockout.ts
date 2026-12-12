@@ -25,10 +25,6 @@ export const ADDRESS_POLICY: GuardPolicy = { every: 20, locks: [15 * MINUTE, HOU
 /** A count with no wrong try for this long is forgotten. */
 const FORGET_MS = 24 * HOUR;
 
-/** Kept for the tests and texts that name the first lock. */
-export const MAX_WRONG_PINS = USER_POLICY.every;
-export const LOCK_MS = USER_POLICY.locks[0];
-
 interface Row {
   wrong: number;
   locked_until: number;

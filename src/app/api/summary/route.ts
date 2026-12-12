@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { errorResponse, ownerEntries } from "@/lib/owner-data";
 import { istDayStart, listFleetTrucks } from "@/lib/repo";
 import { buildSummary, parseSummaryLang } from "@/lib/summary";
@@ -21,7 +22,7 @@ export function GET(request: Request) {
   const fleetId = me.value.fleet.id;
   const lang = parseSummaryLang(new URL(request.url).searchParams.get("lang"));
   if (lang === null) {
-    return Response.json({ error: "invalid", message: "lang must be hi or te" }, { status: 400 });
+    return jsonError(400, "invalid", "lang must be hi or te");
   }
   try {
     const now = Date.now();

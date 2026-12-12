@@ -9,7 +9,6 @@ export const kn: Dict = {
   "common.back": "ಹಿಂದೆ",
   "common.cancel": "ಬೇಡ",
   "common.close": "ಮುಚ್ಚಿ",
-  "common.done": "ಆಯಿತು",
   "common.retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
   "common.loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
   "common.send": "ಕಳುಹಿಸಿ",
@@ -27,8 +26,6 @@ export const kn: Dict = {
   "welcome.createFleetHint": "ಲಾರಿ ಮಾಲೀಕರಿಗೆ",
   "welcome.joinFleet": "ಫ್ಲೀಟ್‌ಗೆ ಸೇರಿ",
   "welcome.joinFleetHint": "ಡ್ರೈವರ್‌ಗಳಿಗೆ, ಮಾಲೀಕರ ಕೋಡ್‌ನಿಂದ",
-  "welcome.haveAccount": "ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ?",
-  "welcome.newHere": "ಮೊದಲ ಸಲವೇ?",
 
   "demo.title": "ಮಾದರಿ ಫ್ಲೀಟ್ ನೋಡಿ",
   "demo.hint": "ಕಾಲ್ಪನಿಕ ಲಾರಿಗಳು, ಟ್ರಿಪ್‌ಗಳು. ಸೈನ್-ಅಪ್ ಬೇಡ.",
@@ -89,7 +86,6 @@ export const kn: Dict = {
   "tab.today": "ಇವತ್ತು",
   "tab.ledger": "ಲೆಕ್ಕ",
   "tab.fleet": "ಫ್ಲೀಟ್",
-  "tab.settings": "ಸೆಟ್ಟಿಂಗ್ಸ್",
 
   "driver.balance": "ನಿಮ್ಮ ಹತ್ತಿರ ಉಳಿದಿದ್ದು",
 
@@ -104,12 +100,9 @@ export const kn: Dict = {
   "cash.youOwe": "{driver} ಅವರಿಗೆ ಕೊಡಬೇಕು",
 
   "cash.youOweDriver": "ಡ್ರೈವರ್‌ಗೆ ಕೊಡಬೇಕು",
-  "driver.truck": "ಲಾರಿ",
-  "driver.trip": "ಟ್ರಿಪ್",
 
   "mic.label": "ಮೈಕ್",
   "mic.hold": "ಒತ್ತಿ ಹಿಡಿದು ಮಾತಾಡಿ",
-  "mic.release": "ಬಿಡಿ, ಕಳುಹಿಸುತ್ತೇವೆ",
   "mic.tapStop": "ನಿಲ್ಲಿಸಲು ಒತ್ತಿ",
   "mic.starting": "ಮೈಕ್ ಆನ್ ಆಗುತ್ತಿದೆ…",
   "mic.listening": "ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಿದ್ದೇವೆ…",
@@ -118,7 +111,6 @@ export const kn: Dict = {
 
   "type.instead": "ಟೈಪ್ ಮಾಡಿ ಕಳುಹಿಸಿ",
   "type.placeholder": "ಏನು ಖರ್ಚಾಯಿತು ಬರೆಯಿರಿ",
-  "type.hide": "ಟೈಪಿಂಗ್ ಮುಚ್ಚಿ",
 
   "heard.youSaid": "ನೀವು ಹೇಳಿದ್ದು",
   "heard.appAsks": "ಆ್ಯಪ್ ಕೇಳುತ್ತಿದೆ",
@@ -158,8 +150,6 @@ export const kn: Dict = {
   "voice.playFailed": "ಧ್ವನಿ ಪ್ಲೇ ಆಗಲಿಲ್ಲ. ಬರೆದಿದ್ದನ್ನು ಓದಿ.",
 
   "key.notSet": "ಕೀ ಸೆಟ್ ಆಗಿಲ್ಲ",
-  "key.aiOff": "AI ಕೀ ಸೆಟ್ ಆಗಿಲ್ಲ. ಆ್ಯಪ್‌ನ ಸ್ವಂತ ಪಾರ್ಸರ್ ಬಳಸುತ್ತಿದ್ದೇವೆ.",
-  "key.voiceOff": "ವಾಯ್ಸ್ ಕೀ ಸೆಟ್ ಆಗಿಲ್ಲ. ಫೋನ್ ಧ್ವನಿ ಬಳಸುತ್ತಿದ್ದೇವೆ.",
 
   "field.amount": "ಹಣ",
   "field.category": "ಯಾವುದಕ್ಕೆ",
@@ -168,7 +158,6 @@ export const kn: Dict = {
   "field.payment": "ಹೇಗೆ ಕೊಟ್ಟಿರಿ",
   "field.vehicle": "ಗಾಡಿ",
   "field.paidTo": "ಯಾರಿಗೆ ಕೊಟ್ಟಿರಿ",
-  "field.notSaid": "ಹೇಳಿಲ್ಲ",
   "unit.litre": "ಲೀಟರ್",
   "unit.tyre": "ಟೈರ್",
 
@@ -191,17 +180,14 @@ export const kn: Dict = {
   "pay.credit": "ಸಾಲ",
   "pay.unknown": "ಹೇಳಿಲ್ಲ",
 
-  "status.saved": "ಸೇವ್",
   "status.cancelled": "ರದ್ದು",
   "status.check": "ಪರಿಶೀಲಿಸಿ",
-  "flag.title": "ಇವನ್ನು ಪರಿಶೀಲಿಸಿ",
   "flag.count": "ಪರಿಶೀಲಿಸಬೇಕು: {count}",
   "flag.diesel": "ಟ್ರಿಪ್‌ಗೆ ಬೇಕಾದದ್ದಕ್ಕಿಂತ ಹೆಚ್ಚು ಡೀಸೆಲ್",
   "flag.toll": "10 ನಿಮಿಷದಲ್ಲಿ ಅದೇ ಟೋಲ್ ಎರಡು ಸಲ",
   "flag.bigSpend": "₹20,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಖರ್ಚು",
 
   "owner.spentToday": "ಇವತ್ತಿನ ಖರ್ಚು",
-  "owner.tripBalance": "ಟ್ರಿಪ್ ಬಾಕಿ",
   "owner.cashWithDriver": "ಡ್ರೈವರ್ ಹತ್ತಿರ",
   "summary.button": "ಇವತ್ತಿನ ಲೆಕ್ಕ",
   "summary.stop": "ನಿಲ್ಲಿಸಿ",
@@ -209,12 +195,9 @@ export const kn: Dict = {
   "ledger.time": "ಸಮಯ",
   "ledger.truck": "ಲಾರಿ",
   "ledger.driver": "ಡ್ರೈವರ್",
-  "ledger.status": "ಸ್ಥಿತಿ",
   "ledger.play": "ಧ್ವನಿ ಕೇಳಿ",
   "ledger.stop": "ಧ್ವನಿ ನಿಲ್ಲಿಸಿ",
-  "ledger.noClip": "ಧ್ವನಿ ಇಲ್ಲ",
   "ledger.allTrucks": "ಎಲ್ಲಾ ಲಾರಿಗಳು",
-  "ledger.onlyTruck": "ಈ ಲಾರಿ ಮಾತ್ರ",
 
   "fleet.drivers": "ಡ್ರೈವರ್‌ಗಳು",
   "fleet.trucks": "ಲಾರಿಗಳು",
@@ -226,7 +209,6 @@ export const kn: Dict = {
   "fleet.removeDriver": "ಡ್ರೈವರ್ ತೆಗೆಯಿರಿ",
   "fleet.removeConfirm": "{name} ಅವರನ್ನು ತೆಗೆಯಬೇಕೇ? ಅವರ ಎಂಟ್ರಿಗಳು ಉಳಿಯುತ್ತವೆ.",
   "fleet.removed": "ತೆಗೆಯಲಾಗಿದೆ",
-  "fleet.active": "ಚಾಲ್ತಿಯಲ್ಲಿ",
   "fleet.noDrivers": "ಇನ್ನೂ ಡ್ರೈವರ್‌ಗಳಿಲ್ಲ",
   "fleet.noDriversHint": "ಡ್ರೈವರ್‌ಗಳಿಗೆ ಸೇರುವ ಕೋಡ್ ಕಳುಹಿಸಿ.",
   "fleet.noTrucks": "ಇನ್ನೂ ಲಾರಿಗಳಿಲ್ಲ",
@@ -272,7 +254,6 @@ export const kn: Dict = {
   "dlg.cancelling": "ರದ್ದಾಗುತ್ತಿದೆ…",
   "entry.cancelFailed": "ರದ್ದಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "entry.oldCancelled": "ಹಳೆಯ ಎಂಟ್ರಿ ರದ್ದಾಯಿತು",
-  "entry.oldNotCancelled": "ಹಳೆಯ ಎಂಟ್ರಿ ರದ್ದಾಗಲಿಲ್ಲ, ಅದನ್ನು ರದ್ದು ಮಾಡಿ.",
   "voice.teluguFallback": "ಈ ಫೋನ್‌ನಲ್ಲಿ ತೆಲುಗು ಧ್ವನಿ ಇಲ್ಲ, ಹಿಂದಿಯಲ್ಲಿ ಓದುತ್ತಿದ್ದೇವೆ.",
   "flag.none": "ಎಲ್ಲಾ ಸರಿ",
   "err.plateTaken": "ಈ ಲಾರಿ ನಂಬರ್ ಈಗಾಗಲೇ ಇದೆ.",
@@ -287,20 +268,13 @@ export const kn: Dict = {
   "dash.recent": "ಇತ್ತೀಚಿನ ನಮೂದುಗಳು",
   "dash.noEntries": "ಈ ಟ್ರಿಪ್‌ನಲ್ಲಿ ಇನ್ನೂ ನಮೂದು ಇಲ್ಲ.",
   "dash.nothingToday": "ಇಂದು ಖರ್ಚು ಇಲ್ಲ.",
-  "dash.dieselOf": "{allowed} ರಲ್ಲಿ {used} L",
-  "dash.dieselHint": "ಈ ಟ್ರಿಪ್‌ಗೆ ಅನುಮತಿಸಿದ ಡೀಸೆಲ್ = ದೂರ ÷ ಟ್ರಕ್‌ನ ಮೈಲೇಜ್. ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ತುಂಬಿಸಿದರೆ ಮಾಲೀಕರಿಗೆ ಫ್ಲ್ಯಾಗ್ ಹೋಗುತ್ತದೆ.",
-  "dash.nearLimit": "ಮಿತಿಯ ಹತ್ತಿರ",
-  "dash.overLimit": "ಮಿತಿ ಮೀರಿದೆ",
-  "dash.thisWeek": "ಈ ವಾರ",
   "dash.openTrips": "ನಡೆಯುತ್ತಿರುವ ಟ್ರಿಪ್",
   "dash.last7": "ಕಳೆದ 7 ದಿನ",
   "dash.byCategory": "ಯಾವುದಕ್ಕೆ ಖರ್ಚು",
   "dash.activity": "ಇತ್ತೀಚಿನ ಚಟುವಟಿಕೆ",
-  "dash.chartAlt": "ದಿನದ ಖರ್ಚು: {list}",
   "dash.toCheck": "ಪರಿಶೀಲಿಸಿ",
   "fleet.truckName": "ಲಾರಿ ಹೆಸರು",
   "fleet.truckNameHint": "ಬೇಕಾದರೆ, ಉದಾ. ಲಕ್ಷ್ಮಿ",
-  "fleet.editTruck": "ಲಾರಿ ಬದಲಿಸಿ",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "ನಕ್ಷೆ",
   "tab.reports": "ವರದಿ",
@@ -381,7 +355,6 @@ export const kn: Dict = {
   "ask.unknown": "ಖರ್ಚು, ಡ್ರೈವರ್ ಬಳಿ ಇರುವ ನಗದು, ಲಾಭ, ಮೈಲೇಜ್, ಚೆಕ್ ಮಾಡಬೇಕಾದ ಎಂಟ್ರಿಗಳು, ಕಾಗದಪತ್ರ ಮತ್ತು ಲಾರಿ ಎಲ್ಲಿದೆ ಎಂದು ಹೇಳಬಲ್ಲೆ.",
   "ask.which": "ಯಾವುದು?",
   "ask.none": "ಇದಕ್ಕೆ ಯಾವ ಖರ್ಚೂ ಇಲ್ಲ.",
-  "ask.most": "ಹೆಚ್ಚು: {name}, {amount}",
   "ask.loss": "ನಷ್ಟ",
   "ask.mileage": "ಮೈಲೇಜ್",
   "ask.noMileage": "ಮುಗಿದ ಯಾವ ಟ್ರಿಪ್‌ನಲ್ಲೂ ಎಲ್ಲ ಡೀಸೆಲ್ ಲೀಟರ್ ದಾಖಲಾಗಿಲ್ಲ.",

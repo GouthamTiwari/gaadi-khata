@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { cleanId } from "@/lib/auth/validate";
 import { errorResponse } from "@/lib/owner-data";
 import { tripSheet } from "@/lib/owner-feed";
@@ -11,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const me = requireUser(request, "owner");
   if (!me.ok) return me.response;
   const id = cleanId((await params).id);
-  if (!id) return Response.json({ error: "invalid", message: "trip id must be a positive whole number" }, { status: 400 });
+  if (!id) return jsonError(400, "invalid", "trip id must be a positive whole number");
   try {
     return Response.json(tripSheet(me.value.fleet, id));
   } catch (err) {

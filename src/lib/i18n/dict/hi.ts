@@ -9,7 +9,6 @@ export const hi: Dict = {
   "common.back": "वापस",
   "common.cancel": "रहने दें",
   "common.close": "बंद करें",
-  "common.done": "हो गया",
   "common.retry": "फिर से कोशिश करें",
   "common.loading": "लोड हो रहा है…",
   "common.send": "भेजें",
@@ -27,8 +26,6 @@ export const hi: Dict = {
   "welcome.createFleetHint": "ट्रक मालिकों के लिए",
   "welcome.joinFleet": "फ़्लीट से जुड़ें",
   "welcome.joinFleetHint": "ड्राइवर के लिए, मालिक के कोड से",
-  "welcome.haveAccount": "पहले से खाता है?",
-  "welcome.newHere": "पहली बार आए हैं?",
 
   "demo.title": "नमूना फ्लीट देखिए",
   "demo.hint": "बनावटी ट्रक और ट्रिप। साइन-अप नहीं चाहिए।",
@@ -89,7 +86,6 @@ export const hi: Dict = {
   "tab.today": "आज",
   "tab.ledger": "हिसाब",
   "tab.fleet": "फ़्लीट",
-  "tab.settings": "सेटिंग",
 
   "driver.balance": "आपके पास बाकी",
 
@@ -104,12 +100,9 @@ export const hi: Dict = {
   "cash.youOwe": "{driver} को देने हैं",
 
   "cash.youOweDriver": "ड्राइवर को देने हैं",
-  "driver.truck": "ट्रक",
-  "driver.trip": "ट्रिप",
 
   "mic.label": "माइक",
   "mic.hold": "दबाकर बोलिए",
-  "mic.release": "छोड़िए, भेज देंगे",
   "mic.tapStop": "रोकने के लिए दबाइए",
   "mic.starting": "माइक खुल रहा है…",
   "mic.listening": "सुन रहे हैं…",
@@ -118,7 +111,6 @@ export const hi: Dict = {
 
   "type.instead": "लिखकर भेजें",
   "type.placeholder": "क्या खर्च हुआ, लिखिए",
-  "type.hide": "लिखना बंद करें",
 
   "heard.youSaid": "आपने कहा",
   "heard.appAsks": "ऐप पूछ रहा है",
@@ -158,8 +150,6 @@ export const hi: Dict = {
   "voice.playFailed": "आवाज़ नहीं चली। लिखा हुआ पढ़िए।",
 
   "key.notSet": "की सेट नहीं है",
-  "key.aiOff": "AI की सेट नहीं है। ऐप का अपना पार्सर चल रहा है।",
-  "key.voiceOff": "वॉइस की सेट नहीं है। फ़ोन की आवाज़ चल रही है।",
 
   "field.amount": "रकम",
   "field.category": "किस चीज़ पर",
@@ -168,7 +158,6 @@ export const hi: Dict = {
   "field.payment": "कैसे दिया",
   "field.vehicle": "गाड़ी",
   "field.paidTo": "किसको दिया",
-  "field.notSaid": "नहीं बताया",
   "unit.litre": "लीटर",
   "unit.tyre": "टायर",
 
@@ -191,17 +180,14 @@ export const hi: Dict = {
   "pay.credit": "उधार",
   "pay.unknown": "नहीं बताया",
 
-  "status.saved": "सेव",
   "status.cancelled": "रद्द",
   "status.check": "जाँचें",
-  "flag.title": "इन्हें जाँचें",
   "flag.count": "जाँचना है: {count}",
   "flag.diesel": "ट्रिप की ज़रूरत से ज़्यादा डीज़ल",
   "flag.toll": "10 मिनट में एक ही टोल दो बार",
   "flag.bigSpend": "₹20,000 से बड़ा खर्चा",
 
   "owner.spentToday": "आज का खर्चा",
-  "owner.tripBalance": "ट्रिप में बाकी",
   "owner.cashWithDriver": "ड्राइवर के पास",
   "summary.button": "आज का हिसाब",
   "summary.stop": "रोकें",
@@ -209,12 +195,9 @@ export const hi: Dict = {
   "ledger.time": "समय",
   "ledger.truck": "ट्रक",
   "ledger.driver": "ड्राइवर",
-  "ledger.status": "स्थिति",
   "ledger.play": "आवाज़ सुनें",
   "ledger.stop": "आवाज़ रोकें",
-  "ledger.noClip": "आवाज़ नहीं है",
   "ledger.allTrucks": "सभी ट्रक",
-  "ledger.onlyTruck": "सिर्फ़ यह ट्रक",
 
   "fleet.drivers": "ड्राइवर",
   "fleet.trucks": "ट्रक",
@@ -226,7 +209,6 @@ export const hi: Dict = {
   "fleet.removeDriver": "ड्राइवर हटाएँ",
   "fleet.removeConfirm": "{name} को हटाएँ? उनकी एंट्री रहेंगी।",
   "fleet.removed": "हटाया गया",
-  "fleet.active": "चालू",
   "fleet.noDrivers": "अभी कोई ड्राइवर नहीं",
   "fleet.noDriversHint": "ड्राइवरों को जुड़ने का कोड भेजिए।",
   "fleet.noTrucks": "अभी कोई ट्रक नहीं",
@@ -272,7 +254,6 @@ export const hi: Dict = {
   "dlg.cancelling": "कैंसिल हो रहा है…",
   "entry.cancelFailed": "कैंसिल नहीं हुआ। फिर से कोशिश करें।",
   "entry.oldCancelled": "पुरानी एंट्री कैंसिल हुई",
-  "entry.oldNotCancelled": "पुरानी एंट्री कैंसिल नहीं हुई, उसे कैंसिल करें।",
   "voice.teluguFallback": "इस फ़ोन में तेलुगु आवाज़ नहीं है, हिंदी में पढ़ रहे हैं।",
   "flag.none": "सब ठीक",
   "err.plateTaken": "यह ट्रक नंबर पहले से जुड़ा है।",
@@ -287,20 +268,13 @@ export const hi: Dict = {
   "dash.recent": "हाल की एंट्री",
   "dash.noEntries": "इस ट्रिप में अभी कोई एंट्री नहीं।",
   "dash.nothingToday": "आज कोई खर्च नहीं।",
-  "dash.dieselOf": "{allowed} में से {used} L",
-  "dash.dieselHint": "इस ट्रिप के लिए तय डीज़ल = दूरी ÷ ट्रक का माइलेज। इससे ज़्यादा भरने पर मालिक को फ़्लैग जाता है।",
-  "dash.nearLimit": "सीमा के पास",
-  "dash.overLimit": "सीमा से ज़्यादा",
-  "dash.thisWeek": "इस हफ़्ते",
   "dash.openTrips": "चालू ट्रिप",
   "dash.last7": "पिछले 7 दिन",
   "dash.byCategory": "किस पर खर्च",
   "dash.activity": "हाल की गतिविधि",
-  "dash.chartAlt": "रोज़ का खर्च: {list}",
   "dash.toCheck": "जाँचें",
   "fleet.truckName": "ट्रक का नाम",
   "fleet.truckNameHint": "चाहें तो, जैसे लक्ष्मी",
-  "fleet.editTruck": "ट्रक बदलें",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "नक्शा",
   "tab.reports": "रिपोर्ट",
@@ -381,7 +355,6 @@ export const hi: Dict = {
   "ask.unknown": "मैं खर्चा, ड्राइवर के पास का कैश, कमाई, माइलेज, चेक करने वाली एंट्री, कागज़ और ट्रक कहाँ है, ये बता सकता हूँ।",
   "ask.which": "कौन सा?",
   "ask.none": "इसमें कोई खर्चा नहीं है।",
-  "ask.most": "सबसे ज़्यादा: {name}, {amount}",
   "ask.loss": "नुकसान",
   "ask.mileage": "माइलेज",
   "ask.noMileage": "किसी भी पूरी हुई ट्रिप में पूरे डीज़ल के लीटर नहीं लिखे हैं।",

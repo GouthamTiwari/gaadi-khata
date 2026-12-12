@@ -39,11 +39,7 @@ const byLang = (pick: (lang: AppLang) => string) =>
 /** The closing question ("ठीक है?", "సరేనా?"). */
 export const CONFIRM_QUESTION: Record<AppLang, string> = byLang((l) => lexicon(l).confirm);
 
-/** Asked once more when the reply was not a clear yes or no. */
-export const REASK_PREFIX: Record<AppLang, string> = byLang((l) => questionSpeech("yes_or_no", l));
-
-/** Said after a successful save, and after a discard. */
-export const SAVED_LINE: Record<AppLang, string> = byLang((l) => questionSpeech("saved", l));
+/** Said after a discard. */
 export const DISCARDED_LINE: Record<AppLang, string> = byLang((l) => questionSpeech("discarded", l));
 
 /** Spoken payment word for a mode, or null when it should not be spoken. */

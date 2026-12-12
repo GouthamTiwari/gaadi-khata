@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { contentTypeForPath, resolveClipPath } from "@/lib/audio-store";
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { getEntry, getTruck } from "@/lib/repo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function notFound(): Response {
-  return Response.json({ error: "not_found", message: "no clip for this entry" }, { status: 404 });
+  return jsonError(404, "not_found", "no clip for this entry");
 }
 
 /**

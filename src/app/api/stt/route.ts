@@ -4,14 +4,13 @@
 // 404 key_not_set when no key: the screen then keeps the browser's transcript.
 
 import { requireUser } from "@/lib/auth/guard";
+import { jsonError } from "@/lib/auth/http";
 import { limitResponse } from "@/lib/auth/rate";
 import { DEFAULT_LANG, isAppLang } from "@/lib/langs";
 import { MAX_CLIP_BYTES, readSttConfig, SttError, transcribe } from "@/lib/voice/scribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const jsonError = (status: number, error: string, message: string) => Response.json({ error, message }, { status });
 
 export async function POST(request: Request) {
   const me = requireUser(request);

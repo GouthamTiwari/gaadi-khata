@@ -20,6 +20,7 @@ import { useListen } from "@/lib/speech/useListen";
 import type { BhaadaInput } from "@/lib/bhaada";
 import { BhaadaCard, BhaadaForm } from "./BhaadaCheck";
 import { EntrySheet } from "./EntryDetail";
+import { SpeakAgain } from "./SpeakAgain";
 import { useOwner } from "./OwnerContext";
 
 const ANY: Question = { topic: "spend", category: null, payment: null, doc: null, period: "month", truckId: null, driverId: null };
@@ -184,7 +185,7 @@ function ResultCard({ result, disabled, onAsk }: CardProps & { result: AskResult
 }
 
 function AnswerCard({ answer, disabled, onAsk }: CardProps & { answer: Answer }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const { setTruckFilter } = useOwner();
   const { question } = answer;
   const [openId, setOpenId] = useState<number | null>(null);
@@ -197,15 +198,7 @@ function AnswerCard({ answer, disabled, onAsk }: CardProps & { answer: Answer })
           <p className="break-words text-title font-semibold tabular-nums">{answer.headline}</p>
           {answer.note && <p className="text-callout text-gk-subtle">{answer.note}</p>}
         </div>
-        <button
-          type="button"
-          aria-label={t("ask.again")}
-          disabled={disabled}
-          onClick={() => void speakNatural(answer.speech, lang)}
-          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-gk-raised text-gk-text"
-        >
-          <Icon name="speaker" size={20} />
-        </button>
+        <SpeakAgain speech={answer.speech} disabled={disabled} />
       </div>
       {answer.rows.length > 0 && (
         <dl className="flex flex-col">

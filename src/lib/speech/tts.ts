@@ -158,19 +158,6 @@ export const NO_VOICE_NOTE: Record<AppLang, string> = {
   en: "No English voice on this device; please read the text",
 };
 
-/** Bilingual note shown when Telugu is read in Hindi. */
-export const TELUGU_FALLBACK_NOTE = {
-  en: "Telugu voice not on this device, reading in Hindi",
-  hi: "इस फ़ोन/ब्राउज़र में तेलुगु आवाज़ नहीं है, हिंदी में पढ़ रहे हैं",
-  te: "ఈ పరికరంలో తెలుగు వాయిస్ లేదు, హిందీలో చదువుతున్నాం",
-} as const;
-
-/** Bilingual note shown when the browser cannot speak at all. */
-export const NO_TTS_NOTE = {
-  en: "This browser cannot speak; please read the text",
-  hi: "यह ब्राउज़र बोल नहीं सकता, कृपया लिखा हुआ पढ़िए",
-} as const;
-
 /**
  * How long to wait for `onend` before giving up. Some browsers never fire it
  * (Chrome is known to drop long utterances), and the confirm listening waits on it.

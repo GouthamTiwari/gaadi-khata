@@ -9,7 +9,6 @@ export const ml: Dict = {
   "common.back": "തിരികെ",
   "common.cancel": "വേണ്ട",
   "common.close": "അടയ്ക്കുക",
-  "common.done": "കഴിഞ്ഞു",
   "common.retry": "വീണ്ടും ശ്രമിക്കൂ",
   "common.loading": "ലോഡ് ആകുന്നു…",
   "common.send": "അയയ്ക്കുക",
@@ -27,8 +26,6 @@ export const ml: Dict = {
   "welcome.createFleetHint": "ലോറി ഉടമകൾക്ക്",
   "welcome.joinFleet": "ഫ്ലീറ്റിൽ ചേരുക",
   "welcome.joinFleetHint": "ഡ്രൈവർമാർക്ക്, ഉടമ തന്ന കോഡ് വഴി",
-  "welcome.haveAccount": "ഇതിനകം അക്കൗണ്ട് ഉണ്ടോ?",
-  "welcome.newHere": "ആദ്യമായാണോ?",
 
   "demo.title": "സാമ്പിൾ ഫ്ലീറ്റ് കാണൂ",
   "demo.hint": "സാങ്കൽപ്പിക ലോറികളും ട്രിപ്പുകളും. സൈൻ-അപ്പ് വേണ്ട.",
@@ -89,7 +86,6 @@ export const ml: Dict = {
   "tab.today": "ഇന്ന്",
   "tab.ledger": "കണക്ക്",
   "tab.fleet": "ഫ്ലീറ്റ്",
-  "tab.settings": "സെറ്റിംഗ്സ്",
 
   "driver.balance": "നിങ്ങളുടെ കയ്യിൽ ബാക്കി",
 
@@ -104,12 +100,9 @@ export const ml: Dict = {
   "cash.youOwe": "{driver}ന് കൊടുക്കാനുണ്ട്",
 
   "cash.youOweDriver": "ഡ്രൈവർക്ക് കൊടുക്കാനുണ്ട്",
-  "driver.truck": "ലോറി",
-  "driver.trip": "ട്രിപ്പ്",
 
   "mic.label": "മൈക്ക്",
   "mic.hold": "അമർത്തിപ്പിടിച്ച് സംസാരിക്കൂ",
-  "mic.release": "വിടൂ, അയയ്ക്കാം",
   "mic.tapStop": "നിർത്താൻ അമർത്തൂ",
   "mic.starting": "മൈക്ക് ഓണാകുന്നു…",
   "mic.listening": "കേൾക്കുന്നു…",
@@ -118,7 +111,6 @@ export const ml: Dict = {
 
   "type.instead": "ടൈപ്പ് ചെയ്ത് അയയ്ക്കൂ",
   "type.placeholder": "എന്ത് ചെലവായി എന്ന് എഴുതൂ",
-  "type.hide": "ടൈപ്പിംഗ് അടയ്ക്കുക",
 
   "heard.youSaid": "നിങ്ങൾ പറഞ്ഞത്",
   "heard.appAsks": "ആപ്പ് ചോദിക്കുന്നു",
@@ -158,8 +150,6 @@ export const ml: Dict = {
   "voice.playFailed": "ശബ്ദം പ്ലേ ആയില്ല. എഴുതിയത് വായിക്കൂ.",
 
   "key.notSet": "കീ സെറ്റ് ചെയ്തിട്ടില്ല",
-  "key.aiOff": "AI കീ സെറ്റ് ചെയ്തിട്ടില്ല. ആപ്പിന്റെ സ്വന്തം പാർസർ ഉപയോഗിക്കുന്നു.",
-  "key.voiceOff": "വോയ്സ് കീ സെറ്റ് ചെയ്തിട്ടില്ല. ഫോണിന്റെ ശബ്ദം ഉപയോഗിക്കുന്നു.",
 
   "field.amount": "തുക",
   "field.category": "എന്തിന്",
@@ -168,7 +158,6 @@ export const ml: Dict = {
   "field.payment": "എങ്ങനെ കൊടുത്തു",
   "field.vehicle": "വണ്ടി",
   "field.paidTo": "ആർക്ക് കൊടുത്തു",
-  "field.notSaid": "പറഞ്ഞില്ല",
   "unit.litre": "ലിറ്റർ",
   "unit.tyre": "ടയർ",
 
@@ -191,17 +180,14 @@ export const ml: Dict = {
   "pay.credit": "കടം",
   "pay.unknown": "പറഞ്ഞില്ല",
 
-  "status.saved": "സേവ്",
   "status.cancelled": "റദ്ദാക്കി",
   "status.check": "പരിശോധിക്കൂ",
-  "flag.title": "ഇവ പരിശോധിക്കൂ",
   "flag.count": "പരിശോധിക്കാൻ: {count}",
   "flag.diesel": "ട്രിപ്പിന് വേണ്ടതിലും കൂടുതൽ ഡീസൽ",
   "flag.toll": "10 മിനിറ്റിൽ ഒരേ ടോൾ രണ്ടു തവണ",
   "flag.bigSpend": "₹20,000-ൽ കൂടുതൽ ചെലവ്",
 
   "owner.spentToday": "ഇന്നത്തെ ചെലവ്",
-  "owner.tripBalance": "ട്രിപ്പ് ബാക്കി",
   "owner.cashWithDriver": "ഡ്രൈവറുടെ കയ്യിൽ",
   "summary.button": "ഇന്നത്തെ കണക്ക്",
   "summary.stop": "നിർത്തുക",
@@ -209,12 +195,9 @@ export const ml: Dict = {
   "ledger.time": "സമയം",
   "ledger.truck": "ലോറി",
   "ledger.driver": "ഡ്രൈവർ",
-  "ledger.status": "സ്ഥിതി",
   "ledger.play": "ശബ്ദം കേൾക്കൂ",
   "ledger.stop": "ശബ്ദം നിർത്തൂ",
-  "ledger.noClip": "ശബ്ദമില്ല",
   "ledger.allTrucks": "എല്ലാ ലോറികളും",
-  "ledger.onlyTruck": "ഈ ലോറി മാത്രം",
 
   "fleet.drivers": "ഡ്രൈവർമാർ",
   "fleet.trucks": "ലോറികൾ",
@@ -226,7 +209,6 @@ export const ml: Dict = {
   "fleet.removeDriver": "ഡ്രൈവറെ മാറ്റുക",
   "fleet.removeConfirm": "{name}-നെ മാറ്റണോ? അവരുടെ എൻട്രികൾ നിലനിൽക്കും.",
   "fleet.removed": "മാറ്റി",
-  "fleet.active": "സജീവം",
   "fleet.noDrivers": "ഇതുവരെ ഡ്രൈവർമാരില്ല",
   "fleet.noDriversHint": "ഡ്രൈവർമാർക്ക് ചേരാനുള്ള കോഡ് അയയ്ക്കൂ.",
   "fleet.noTrucks": "ഇതുവരെ ലോറികളില്ല",
@@ -272,7 +254,6 @@ export const ml: Dict = {
   "dlg.cancelling": "റദ്ദാക്കുന്നു…",
   "entry.cancelFailed": "റദ്ദായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
   "entry.oldCancelled": "പഴയ എൻട്രി റദ്ദായി",
-  "entry.oldNotCancelled": "പഴയ എൻട്രി റദ്ദായില്ല, അത് റദ്ദാക്കൂ.",
   "voice.teluguFallback": "ഈ ഫോണിൽ തെലുങ്ക് ശബ്ദമില്ല, ഹിന്ദിയിൽ വായിക്കുന്നു.",
   "flag.none": "എല്ലാം ശരി",
   "err.plateTaken": "ഈ ലോറി നമ്പർ നേരത്തേ ചേർത്തിട്ടുണ്ട്.",
@@ -287,20 +268,13 @@ export const ml: Dict = {
   "dash.recent": "പുതിയ എൻട്രികൾ",
   "dash.noEntries": "ഈ ട്രിപ്പിൽ ഇതുവരെ എൻട്രി ഇല്ല.",
   "dash.nothingToday": "ഇന്ന് ചെലവില്ല.",
-  "dash.dieselOf": "{allowed} ൽ {used} L",
-  "dash.dieselHint": "ഈ ട്രിപ്പിന് അനുവദിച്ച ഡീസൽ = ദൂരം ÷ ട്രക്കിന്റെ മൈലേജ്. ഇതിൽ കൂടുതൽ നിറച്ചാൽ ഉടമയ്ക്ക് ഫ്ലാഗ് പോകും.",
-  "dash.nearLimit": "പരിധിക്കടുത്ത്",
-  "dash.overLimit": "പരിധി കടന്നു",
-  "dash.thisWeek": "ഈ ആഴ്ച",
   "dash.openTrips": "നടക്കുന്ന ട്രിപ്പുകൾ",
   "dash.last7": "കഴിഞ്ഞ 7 ദിവസം",
   "dash.byCategory": "എന്തിന് ചെലവ്",
   "dash.activity": "പുതിയ പ്രവർത്തനം",
-  "dash.chartAlt": "ദിവസച്ചെലവ്: {list}",
   "dash.toCheck": "പരിശോധിക്കുക",
   "fleet.truckName": "ലോറിയുടെ പേര്",
   "fleet.truckNameHint": "വേണമെങ്കിൽ, ഉദാ. ലക്ഷ്മി",
-  "fleet.editTruck": "ലോറി മാറ്റുക",
   // Sections, reports, map, papers, PIN reset, sample fleet
   "tab.map": "മാപ്പ്",
   "tab.reports": "റിപ്പോർട്ട്",
@@ -381,7 +355,6 @@ export const ml: Dict = {
   "ask.unknown": "ചെലവ്, ഡ്രൈവറുടെ കയ്യിലുള്ള പണം, ലാഭം, മൈലേജ്, നോക്കേണ്ട എൻട്രികൾ, രേഖകൾ, ലോറി എവിടെയാണ് എന്നിവ പറയാം.",
   "ask.which": "ഏത്?",
   "ask.none": "ഇതിന് ചെലവൊന്നും ഇല്ല.",
-  "ask.most": "കൂടുതൽ: {name}, {amount}",
   "ask.loss": "നഷ്ടം",
   "ask.mileage": "മൈലേജ്",
   "ask.noMileage": "തീർന്ന ഒരു ട്രിപ്പിലും ഡീസലിന്റെ ലിറ്റർ മുഴുവൻ ചേർത്തിട്ടില്ല.",
