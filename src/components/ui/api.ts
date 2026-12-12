@@ -34,6 +34,6 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 
 /** The parts of GET /api/me (V2_CONTRACT §3) the shared screens use. */
 export interface MeResponse {
-  user: { id: number; name: string; username: string; role: "owner" | "driver"; lang: string; shareLocation?: boolean };
+  user: { id: number; name: string; username: string; role: "owner" | "driver"; lang: string; voiceLang?: string | null; shareLocation?: boolean };
   fleet: { id: number; name: string; joinCode?: string; isSample?: boolean };
 }

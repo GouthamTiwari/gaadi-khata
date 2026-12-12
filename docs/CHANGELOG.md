@@ -29,3 +29,4 @@ One line per merged task.
 - 2026-12-12 Telugu written tens (యాభై, ఇరవై...) no longer dropped, so "మూడు వందల యాభై" is ₹350, not ₹300 (1,222 tests).
 - 2026-12-12 Cleanup: dead code and 27 unused labels removed, one error helper and one speaker button shared, test config warning gone (1,220 tests).
 - 2026-12-12 Task 30 offline and once-only saves: every confirmed save waits in the phone's outbox until the server answers and is sent again by itself when the network is back; a one-time key means a retry is never saved twice; offline the phone understands the words itself (1,263 tests). main now carries the finals work.
+- 2026-12-12 Task 31 voice language apart from the app language: Settings has App language and Voice language; listening, read-back and spoken answers use the voice language, the screen the app language; robustness pass on every page in three languages and two widths, long sentences no longer refused at save (1,280 tests).

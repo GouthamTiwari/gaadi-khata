@@ -20,6 +20,11 @@ export const ml: Dict = {
   "lang.choose": "നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കൂ",
   "lang.title": "ഭാഷ",
   "lang.change": "ഭാഷ മാറ്റുക",
+  "lang.app": "ആപ്പ് ഭാഷ",
+  "lang.voice": "ശബ്ദ ഭാഷ",
+  "lang.voiceHint": "നിങ്ങൾ സംസാരിക്കുന്ന, ആപ്പ് തിരിച്ചു പറയുന്ന ഭാഷ",
+  "lang.sameAsApp": "ആപ്പ് ഭാഷ തന്നെ",
+  "lang.chooseVoice": "ശബ്ദ ഭാഷ തിരഞ്ഞെടുക്കുക",
 
   "welcome.signIn": "ലോഗിൻ ചെയ്യുക",
   "welcome.createFleet": "പുതിയ ഫ്ലീറ്റ് തുടങ്ങുക",

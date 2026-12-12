@@ -7,8 +7,8 @@ import { speakNatural } from "@/lib/speech/natural";
 import { NO_VOICE_NOTE, cancelSpeech, speechTimeoutMs, type SpeakResult, type SpeakText } from "@/lib/speech/tts";
 import type { Summary, SummaryLang } from "@/lib/summary";
 
-/** /api/summary answer; `speechHindi` comes with lang=te for the no-Telugu-voice fallback. */
-type SummaryResponse = Summary & { speechHindi?: string };
+/** /api/summary answer; `speechLang` is the spoken language, `speechHindi` comes with Telugu for the no-Telugu-voice fallback. */
+type SummaryResponse = Summary & { speechLang?: SummaryLang; speechHindi?: string };
 
 /**
  * Speech adapter (a prop so tests can fake it). Same shape as `speak` in
@@ -38,7 +38,8 @@ interface SummaryButtonProps {
  * the owner's language (Task 19 writes it in all ten, plates digit by digit).
  */
 export default function SummaryButton({ speak: speakFn = ttsSpeak, stop = ttsStop }: SummaryButtonProps) {
-  const { t, lang: appLang } = useLang();
+  // Shown in the app language, spoken in the voice language.
+  const { t, lang: appLang, voiceLang } = useLang();
   const lang: SummaryLang = appLang;
   const [status, setStatus] = useState<Status>("idle");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -52,7 +53,7 @@ export default function SummaryButton({ speak: speakFn = ttsSpeak, stop = ttsSto
     setNote(null);
     let data: SummaryResponse;
     try {
-      const res = await fetch(`/api/summary?lang=${lang}`, { cache: "no-store" });
+      const res = await fetch(`/api/summary?lang=${lang}&voice=${voiceLang}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = (await res.json()) as SummaryResponse;
     } catch {
@@ -63,11 +64,12 @@ export default function SummaryButton({ speak: speakFn = ttsSpeak, stop = ttsSto
     setSummary(data);
     setStatus("speaking");
     // tts.ts reads `hindiFallback` instead when Telugu is asked but no Telugu voice exists.
-    const result = await speakFn({ text: data.speech, hindiFallback: data.speechHindi }, data.lang);
+    const spokenIn = data.speechLang ?? data.lang;
+    const result = await speakFn({ text: data.speech, hindiFallback: data.speechHindi }, spokenIn);
     if (id !== run.current) return;
     if (result.outcome === "unsupported") setNote(t("voice.noReadAloud"));
     else if (result.outcome === "error") setNote(t("voice.playFailed"));
-    else if (result.plan?.noVoice) setNote(NO_VOICE_NOTE[lang]);
+    else if (result.plan?.noVoice) setNote(NO_VOICE_NOTE[spokenIn]);
     else if (result.plan?.teluguFallback) setNote(t("voice.teluguFallback"));
     setStatus("done");
   }

@@ -20,6 +20,11 @@ export const kn: Dict = {
   "lang.choose": "ನಿಮ್ಮ ಭಾಷೆ ಆರಿಸಿ",
   "lang.title": "ಭಾಷೆ",
   "lang.change": "ಭಾಷೆ ಬದಲಿಸಿ",
+  "lang.app": "ಆ್ಯಪ್ ಭಾಷೆ",
+  "lang.voice": "ಧ್ವನಿ ಭಾಷೆ",
+  "lang.voiceHint": "ನೀವು ಮಾತನಾಡುವ, ಆ್ಯಪ್ ಮತ್ತೆ ಮಾತನಾಡುವ ಭಾಷೆ",
+  "lang.sameAsApp": "ಆ್ಯಪ್ ಭಾಷೆಯಂತೆಯೇ",
+  "lang.chooseVoice": "ಧ್ವನಿ ಭಾಷೆ ಆರಿಸಿ",
 
   "welcome.signIn": "ಲಾಗಿನ್ ಆಗಿ",
   "welcome.createFleet": "ಹೊಸ ಫ್ಲೀಟ್ ಮಾಡಿ",

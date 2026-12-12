@@ -12,10 +12,16 @@
 // the screen that fetched it, through setLang. This device's explicit choice
 // wins over the account's: a judge who picks English and taps "Driver Raju"
 // (a Telugu account) keeps English.
+//
+// The voice language (what the app listens for and speaks in) is separate and
+// follows the screen's language until someone picks another one: a driver can
+// read the screen in English and speak Telugu. It is kept in localStorage
+// (`gk.voiceLang`, a code or "same") and on the account; speech runs only in
+// the browser, so the server never needs it for the first HTML.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_LANG, dirFor, type AppLang } from "@/lib/langs";
-import { LANG_COOKIE, LANG_STORAGE_KEY, parseLang, translatorFor, type Dict, type Translate } from "./core";
+import { LANG_COOKIE, LANG_STORAGE_KEY, parseLang, translatorFor, VOICE_STORAGE_KEY, type Dict, type Translate } from "./core";
 
 /** Each language is its own small download, fetched only when someone picks it. */
 const LOAD: Record<AppLang, () => Promise<Dict>> = {
@@ -40,6 +46,14 @@ export interface LangState {
   setLang: (lang: AppLang) => void;
   /** Use a signed-in account's language, but only if nothing was picked on this device. */
   adoptLang: (lang: unknown) => void;
+  /** The language the app listens and speaks in: the picked one, else the screen's. */
+  voiceLang: AppLang;
+  /** The voice language picked on its own, or null when it follows the screen's language. */
+  voiceChoice: AppLang | null;
+  /** Pick the voice language; null = follow the screen's language. */
+  setVoiceLang: (lang: AppLang | null) => void;
+  /** Use a signed-in account's voice language, but only if nothing was picked on this device. */
+  adoptVoiceLang: (lang: unknown) => void;
 }
 
 const fallback: LangState = {
@@ -49,6 +63,10 @@ const fallback: LangState = {
   t: translatorFor({}),
   setLang: () => {},
   adoptLang: () => {},
+  voiceLang: DEFAULT_LANG,
+  voiceChoice: null,
+  setVoiceLang: () => {},
+  adoptVoiceLang: () => {},
 };
 
 const LangContext = createContext<LangState>(fallback);
@@ -60,6 +78,25 @@ function readStoredLang(): AppLang | null {
     return parseLang(window.localStorage.getItem(LANG_STORAGE_KEY));
   } catch {
     return null; // private mode or storage blocked
+  }
+}
+
+/** The voice language picked on this device: a code, "same" (follow the screen), or undefined (never picked). */
+function readStoredVoice(): AppLang | null | undefined {
+  try {
+    const raw = window.localStorage.getItem(VOICE_STORAGE_KEY);
+    if (raw === "same") return null;
+    return parseLang(raw) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function persistVoice(choice: AppLang | null) {
+  try {
+    window.localStorage.setItem(VOICE_STORAGE_KEY, choice ?? "same");
+  } catch {
+    // storage blocked: the choice lasts until the page is closed
   }
 }
 
@@ -123,9 +160,41 @@ export function LangProvider({ initial, dict, children }: LangProviderProps) {
     [chosen, setLang],
   );
 
+  // The voice language: null = follow the screen's language.
+  const [voiceChoice, setVoiceChoice] = useState<AppLang | null>(null);
+  useEffect(() => {
+    const stored = readStoredVoice();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only storage
+    if (stored !== undefined) setVoiceChoice(stored);
+  }, []);
+
+  const setVoiceLang = useCallback((next: AppLang | null) => {
+    const choice = parseLang(next);
+    persistVoice(choice);
+    setVoiceChoice(choice);
+  }, []);
+
+  // Not saved on the device: the account stays the source until this phone picks one itself.
+  const adoptVoiceLang = useCallback((account: unknown) => {
+    if (readStoredVoice() !== undefined) return; // this device already chose
+    setVoiceChoice(parseLang(account));
+  }, []);
+
+  const voiceLang = voiceChoice ?? lang;
   const value = useMemo<LangState>(
-    () => ({ lang, chosen, dir: dirFor(lang), t: translatorFor(texts), setLang, adoptLang }),
-    [lang, texts, chosen, setLang, adoptLang],
+    () => ({
+      lang,
+      chosen,
+      dir: dirFor(lang),
+      t: translatorFor(texts),
+      setLang,
+      adoptLang,
+      voiceLang,
+      voiceChoice,
+      setVoiceLang,
+      adoptVoiceLang,
+    }),
+    [lang, texts, chosen, setLang, adoptLang, voiceLang, voiceChoice, setVoiceLang, adoptVoiceLang],
   );
 
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>;

@@ -23,12 +23,17 @@ export async function POST(request: Request): Promise<Response> {
   if (slow) return slow;
   const body = await readJsonObject(request);
   const lang = isAppLang(body?.lang) ? body.lang : DEFAULT_LANG;
+  // Optional: the language the answer is spoken in, when the owner set a separate voice language.
+  const voiceLang = isAppLang(body?.voiceLang) ? body.voiceLang : lang;
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!body || (!text && !body.question && !body.bhaada)) return jsonError(400, "invalid", "Send a question");
   if (text.length > MAX_CHARS) return jsonError(413, "too_long", `At most ${MAX_CHARS} characters`);
   try {
     const ask = text ? { text } : body.bhaada ? { bhaada: body.bhaada } : { question: body.question };
-    return Response.json(askLedger(me.value.fleet, ask, lang));
+    const shown = askLedger(me.value.fleet, ask, lang);
+    // The words on screen in `lang`, the spoken answer in `voiceLang` (reading a question does not depend on either).
+    if (voiceLang === lang) return Response.json(shown);
+    return Response.json({ ...shown, speech: askLedger(me.value.fleet, ask, voiceLang).speech });
   } catch (err) {
     return errorResponse(err);
   }

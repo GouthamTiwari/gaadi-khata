@@ -4,6 +4,7 @@ import { validateExtraction } from "@/lib/ai/validate";
 import { jsonError } from "@/lib/auth/http";
 import { isLatLng } from "@/lib/geo";
 import { formatInr } from "@/lib/money";
+import { MAX_TRANSCRIPT_CHARS } from "@/lib/outbox";
 import { errorResponse, withUrls } from "@/lib/owner-data";
 import { MAX_PHOTO_BYTES, readPhoto, removePhoto, savePhoto } from "@/lib/photo-store";
 import { assignedTruck, entriesForSaveKey, type Entry, getDriverView, getTrip, insertConfirmedEntries, RepoError } from "@/lib/repo";
@@ -12,8 +13,6 @@ import { assignedTruck, entriesForSaveKey, type Entry, getDriverView, getTrip, i
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Same cap as /api/understand. */
-const MAX_TRANSCRIPT_CHARS = 2000;
 /** One utterance never holds more than a handful of spends. */
 const MAX_ENTRIES = 20;
 /** Room for the text fields on top of the biggest clip and photo. */

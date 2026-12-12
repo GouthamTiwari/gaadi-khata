@@ -19,7 +19,7 @@ import { istDayStart, tripDay } from "@/lib/dashboard";
 import { dieselLitres } from "@/lib/flags";
 import { bachatFor, cleanRupees, DEFAULT_RULES, dieselUse, noPay, rewardPerLitreInr, type DieselFill, type MoneyRules, type PayAck, type TripPay } from "@/lib/pay";
 import { getDb, insertFleet, insertSeed, insertUser, uniqueJoinCode, type DB } from "@/lib/db";
-import type { AppLang } from "@/lib/langs";
+import { isAppLang, type AppLang } from "@/lib/langs";
 import {
   assertRupees,
   assertRupeesOrZero,
@@ -86,6 +86,8 @@ export interface User extends PinHash {
   share_location: number;
   /** Cookies issued before this time are refused (set by a PIN reset). */
   sessions_from: number;
+  /** The language the app listens and speaks in; null = the same as `lang`. */
+  voice_lang: AppLang | null;
 }
 
 export interface Fleet {
@@ -877,6 +879,15 @@ export function createDriverAccount(
 
 export function setUserLang(userId: number, lang: AppLang, db: DB = getDb()): User {
   db.prepare("UPDATE users SET lang = ? WHERE id = ?").run(lang, userId);
+  const user = getUser(userId, db);
+  if (!user) throw new RepoError("not_found", `user ${userId} not found`);
+  return user;
+}
+
+/** Sets the language the app listens and speaks in for this user; null = the same as the screen's. */
+export function setUserVoiceLang(userId: number, voiceLang: AppLang | null, db: DB = getDb()): User {
+  if (voiceLang !== null && !isAppLang(voiceLang)) throw new RepoError("invalid", "voiceLang: one of the 10 app languages");
+  db.prepare("UPDATE users SET voice_lang = ? WHERE id = ?").run(voiceLang, userId);
   const user = getUser(userId, db);
   if (!user) throw new RepoError("not_found", `user ${userId} not found`);
   return user;

@@ -37,7 +37,8 @@ const QUICK: { question: Question; keys: MsgKey[] }[] = [
 const HAS_PERIOD: readonly Question["topic"][] = ["spend", "freight", "earning"];
 
 export default function AskPanel() {
-  const { t, lang } = useLang();
+  // Asked and answered aloud in the voice language; the answer card is in the app language.
+  const { t, lang, voiceLang } = useLang();
   const [heard, setHeard] = useState<string | null>(null);
   const [result, setResult] = useState<AskResult | null>(null);
   const [problem, setProblem] = useState<MsgKey | null>(null);
@@ -64,7 +65,7 @@ export default function AskPanel() {
       if ("bhaada" in ask) setBhaadaOpen(false);
       setProblem(null);
       setLoading(true);
-      const res = await api<AskResult>("/api/owner/ask", "POST", { ...ask, lang });
+      const res = await api<AskResult>("/api/owner/ask", "POST", { ...ask, lang, voiceLang });
       if (id !== run.current) return;
       setLoading(false);
       if (!res.data) {
@@ -73,9 +74,9 @@ export default function AskPanel() {
         return;
       }
       setResult(res.data);
-      void speakNatural(res.data.speech, lang);
+      void speakNatural(res.data.speech, voiceLang);
     },
-    [lang],
+    [lang, voiceLang],
   );
 
   const onText = useCallback((said: string) => void send({ text: said }), [send]);
@@ -84,7 +85,7 @@ export default function AskPanel() {
     setHeard(null);
     setProblem(NOTICE_KEY[kind]);
   }, []);
-  const { state, live, start, stop } = useListen(lang, { onText, onMiss }, held);
+  const { state, live, start, stop } = useListen(voiceLang, { onText, onMiss }, held);
   // While the mic is open, an answer spoken aloud would be heard as the next question.
   const listening = state !== "idle";
 

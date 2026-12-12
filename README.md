@@ -10,7 +10,7 @@ Truck drivers in India already report every rupee they spend as voice notes. Gaa
 - **Reports that answer "did this truck earn?":** freight, spends and earning over 7, 30 or 90 days, cost per km and real km per litre per truck, every closed trip with a printable trip sheet, and Excel downloads.
 - **Trucks on a map**, only when the driver turns on location himself, and **reminders** before insurance, fitness, permit or PUC runs out.
 - **Fleets with a join code:** the owner creates a fleet and gets a code, drivers join with it, the owner adds trucks, assigns them, starts and settles trips, and removes a driver in one tap.
-- **Ten languages:** हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, മലയാളം and English. The whole screen and the voice use the language the user picks.
+- **Ten languages:** हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, മലയാളം and English. The whole screen and the voice use the language the user picks, and **Settings → Voice language** can set the voice apart: read the screen in English, speak and hear Telugu.
 
 Demo video (2:54): https://github.com/GouthamTiwari/gaadi-khata/blob/main/docs/demo/GaadiKhata_Demo.mp4
 Live link: https://gaadi-khata-production.up.railway.app (pick a language, then tap **Owner Ramesh** under "Look around a sample fleet")
@@ -240,7 +240,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 1,263 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services. `tests/security.test.ts` finds every API route by itself and checks sign-in, roles, other fleets' data and bad input on each; `tests/robustness.test.ts` sends thousands of random sentences through every reader. `tests/save-key.test.ts` and `tests/outbox.test.ts` check that a save sent twice is kept once, including one whose answer was lost.
+`npm test` runs 1,280 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services. `tests/security.test.ts` finds every API route by itself and checks sign-in, roles, other fleets' data and bad input on each; `tests/robustness.test.ts` sends thousands of random sentences through every reader. `tests/save-key.test.ts` and `tests/outbox.test.ts` check that a save sent twice is kept once, including one whose answer was lost; `tests/voice-lang.test.ts` checks a screen in one language and a voice in another.
 
 ## Privacy and data
 

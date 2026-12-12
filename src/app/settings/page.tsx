@@ -1,7 +1,8 @@
 "use client";
 
-// Settings: who is signed in, the language (saved on this phone and to the
-// account), which optional voice features are on, the sample fleet's reset, sign out.
+// Settings: who is signed in, the app language and the voice language (each
+// saved on this phone and to the account), which optional voice features are on,
+// the sample fleet's reset, sign out.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -14,23 +15,27 @@ import { useLang } from "@/lib/i18n/LangProvider";
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { t, lang, setLang, adoptLang } = useLang();
+  const { t, lang, setLang, adoptLang, voiceChoice, setVoiceLang, adoptVoiceLang } = useLang();
   // undefined = loading, null = not signed in (or the API is not there yet)
   const [me, setMe] = useState<MeResponse | null | undefined>(undefined);
   const [note, setNote] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   // Which optional, key-based features the server has on. Never the keys themselves.
   const [config, setConfig] = useState<{ aiEnabled: boolean; ttsProvider: string } | null>(null);
 
   useEffect(() => {
     api<MeResponse>("/api/me").then((res) => {
       const data = res.ok && res.data?.user ? res.data : null;
-      if (data) adoptLang(data.user.lang);
+      if (data) {
+        adoptLang(data.user.lang);
+        adoptVoiceLang(data.user.voiceLang);
+      }
       setMe(data);
     });
     void api<{ aiEnabled: boolean; ttsProvider: string }>("/api/config").then((res) => setConfig(res.data));
-  }, [adoptLang]);
+  }, [adoptLang, adoptVoiceLang]);
 
   async function pick(code: AppLang) {
     setLangOpen(false);
@@ -38,6 +43,16 @@ export default function SettingsPage() {
     setNote(null);
     if (!me) return;
     const res = await api("/api/me", "PATCH", { lang: code });
+    if (!res.ok) setNote(t("settings.langSaveFailed"));
+  }
+
+  /** null = the voice follows the app language. */
+  async function pickVoice(code: AppLang | null) {
+    setVoiceOpen(false);
+    setVoiceLang(code);
+    setNote(null);
+    if (!me) return;
+    const res = await api("/api/me", "PATCH", { voiceLang: code });
     if (!res.ok) setNote(t("settings.langSaveFailed"));
   }
 
@@ -87,10 +102,30 @@ export default function SettingsPage() {
       )}
 
       <ListGroup header={t("lang.title")}>
-        <ListRow icon="globe" label={<span lang={lang}>{langInfo(lang).name}</span>} value={t("lang.change")} onClick={() => setLangOpen(true)} />
+        <ListRow
+          icon="globe"
+          label={t("lang.app")}
+          value={<span lang={lang}>{langInfo(lang).name}</span>}
+          onClick={() => setLangOpen(true)}
+        />
+        <ListRow
+          icon="mic"
+          label={t("lang.voice")}
+          detail={t("lang.voiceHint")}
+          value={voiceChoice ? <span lang={voiceChoice}>{langInfo(voiceChoice).name}</span> : t("lang.sameAsApp")}
+          onClick={() => setVoiceOpen(true)}
+        />
       </ListGroup>
       <Sheet open={langOpen} onClose={() => setLangOpen(false)} title={t("lang.choose")} closeLabel={t("common.close")}>
         <LanguageList value={lang} onPick={pick} />
+      </Sheet>
+      <Sheet open={voiceOpen} onClose={() => setVoiceOpen(false)} title={t("lang.chooseVoice")} closeLabel={t("common.close")}>
+        <div className="flex flex-col gap-4">
+          <ListGroup>
+            <ListRow icon="globe" label={t("lang.sameAsApp")} detail={langInfo(lang).name} selected={voiceChoice === null} onClick={() => void pickVoice(null)} />
+          </ListGroup>
+          <LanguageList value={voiceChoice} onPick={(code) => void pickVoice(code)} />
+        </div>
       </Sheet>
       {note && (
         <p role="status" className="-mt-4 px-4 text-caption text-gk-yellow">

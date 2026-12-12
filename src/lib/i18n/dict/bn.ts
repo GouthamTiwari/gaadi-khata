@@ -20,6 +20,11 @@ export const bn: Dict = {
   "lang.choose": "আপনার ভাষা বেছে নিন",
   "lang.title": "ভাষা",
   "lang.change": "ভাষা বদলান",
+  "lang.app": "অ্যাপের ভাষা",
+  "lang.voice": "কণ্ঠের ভাষা",
+  "lang.voiceHint": "যে ভাষায় আপনি বলেন আর অ্যাপ বলে শোনায়",
+  "lang.sameAsApp": "অ্যাপের ভাষার মতোই",
+  "lang.chooseVoice": "কণ্ঠের ভাষা বেছে নিন",
 
   "welcome.signIn": "লগ ইন করুন",
   "welcome.createFleet": "নতুন ফ্লিট বানান",

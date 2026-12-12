@@ -2,6 +2,7 @@
 // PIN hashes and salts never appear here. Server-only (reads the database).
 
 import { getDb, type DB } from "@/lib/db";
+import { isAppLang } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
 import {
   assignedTruck,
@@ -16,7 +17,9 @@ import {
 import { SEED } from "@/lib/seed-data";
 
 export function publicUser(u: User) {
-  return { id: u.id, name: u.name, username: u.username, role: u.role, lang: u.lang, status: u.status };
+  // voiceLang: the language the app listens and speaks in; null = the same as lang.
+  const voiceLang = isAppLang(u.voice_lang) ? u.voice_lang : null;
+  return { id: u.id, name: u.name, username: u.username, role: u.role, lang: u.lang, voiceLang, status: u.status };
 }
 
 /** The join code is shown to the fleet's owner only. */

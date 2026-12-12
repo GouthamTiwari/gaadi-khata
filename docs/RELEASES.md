@@ -4,7 +4,7 @@ Gaadi Khata has two versions. Each is a git tag, so either one can be checked ou
 
 ```
 git checkout v1.0.0     # the version submitted to the Scaler x Wispr Flow hackathon
-git checkout v2.3.0     # the version for the finals on 13 Dec 2026 (v2.0.0 to v2.2.0 were its first parts)
+git checkout v2.4.0     # the version for the finals on 13 Dec 2026 (v2.0.0 to v2.3.0 were its first parts)
 docker compose up --build
 ```
 
@@ -16,7 +16,14 @@ Each task's full notes are in `docs/changelogs/<NN>-<name>.md`, and `docs/CHANGE
 | Finals, first part | `v2.0.0` | `finals/prep` | 10 Dec 2026 | 1,031 |
 | Finals, trip money | `v2.1.0` | `finals/prep` | 11 Dec 2026 | 1,067 |
 | Finals, tests and layout | `v2.2.0` | `finals/prep` | 11 Dec 2026 | 1,194 |
-| Finals | `v2.3.0` | `main` and `finals/prep` | 12 Dec 2026 | 1,263 |
+| Finals, offline saves | `v2.3.0` | `main` and `finals/prep` | 12 Dec 2026 | 1,263 |
+| Finals | `v2.4.0` | `main` and `finals/prep` | 12 Dec 2026 | 1,280 |
+
+## v2.4.0: finals, a separate voice language (12 Dec 2026)
+
+| Task | What it adds | Commit |
+|---|---|---|
+| 31 | Settings → Voice language, apart from the app language: listen, read back and answer aloud in one language while the screen is in another; a robustness pass on every page in three languages and two widths; long sentences no longer refused at save | see `v2.4.0` |
 
 ## v2.3.0: finals, hardening and offline saves (12 Dec 2026)
 

@@ -20,6 +20,11 @@ export const te: Dict = {
   "lang.choose": "మీ భాష ఎంచుకోండి",
   "lang.title": "భాష",
   "lang.change": "భాష మార్చండి",
+  "lang.app": "యాప్ భాష",
+  "lang.voice": "వాయిస్ భాష",
+  "lang.voiceHint": "మీరు మాట్లాడే, యాప్ తిరిగి మాట్లాడే భాష",
+  "lang.sameAsApp": "యాప్ భాష లాగే",
+  "lang.chooseVoice": "వాయిస్ భాష ఎంచుకోండి",
 
   "welcome.signIn": "లాగిన్ అవ్వండి",
   "welcome.createFleet": "కొత్త ఫ్లీట్ పెట్టండి",

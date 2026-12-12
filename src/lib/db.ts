@@ -230,6 +230,8 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: "trucks", column: "name", ddl: "TEXT" },
   { table: "users", column: "share_location", ddl: "INTEGER NOT NULL DEFAULT 0" },
   { table: "users", column: "sessions_from", ddl: "INTEGER NOT NULL DEFAULT 0" },
+  // The language the app listens and speaks in, when it differs from the screen's; NULL = the same.
+  { table: "users", column: "voice_lang", ddl: "TEXT" },
   { table: "entries", column: "lat", ddl: "REAL" },
   { table: "entries", column: "lng", ddl: "REAL" },
   { table: "entries", column: "photo_path", ddl: "TEXT" },

@@ -28,7 +28,7 @@ export type SessionStatus = "loading" | "ready" | "error";
 
 export function useSession(want: "owner" | "driver") {
   const router = useRouter();
-  const { adoptLang } = useLang();
+  const { adoptLang, adoptVoiceLang } = useLang();
   const [me, setMe] = useState<MeFull | null>(null);
   const [status, setStatus] = useState<SessionStatus>("loading");
   const leaving = useRef(false);
@@ -45,12 +45,13 @@ export function useSession(want: "owner" | "driver") {
     }
     if (res.ok && res.data) {
       adoptLang(res.data.user.lang);
+      adoptVoiceLang(res.data.user.voiceLang);
       setMe(res.data);
       setStatus("ready");
     } else {
       setStatus((s) => (s === "ready" ? s : "error"));
     }
-  }, [adoptLang, router, want]);
+  }, [adoptLang, adoptVoiceLang, router, want]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- first load of the session

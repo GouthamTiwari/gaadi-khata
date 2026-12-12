@@ -20,6 +20,11 @@ export const ta: Dict = {
   "lang.choose": "உங்கள் மொழியைத் தேர்ந்தெடுங்கள்",
   "lang.title": "மொழி",
   "lang.change": "மொழியை மாற்று",
+  "lang.app": "ஆப் மொழி",
+  "lang.voice": "குரல் மொழி",
+  "lang.voiceHint": "நீங்கள் பேசும், ஆப் திரும்பப் பேசும் மொழி",
+  "lang.sameAsApp": "ஆப் மொழி போலவே",
+  "lang.chooseVoice": "குரல் மொழியைத் தேர்ந்தெடுங்கள்",
 
   "welcome.signIn": "உள்நுழைக",
   "welcome.createFleet": "புதிய ஃப்ளீட் தொடங்கு",

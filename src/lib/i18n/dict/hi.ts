@@ -20,6 +20,11 @@ export const hi: Dict = {
   "lang.choose": "अपनी भाषा चुनें",
   "lang.title": "भाषा",
   "lang.change": "भाषा बदलें",
+  "lang.app": "ऐप की भाषा",
+  "lang.voice": "आवाज़ की भाषा",
+  "lang.voiceHint": "जिस भाषा में आप बोलते हैं और ऐप बोलकर बताता है",
+  "lang.sameAsApp": "ऐप की भाषा जैसी",
+  "lang.chooseVoice": "आवाज़ की भाषा चुनें",
 
   "welcome.signIn": "लॉग इन करें",
   "welcome.createFleet": "नया फ़्लीट बनाएँ",

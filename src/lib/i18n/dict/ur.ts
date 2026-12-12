@@ -20,6 +20,11 @@ export const ur: Dict = {
   "lang.choose": "اپنی زبان چنیں",
   "lang.title": "زبان",
   "lang.change": "زبان بدلیں",
+  "lang.app": "ایپ کی زبان",
+  "lang.voice": "آواز کی زبان",
+  "lang.voiceHint": "جس زبان میں آپ بولتے ہیں اور ایپ بول کر بتاتی ہے",
+  "lang.sameAsApp": "ایپ کی زبان جیسی",
+  "lang.chooseVoice": "آواز کی زبان چنیں",
 
   "welcome.signIn": "لاگ ان کریں",
   "welcome.createFleet": "نیا فلیٹ بنائیں",

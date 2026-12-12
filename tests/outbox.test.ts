@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as postEntries } from "@/app/api/entries/route";
 import { closeDb, getDb } from "@/lib/db";
 import {
-  flushOutbox, judge, memoryStore, newSaveKey, saveForm, sendSave, waitingCount,
+  flushOutbox, judge, MAX_TRANSCRIPT_CHARS, memoryStore, newSaveKey, saveForm, sendSave, waitingCount,
   type Fetch, type OutboxItem, type SendResult,
 } from "@/lib/outbox";
 import { parse } from "@/lib/parser";
@@ -198,5 +198,13 @@ describe("against the real save route", () => {
     await flushOutbox(store, raju.id, new Set(), (i) => sendSave(i, asRaju));
     expect(rows()).toHaveLength(1);
     expect(rows()[0].created_at).toBe(Math.max(at, getTrip(1)!.opened_at));
+  });
+});
+
+describe("a very long transcript", () => {
+  it("is cut to the route's limit in the save, so a confirmed save is never refused for its length", () => {
+    const f = saveForm(item({ transcript: "diesel 1500 " + "bahut lamba ".repeat(300) }));
+    expect((f.get("transcript") as string).length).toBe(MAX_TRANSCRIPT_CHARS);
+    expect((f.get("transcript") as string).startsWith("diesel 1500")).toBe(true);
   });
 });

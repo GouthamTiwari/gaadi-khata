@@ -54,6 +54,9 @@ export type SendResult =
   /** The server said no (trip closed, not your truck...): sending again would not help. */
   | { kind: "refused"; status: number; body: SaveBody };
 
+/** Longest transcript /api/entries keeps; a longer one is cut, never refused (see saveForm). */
+export const MAX_TRANSCRIPT_CHARS = 2000;
+
 /** A save waits at most this long for an answer before it is kept for later. */
 export const SAVE_TIMEOUT_MS = 20_000;
 /** How often waiting saves are tried again while the screen is open. */
@@ -82,7 +85,8 @@ export function newSaveKey(): string {
 export function saveForm(item: OutboxItem): FormData {
   const form = new FormData();
   form.append("entries", JSON.stringify(item.entries));
-  form.append("transcript", item.transcript);
+  // A pasted page or a run-on recording must not stop a confirmed save: keep the start.
+  form.append("transcript", item.transcript.slice(0, MAX_TRANSCRIPT_CHARS));
   form.append("truckId", String(item.truckId));
   form.append("tripId", String(item.tripId));
   form.append("saveKey", item.key);

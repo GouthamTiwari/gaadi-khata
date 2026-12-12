@@ -147,9 +147,10 @@ export default function DriverScreen() {
   const [info, setInfo] = useState<DriverInfo | null>(null);
   const [infoError, setInfoError] = useState(false);
 
-  // One language everywhere: the one the user chose (Settings changes it).
-  const { lang: appLang, t } = useLang();
-  const lang: Lang = coreLang(appLang);
+  // Labels in the app language (t); listening, reading back and speaking in the
+  // voice language, which is the app language unless Settings sets another.
+  const { voiceLang, t } = useLang();
+  const lang: Lang = coreLang(voiceLang);
 
   const [mic, setMic] = useState<MicState>("idle");
   const [live, setLive] = useState("");
@@ -398,7 +399,7 @@ export default function DriverScreen() {
   /** The dialogue's view of the world right now. */
   const contextNow = useCallback((): DialogueContext => {
     const s = session.current;
-    const plan = s.plans[appLang] ?? null;
+    const plan = s.plans[voiceLang] ?? null;
     const trip = s.info?.trip ?? null;
     return {
       lang,
@@ -410,7 +411,7 @@ export default function DriverScreen() {
       recent: s.recent,
       now: Date.now() + s.skewMs,
     };
-  }, [appLang, lang]);
+  }, [voiceLang, lang]);
 
   // ---- listening ------------------------------------------------------------
 
@@ -539,7 +540,7 @@ export default function DriverScreen() {
       const before = s.dlg;
       const { state, effects } = step(before, event, contextNow());
       // The line in the driver's own language and script (Task 19), shown and spoken.
-      const line = spokenLine(state, appLang, idleReason(before, event));
+      const line = spokenLine(state, voiceLang, idleReason(before, event));
       s.dlg = state;
       if (state.phase !== "idle") s.misses = 0;
       // A bill belongs to the entry being reviewed: once that is saved or dropped, so is the photo.
@@ -548,7 +549,7 @@ export default function DriverScreen() {
       setSpoken(line);
       handlers.current.effects(effects, state, line);
     },
-    [appLang, contextNow, setBill],
+    [voiceLang, contextNow, setBill],
   );
 
   /** A tap (✓, ✗, a chip): stop talking and listening first, then answer. */
@@ -579,8 +580,8 @@ export default function DriverScreen() {
       return;
     }
     setUiStep("listening");
-    beginCapture("confirm", appLang);
-  }, [appLang, beginCapture, support, voiceBlocked]);
+    beginCapture("confirm", voiceLang);
+  }, [voiceLang, beginCapture, support, voiceBlocked]);
 
   /** Speak a line (it is already on screen); then, if asked, listen for the answer. */
   const sayThen = useCallback(
@@ -592,7 +593,7 @@ export default function DriverScreen() {
       s.quiet = 0;
       if (listen) setUiStep("speaking");
       // ElevenLabs when the server has it on, else the phone's voice (speakNatural falls back).
-      const res = await speakNatural(text, appLang);
+      const res = await speakNatural(text, voiceLang);
       // Cancelled (a tap, the mic, a newer line): stop here.
       if (res.outcome === "cancelled" || token !== s.sayToken) return;
       if (!listen) return;
@@ -602,7 +603,7 @@ export default function DriverScreen() {
       if (token !== s.sayToken) return;
       listenForAnswer();
     },
-    [appLang, listenForAnswer],
+    [voiceLang, listenForAnswer],
   );
 
   const checkDuplicates = useCallback(
@@ -836,7 +837,7 @@ export default function DriverScreen() {
       if (result.audio && !clear && scribeReady()) {
         const question = s.dlg;
         setUiStep("hearing");
-        void transcribeClip(result.audio, appLang).then((text) => {
+        void transcribeClip(result.audio, voiceLang).then((text) => {
           // Answered by a tap meanwhile, or the driver left: this one is too late.
           if (!s.alive || s.dlg !== question || s.capture) return;
           if (text === null) s.scribeDownUntil = Date.now() + FALLBACK_MS;
@@ -859,7 +860,7 @@ export default function DriverScreen() {
       // The sheet already offers ✓ / ✗, chips and a keyboard button, so only say why voice stopped.
       if (VOICE_NOTICES[result.outcome].offerTyping) setNotice({ kind: result.outcome });
     },
-    [appLang, heardNothing, lang, takeReply],
+    [voiceLang, heardNothing, lang, takeReply],
   );
 
   // ---- the seam -------------------------------------------------------------
@@ -884,7 +885,7 @@ export default function DriverScreen() {
       s.understand = controller;
       const utteranceLang = lang;
       setUnderstanding({ status: "loading" });
-      Promise.all([requestUnderstanding(text, utteranceLang, controller.signal), planFor(appLang)])
+      Promise.all([requestUnderstanding(text, utteranceLang, controller.signal), planFor(voiceLang)])
         .then(([result, plan]) => {
           if (controller.signal.aborted) return;
           setVoicePlan(plan);
@@ -898,7 +899,7 @@ export default function DriverScreen() {
           if (s.understand === controller) s.understand = null;
         });
     },
-    [answer, appLang, dispatch, lang, planFor],
+    [answer, voiceLang, dispatch, lang, planFor],
   );
 
   /** A spend entered by tapping: straight to the read-back, there is nothing to understand. */
@@ -913,7 +914,7 @@ export default function DriverScreen() {
       if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
       s.audioUrl = null;
       setLastHeard({ text, via: "typed", audioUrl: null, audioBytes: 0 });
-      void planFor(appLang).then((plan) => {
+      void planFor(voiceLang).then((plan) => {
         setVoicePlan(plan);
         dispatch({ type: "reset" });
         dispatch({
@@ -930,7 +931,7 @@ export default function DriverScreen() {
         });
       });
     },
-    [appLang, dispatch, planFor, t],
+    [voiceLang, dispatch, planFor, t],
   );
 
   /** A saved entry from the list: the app shows old and new and asks for a yes. */
@@ -942,12 +943,12 @@ export default function DriverScreen() {
       setOutcome(null);
       setUnderstanding(null);
       setLastHeard(null);
-      void planFor(appLang).then((plan) => {
+      void planFor(voiceLang).then((plan) => {
         setVoicePlan(plan);
         dispatch(event);
       });
     },
-    [appLang, dispatch, planFor],
+    [voiceLang, dispatch, planFor],
   );
   // ---------------------------------------------------------------------------
 
@@ -958,7 +959,7 @@ export default function DriverScreen() {
       if ((result.outcome === "ok" || result.outcome === "noisy") && result.audio && scribeReady()) {
         const audio = result.audio;
         setUnderstanding({ status: "loading" });
-        void transcribeClip(audio, appLang).then((text) => {
+        void transcribeClip(audio, voiceLang).then((text) => {
           if (!session.current.alive) return;
           // The service failed: for the next minutes the browser listens instead.
           if (text === null) session.current.scribeDownUntil = Date.now() + FALLBACK_MS;
@@ -985,13 +986,13 @@ export default function DriverScreen() {
       setNotice({ kind: result.outcome, heard: result.transcript || undefined });
       // Silence and noise are also said out loud ("Kuch sunai nahi diya, phir se boliye").
       if (result.outcome === "empty" || result.outcome === "noisy") {
-        void speakNatural(questionSpeech(result.outcome === "empty" ? "silence" : "noise", appLang), appLang);
+        void speakNatural(questionSpeech(result.outcome === "empty" ? "silence" : "noise", voiceLang), voiceLang);
       }
       // "Say it again" may help once; a blocked or missing mic will not get better.
       if (result.outcome === "empty" || result.outcome === "noisy" || result.outcome === "network" || result.outcome === "error") missed();
       else setTapOpen(true);
     },
-    [appLang, missed, onTranscript],
+    [voiceLang, missed, onTranscript],
   );
 
   // The capture callbacks read these through a ref, so they always call the latest version.
@@ -1014,11 +1015,11 @@ export default function DriverScreen() {
       cancelSpeech();
       s.sayToken += 1;
       setUiStep("listening");
-      beginCapture("confirm", appLang);
+      beginCapture("confirm", voiceLang);
       return;
     }
-    beginCapture("spend", appLang);
-  }, [appLang, beginCapture, support, voiceBlocked]);
+    beginCapture("spend", voiceLang);
+  }, [voiceLang, beginCapture, support, voiceBlocked]);
 
   const stopListening = useCallback(() => {
     const capture = session.current.capture;
@@ -1325,7 +1326,7 @@ export default function DriverScreen() {
         uiStep={uiStep}
         plan={voicePlan}
         lang={lang}
-        appLang={appLang}
+        appLang={voiceLang}
         naturalVoice={naturalVoice}
         spoken={spoken}
         lastHeard={lastHeard}

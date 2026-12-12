@@ -11,6 +11,8 @@ export type Vars = Record<string, string | number>;
 /** Cookie (readable by the server layout for `<html lang dir>`) and localStorage key. */
 export const LANG_COOKIE = "gk_lang";
 export const LANG_STORAGE_KEY = "gk.lang";
+/** The voice language on this device: a code, or "same" to follow the screen's language. */
+export const VOICE_STORAGE_KEY = "gk.voiceLang";
 
 /** Fill {name} placeholders; an unknown placeholder is left as it is so the gap is visible. */
 export function format(template: string, vars?: Vars): string {

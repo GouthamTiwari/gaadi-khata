@@ -16,7 +16,8 @@ import { speakNatural } from "@/lib/speech/natural";
 import { paySentence } from "@/lib/voice/pay-phrases";
 
 export function DriverPay({ data, cashInr, disabled }: { data: DriverOverview | null; cashInr: number | null; disabled: boolean }) {
-  const { t, lang } = useLang();
+  // The card is in the app language; what "Hear my pay" says is in the voice language.
+  const { t, voiceLang: lang } = useLang();
   const settled = data?.settled ?? null;
   const [ack, setAck] = useState<PayAck | null>(settled?.ack ?? null);
   const [sending, setSending] = useState(false);
@@ -176,7 +177,7 @@ function Hisaab({ settled }: { settled: NonNullable<DriverOverview["settled"]> }
 }
 
 function Listen({ speech, label, disabled }: { speech: () => string; label: string; disabled: boolean }) {
-  const { lang } = useLang();
+  const { voiceLang: lang } = useLang();
   return (
     <button
       type="button"

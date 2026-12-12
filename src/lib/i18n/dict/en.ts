@@ -32,6 +32,11 @@ export const en = {
   "lang.choose": "Choose your language",
   "lang.title": "Language",
   "lang.change": "Change language",
+  "lang.app": "App language",
+  "lang.voice": "Voice language",
+  "lang.voiceHint": "The language you speak in and the app speaks back",
+  "lang.sameAsApp": "Same as app language",
+  "lang.chooseVoice": "Choose the voice language",
 
   // Welcome screen
   "welcome.signIn": "Sign in",
