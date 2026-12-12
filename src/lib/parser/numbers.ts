@@ -60,7 +60,7 @@ export const TELUGU_NUMBERS: Record<number, readonly string[]> = {
   16: ["padahaaru", "padaharu"], 17: ["padihedu"], 18: ["paddenimidi"], 19: ["pandommidi"],
   20: ["iravai", "iruvai"], 30: ["muppai", "muppay"], 40: ["nalabhai", "nalabai"],
   50: ["yabhai", "yabai", "ebhai"], 60: ["aravai"], 70: ["debbai"], 80: ["enabhai", "enabai"],
-  90: ["tombhai", "tombai", "thombhai"],
+  90: ["tombhai", "tombai", "thombhai", "tonbhai"],
 };
 
 export const ENGLISH_NUMBERS: Record<number, readonly string[]> = {

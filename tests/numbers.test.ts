@@ -122,3 +122,18 @@ describe("amounts back to words", () => {
     }
   });
 });
+
+describe("Telugu script tens (ై written as one letter, split by NFD)", () => {
+  it.each([
+    ["యాభై", 50], ["ఇరవై", 20], ["ముప్పై", 30], ["నలభై", 40], ["తొంభై", 90],
+    ["మూడు వందల యాభై", 350], ["రెండు వందల ఇరవై ఐదు", 225],
+  ])("%s → %d", (text, value) => {
+    expect(parseNumber(text)).toBe(value);
+  });
+
+  it("reads a spoken Telugu toll in full", async () => {
+    const { parse } = await import("@/lib/parser");
+    const r = parse("టోల్ మూడు వందల యాభై", "te");
+    expect(r.entries[0]).toMatchObject({ category: "toll", amount_inr: 350 });
+  });
+});

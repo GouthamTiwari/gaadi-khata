@@ -88,7 +88,10 @@ function hasIndicScript(text: string): boolean {
 export function toLatin(text: string): string {
   if (!hasIndicScript(text)) return text;
   // Zero-width joiners sit inside Telugu words ("ఆన్‌లైన్"); they carry no sound.
-  const decomposed = text.normalize("NFD").replace(/[\u200C\u200D]/g, "").replace(DANDA, ".");
+  // NFD splits Telugu ై into ె + its length mark (U+0C56); join them back or
+  // every "-ai" ending (యాభై = yabhai, fifty) would read as "-e".
+  const decomposed = text.normalize("NFD").replace(/\u0C46\u0C56/g, "\u0C48")
+    .replace(/[\u200C\u200D]/g, "").replace(DANDA, ".");
   return decomposed.replace(/[ऀ-ॿ]+/g, (w) => convertWord(w, DEVANAGARI))
     .replace(/[ఀ-౿]+/g, (w) => convertWord(w, TELUGU));
 }
