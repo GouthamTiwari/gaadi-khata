@@ -293,6 +293,8 @@ export function resetSampleFleet(now: number = Date.now(), db: DB = getDb()): { 
         .all(fleetId, fleetId) as { p: string }[]
     ).map((r) => r.p);
     db.prepare(`DELETE FROM trip_photos WHERE trip_id IN ${inTrips}`).run(fleetId);
+    // The entries go, so the save keys that point at them go too.
+    db.prepare("DELETE FROM save_keys WHERE user_id IN (SELECT id FROM users WHERE fleet_id = ?)").run(fleetId);
     for (const table of ["locations", "truck_docs", "entries", "trips"]) {
       db.prepare(`DELETE FROM ${table} WHERE truck_id IN ${inFleet}`).run(fleetId);
     }

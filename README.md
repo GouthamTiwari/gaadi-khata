@@ -228,6 +228,9 @@ Every API route except `/api/health`, `/api/config` and sign-in needs a session:
 | No microphone or no voice support | Clear message and the tap screen; the whole flow works by tapping or typing |
 | A paid service slow, down or off | Falls back (see above) |
 | Trip already closed, or driver removed | Refuses to save, or refuses the sign-in, with a clear message |
+| Network gone after the app has opened | The phone understands the words itself; after the yes it says "Saved, kept on this phone" and shows "Waiting to send". It sends by itself when the network is back, also after a refresh |
+| Slow network, or the answer to a save is lost | Waits 20 seconds, keeps the save and sends it again later with the same one-time key, so the server keeps it once |
+| A kept save the server refuses later (trip settled meanwhile) | Says it could not be sent and asks to say it again |
 
 ## Tests
 
@@ -237,7 +240,7 @@ npm test
 npm run check
 ```
 
-`npm test` runs 1,194 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services. `tests/security.test.ts` finds every API route by itself and checks sign-in, roles, other fleets' data and bad input on each; `tests/robustness.test.ts` sends thousands of random sentences through every reader.
+`npm test` runs 1,263 tests (Vitest), with no network calls and no keys. They cover all **58 seed cases** in `seed/parser_cases.jsonl` (intent, entries, category, amount, quantity, unit and payment mode must match exactly; soft fields at 100%), a stress test that nothing is ever saved without a yes, sign-in, sessions and fleet isolation, flags, money, summary and settlement, reports, the owner's questions in ten languages and their answers, photos and who may open them, driver location and its consent, the ten-language dictionaries and speech text, and the optional ElevenLabs and Bedrock paths with mocked services. `tests/security.test.ts` finds every API route by itself and checks sign-in, roles, other fleets' data and bad input on each; `tests/robustness.test.ts` sends thousands of random sentences through every reader. `tests/save-key.test.ts` and `tests/outbox.test.ts` check that a save sent twice is kept once, including one whose answer was lost.
 
 ## Privacy and data
 
@@ -256,7 +259,7 @@ npm run check
 - No Google sign-in or email, no payments, no native mobile app.
 - **Location is not a GPS tracker:** a web page can read the position only while it is open, so the map shows "last seen", not a constant feed. Distance and progress are straight-line estimates.
 - **An owner who forgets his own PIN** cannot reset it in the app; an owner can reset a driver's.
-- **No offline queue:** a note recorded while the network is down must be said again.
+- **Offline needs the app already open:** a save made with no network waits on the phone and is sent later, but the app cannot be opened for the first time with no network (no installable app, by choice), and the browser's own speech recognition needs the network on most phones. Typing and the tap screen work offline.
 - **Deep understanding** (number words, every phrase type) is built for Hindi, Telugu and English; for the other seven languages the parser understands digits, the names of spends and ways of paying, yes, no and corrections. With an ElevenLabs key, listening covers all of them.
 - **Browser voices:** some phones and Windows have no voice for some languages (for example Telugu on Chrome for Windows); the app then reads in Hindi with a note, or uses ElevenLabs when a key is set.
 - **Android Chrome keeps no voice note without an ElevenLabs key:** the mic there cannot be shared between recording and the browser's recogniser. With a key the app records and ElevenLabs listens, so no words appear on screen while the driver speaks.

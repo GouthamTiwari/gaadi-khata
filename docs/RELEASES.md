@@ -4,7 +4,7 @@ Gaadi Khata has two versions. Each is a git tag, so either one can be checked ou
 
 ```
 git checkout v1.0.0     # the version submitted to the Scaler x Wispr Flow hackathon
-git checkout v2.2.0     # the version for the finals on 13 Dec 2026 (v2.0.0 and v2.1.0 were its first parts)
+git checkout v2.3.0     # the version for the finals on 13 Dec 2026 (v2.0.0 to v2.2.0 were its first parts)
 docker compose up --build
 ```
 
@@ -12,10 +12,22 @@ Each task's full notes are in `docs/changelogs/<NN>-<name>.md`, and `docs/CHANGE
 
 | Version | Tag | Branch | Date | Tests |
 |---|---|---|---|---|
-| Hackathon submission | `v1.0.0` | `main` (commit `3e8e3e4`) | 30 Nov 2026 | 660 |
+| Hackathon submission | `v1.0.0` | commit `3e8e3e4` (was `main` until 12 Dec) | 30 Nov 2026 | 660 |
 | Finals, first part | `v2.0.0` | `finals/prep` | 10 Dec 2026 | 1,031 |
 | Finals, trip money | `v2.1.0` | `finals/prep` | 11 Dec 2026 | 1,067 |
-| Finals | `v2.2.0` | `finals/prep` | 11 Dec 2026 | 1,194 |
+| Finals, tests and layout | `v2.2.0` | `finals/prep` | 11 Dec 2026 | 1,194 |
+| Finals | `v2.3.0` | `main` and `finals/prep` | 12 Dec 2026 | 1,263 |
+
+## v2.3.0: finals, hardening and offline saves (12 Dec 2026)
+
+`main` now carries the finals work (Scaler allowed updates before the finale); `v1.0.0` keeps the submitted version.
+
+| Task | What it adds | Commit |
+|---|---|---|
+| 29 | PIN lock that grows and survives a restart, cross-site writes refused, security headers, per-user limits on paid speech and AI; the full expense card (amount, how paid, voice note, bill photo, why it was flagged); lakh amounts read out right | `621ac46` |
+| fix | Telugu written tens no longer dropped ("మూడు వందల యాభై" is ₹350) | `9e3f1d3` |
+| cleanup | Dead code and unused labels removed; one error helper and one speaker button | `965ee23` |
+| 30 | Offline and once-only saves: the phone's outbox, a one-time key per save, the phone understanding the words itself when offline | see `v2.3.0` |
 
 ## v2.2.0: finals, tests, security and layout (11 Dec 2026)
 

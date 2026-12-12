@@ -13,4 +13,4 @@ Agent: builder (Opus) | Branch: finals/prep | Date: 2026-12-11
 - Not yet reviewed by a fresh reviewer, and not checked in the browser (CSP on the live pages, the detail sheet).
 - Scripts still need 'unsafe-inline' (Next.js inline scripts); a nonce-based CSP would remove it.
 ## Review log
-- Not reviewed yet.
+- Not reviewed by a separate agent. Checked in the browser on 12 Dec: the security headers do not block map tiles, the expense card or sign-in.

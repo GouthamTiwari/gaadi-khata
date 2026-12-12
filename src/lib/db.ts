@@ -187,6 +187,18 @@ CREATE TABLE IF NOT EXISTS login_guard (
   locked_until INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
 ) STRICT;
+
+-- One row per confirmed save that came with a key from the phone. The same key
+-- again (a retry after a lost answer, or the phone's offline queue sending it
+-- later) gets these entries back instead of a second copy. No foreign key: a
+-- reset of the sample fleet may remove the entries, and an old key stays harmless.
+CREATE TABLE IF NOT EXISTS save_keys (
+  user_id    INTEGER NOT NULL,
+  key        TEXT NOT NULL,
+  entry_ids  TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, key)
+) STRICT;
 `;
 
 /**

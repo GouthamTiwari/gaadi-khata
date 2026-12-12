@@ -200,7 +200,8 @@ export type RepoErrorCode =
   | "trip_open"
   | "driver_removed"
   | "photos_full"
-  | "already_changed";
+  | "already_changed"
+  | "already_saved";
 
 /** Thrown by write functions. Suggested HTTP mapping: not_found 404, invalid 400, others 409. */
 export class RepoError extends Error {
@@ -607,6 +608,38 @@ export function findRecentDuplicate(
  * yesterday's) and its voice note and bill photo, unless new ones came with it. A row
  * that was already changed or cancelled is refused, so nothing is counted twice.
  */
+/** How a save is told apart from a repeat of itself, and when the driver confirmed it. */
+export interface SaveOptions {
+  /** The phone's one-time key for this save, with the signed-in driver it belongs to. */
+  saveKey?: { userId: number; key: string } | null;
+  /** When the driver said yes (ms), for a save the phone kept while offline. */
+  confirmedAt?: number | null;
+}
+
+/** A save kept on the phone is dated when the driver confirmed it, at most this far back. */
+export const MAX_OFFLINE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The time to store for a new entry: the phone's confirm time when it is believable
+ * (not in the future, not before the trip began, not older than MAX_OFFLINE_AGE_MS),
+ * else now. A phone with a wrong clock can never move an entry outside its trip.
+ */
+export function entryTime(confirmedAt: number | null | undefined, tripOpenedAt: number, now: number = Date.now()): number {
+  if (typeof confirmedAt !== "number" || !Number.isSafeInteger(confirmedAt)) return now;
+  if (confirmedAt > now || now - confirmedAt > MAX_OFFLINE_AGE_MS) return now;
+  return Math.max(confirmedAt, tripOpenedAt);
+}
+
+/** The entries an earlier save with this key made, or null when the key is new. */
+export function entriesForSaveKey(userId: number, key: string, db: DB = getDb()): Entry[] | null {
+  const row = db.prepare("SELECT entry_ids FROM save_keys WHERE user_id = ? AND key = ?").get(userId, key) as
+    | { entry_ids: string }
+    | undefined;
+  if (!row) return null;
+  const ids = JSON.parse(row.entry_ids) as number[];
+  return ids.map((id) => getEntry(id, db)).filter((e): e is Entry => e !== null);
+}
+
 export function insertConfirmedEntries(
   tripId: number,
   entries: readonly ParsedEntry[],
@@ -616,6 +649,7 @@ export function insertConfirmedEntries(
   location: { lat: number; lng: number } | null = null,
   photoPath: string | null = null,
   replaces: number | null = null,
+  options: SaveOptions = {},
 ): Entry[] {
   requireId(tripId, "tripId");
   if (!Array.isArray(entries) || entries.length === 0) {
@@ -634,7 +668,13 @@ export function insertConfirmedEntries(
        @place, @vehicle, @payment_mode, @counterparty, @transcript, 'confirmed', @audio_path, @created_at, @lat, @lng, @photo_path)`,
   );
 
+  const saveKey = options.saveKey ?? null;
   return db.transaction(() => {
+    // Checked inside the transaction too: two copies of one save sent at once
+    // (the live try and the offline queue) cannot both get in.
+    if (saveKey && entriesForSaveKey(saveKey.userId, saveKey.key, db) !== null) {
+      throw new RepoError("already_saved", "this save was already made");
+    }
     const trip = getTrip(tripId, db);
     if (!trip) throw new RepoError("not_found", `trip ${tripId} not found`);
     if (trip.status !== "open") throw new RepoError("trip_closed", `trip ${tripId} is closed`);
@@ -649,7 +689,7 @@ export function insertConfirmedEntries(
       throw new RepoError("already_changed", `entry ${replaces} was already changed`);
     }
     if (old) db.prepare("UPDATE entries SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(Date.now(), old.id);
-    const createdAt = old?.created_at ?? Date.now();
+    const createdAt = old?.created_at ?? entryTime(options.confirmedAt, trip.opened_at);
     const at = old ?? location;
     const ids = clean.map(
       (e) =>
@@ -666,6 +706,14 @@ export function insertConfirmedEntries(
           photo_path: photoPath ?? old?.photo_path ?? null,
         }).lastInsertRowid as number,
     );
+    if (saveKey) {
+      db.prepare("INSERT INTO save_keys (user_id, key, entry_ids, created_at) VALUES (?, ?, ?, ?)").run(
+        saveKey.userId,
+        saveKey.key,
+        JSON.stringify(ids),
+        Date.now(),
+      );
+    }
     return ids.map((id) => getEntry(id, db) as Entry);
   })();
 }

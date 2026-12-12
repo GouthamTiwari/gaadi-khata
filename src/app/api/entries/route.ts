@@ -6,7 +6,7 @@ import { isLatLng } from "@/lib/geo";
 import { formatInr } from "@/lib/money";
 import { errorResponse, withUrls } from "@/lib/owner-data";
 import { MAX_PHOTO_BYTES, readPhoto, removePhoto, savePhoto } from "@/lib/photo-store";
-import { assignedTruck, getDriverView, getTrip, insertConfirmedEntries } from "@/lib/repo";
+import { assignedTruck, entriesForSaveKey, type Entry, getDriverView, getTrip, insertConfirmedEntries, RepoError } from "@/lib/repo";
 
 // SQLite and the file system are Node-only.
 export const runtime = "nodejs";
@@ -28,6 +28,34 @@ function position(form: FormData): { lat: number; lng: number } | null {
   return isLatLng(lat, lng) ? { lat, lng } : null;
 }
 
+/** The phone's one-time key for a save: letters, digits and dashes (a UUID fits). */
+const SAVE_KEY = /^[A-Za-z0-9-]{8,64}$/;
+
+/** The confirm time the phone sent (ms), or null. Checked again in repo.entryTime. */
+function confirmedAt(form: FormData): number | null {
+  const raw = form.get("confirmedAt");
+  return typeof raw === "string" && /^\d{1,15}$/.test(raw.trim()) ? Number(raw.trim()) : null;
+}
+
+/**
+ * The answer to a save: the rows, whether a clip is kept, and the driver's new
+ * balance (only while the truck is still his, as a repeat may come much later).
+ */
+function savedResponse(saved: Entry[], truckId: number, userId: number, replayed: boolean): Response {
+  const view = assignedTruck(userId)?.id === truckId ? getDriverView(truckId) : null;
+  const balanceInr = view?.balanceInr ?? null;
+  return Response.json(
+    {
+      entries: saved.map(withUrls),
+      audioSaved: saved.some((e) => e.audio_path !== null),
+      balanceInr,
+      balanceText: balanceInr === null ? null : formatInr(balanceInr),
+      replayed,
+    },
+    { status: 201 },
+  );
+}
+
 function idField(form: FormData, name: string): number | null {
   const raw = form.get(name);
   if (typeof raw !== "string" || !/^\d{1,9}$/.test(raw.trim())) return null;
@@ -45,6 +73,12 @@ function idField(form: FormData, name: string): number | null {
  *   photo       optional photo of the bill (JPEG, at most 2 MB)
  *   replaces    optional id of the entry this one corrects; it is cancelled in the same step
  *   lat, lng    optional position; kept only if the driver shares his location
+ *   saveKey     optional one-time key from the phone (8-64 letters, digits, dashes).
+ *               The same key again returns the first save's rows (201, replayed: true)
+ *               and writes nothing: a retry or the offline queue never saves twice.
+ *               Checked before the trip, so a save made just before the owner
+ *               closed the trip is still answered as saved.
+ *   confirmedAt optional ms time the driver said yes (offline saves); see repo.entryTime
  * Everything is checked BEFORE anything is written: every entry against the
  * schema + whole rupees, the trip belongs to the truck and is open (409 if
  * closed), and the size and type of the clip and photo. Then the files are written and
@@ -74,6 +108,20 @@ export async function POST(request: Request): Promise<Response> {
   const truckId = idField(form, "truckId");
   const tripId = idField(form, "tripId");
   if (!truckId || !tripId) return jsonError(400, "invalid", "truckId and tripId must be positive whole numbers");
+
+  const rawKey = form.get("saveKey");
+  if (rawKey !== null && (typeof rawKey !== "string" || !SAVE_KEY.test(rawKey))) {
+    return jsonError(400, "invalid", "saveKey must be 8 to 64 letters, digits or dashes");
+  }
+  const saveKey = rawKey === null ? null : { userId: me.value.user.id, key: rawKey };
+  if (saveKey) {
+    try {
+      const earlier = entriesForSaveKey(saveKey.userId, saveKey.key);
+      if (earlier) return savedResponse(earlier, truckId, saveKey.userId, true);
+    } catch (err) {
+      return errorResponse(err);
+    }
+  }
 
   const transcript = form.get("transcript");
   if (typeof transcript !== "string" || transcript.length > MAX_TRANSCRIPT_CHARS) {
@@ -135,24 +183,18 @@ export async function POST(request: Request): Promise<Response> {
         me.value.user.share_location === 1 ? position(form) : null,
         newPhoto,
         form.has("replaces") ? (idField(form, "replaces") ?? 0) : null,
+        { saveKey, confirmedAt: confirmedAt(form) },
       );
     } catch (err) {
       if (audioPath) removeClip(audioPath);
       if (newPhoto) removePhoto(newPhoto);
+      // Another copy of this save got in first: answer with its rows.
+      if (saveKey && err instanceof RepoError && err.code === "already_saved") {
+        return savedResponse(entriesForSaveKey(saveKey.userId, saveKey.key) ?? [], truckId, saveKey.userId, true);
+      }
       throw err;
     }
-
-    const view = getDriverView(truckId);
-    const balanceInr = view?.balanceInr ?? null;
-    return Response.json(
-      {
-        entries: saved.map(withUrls),
-        audioSaved: audioPath !== null,
-        balanceInr,
-        balanceText: balanceInr === null ? null : formatInr(balanceInr),
-      },
-      { status: 201 },
-    );
+    return savedResponse(saved, truckId, me.value.user.id, false);
   } catch (err) {
     return errorResponse(err);
   }

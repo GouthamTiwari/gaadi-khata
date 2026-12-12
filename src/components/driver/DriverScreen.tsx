@@ -20,6 +20,7 @@ import {
   type Effect,
   type SavedEntry,
 } from "@/lib/dialogue";
+import { browserStore, flushOutbox, newSaveKey, RETRY_MS, sendSave, waitingCount, type OutboxItem, type OutboxStore } from "@/lib/outbox";
 import { parse } from "@/lib/parser";
 import { shrinkPhoto } from "@/lib/photo";
 import { readbackLang } from "@/lib/readback";
@@ -115,6 +116,9 @@ function clipToSend(audio: Blob | null): Blob | null {
   return audio.type.toLowerCase().startsWith("audio/") ? audio : null;
 }
 
+/** A slow network should not hold up the read-back longer than this. */
+const UNDERSTAND_TIMEOUT_MS = 8_000;
+
 function clipFileName(type: string): string {
   if (type.includes("mp4")) return "clip.m4a";
   if (type.includes("ogg")) return "clip.ogg";
@@ -168,6 +172,10 @@ export default function DriverScreen() {
   // ElevenLabs speaks (server-side voice): the phone's own voice list does not matter then.
   const [naturalVoice, setNaturalVoice] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Saves kept on this phone until the network is back, and kept ones the server refused.
+  const [queued, setQueued] = useState(0);
+  const [unsent, setUnsent] = useState(0);
+  const box = useRef<OutboxStore | null>(null);
   // The dialogue (src/lib/dialogue.ts) and what the screen is doing for it right now.
   const [dlg, setDlgState] = useState<DialogueState>(INITIAL_STATE);
   const [uiStep, setUiStep] = useState<ConfirmStep>("waiting");
@@ -221,6 +229,12 @@ export default function DriverScreen() {
     scribeDownUntil: number;
     /** Voice plan per language (voices load once). undefined = not looked up yet. */
     plans: Partial<Record<AppLang, VoicePlan | null>>;
+    /** The signed-in driver: the outbox sends only his saves. */
+    userId: number | null;
+    /** Keys of saves being sent right now, so the outbox does not send them too. */
+    sending: Set<string>;
+    /** The outbox is being sent; one round at a time. */
+    flushing: boolean;
   }>({
     capture: null,
     captureSeq: 0,
@@ -247,6 +261,9 @@ export default function DriverScreen() {
     misses: 0,
     scribeDownUntil: 0,
     plans: {},
+    userId: null,
+    sending: new Set(),
+    flushing: false,
   });
 
   useEffect(() => {
@@ -293,6 +310,47 @@ export default function DriverScreen() {
         if (!signal?.aborted) setInfoError(true);
       });
   }, []);
+
+  /** The outbox (IndexedDB), opened on first use. */
+  const outbox = useCallback(() => (box.current ??= browserStore()), []);
+
+  /** Sends the saves kept on this phone. Safe to call often: one round at a time. */
+  const flushNow = useCallback(async () => {
+    const s = session.current;
+    if (s.userId === null || s.flushing) return;
+    s.flushing = true;
+    try {
+      const r = await flushOutbox(outbox(), s.userId, s.sending);
+      if (!s.alive) return;
+      setQueued(r.left);
+      if (r.refused.length > 0) setUnsent((n) => n + r.refused.length);
+      if (r.sent > 0 && s.truckId !== null) void loadInfo(s.truckId);
+    } catch {
+      // The outbox could not be read; the next round tries again.
+    } finally {
+      s.flushing = false;
+    }
+  }, [loadInfo, outbox]);
+
+  // Send what is waiting when the screen opens and whenever the network comes back.
+  const userId = me?.user.id ?? null;
+  useEffect(() => {
+    session.current.userId = userId;
+    if (userId === null) return;
+    void flushNow();
+    const onOnline = () => void flushNow();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [userId, flushNow]);
+
+  // While something waits, try again now and then ("online" is not always reported).
+  useEffect(() => {
+    if (queued === 0) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) void flushNow();
+    }, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [queued, flushNow]);
 
   useEffect(() => {
     session.current.truckId = truckId;
@@ -599,46 +657,66 @@ export default function DriverScreen() {
     }
   };
 
-  /** Runs a `save` effect: the driver already said yes to exactly these entries. */
+  /**
+   * Runs a `save` effect: the driver already said yes to exactly these entries.
+   * The save goes into the phone's outbox first, then is sent with its one-time key.
+   * No network or no clear answer: it stays in the outbox and the driver hears it
+   * is kept on the phone. The server refusing it (trip closed...) is shown as before.
+   */
   const saveEntries = useCallback(
     async (e: Extract<Effect, { type: "save" }>) => {
       const s = session.current;
       const op = ++s.opSeq;
       const driver = s.info;
       setUiStep("saving");
-      if (!driver?.trip) {
+      if (!driver?.trip || s.userId === null) {
         dispatch({ type: "save_failed", message: saveErrorKey(-1) });
         return;
       }
-      const form = new FormData();
-      form.append("entries", JSON.stringify(e.entries));
-      form.append("transcript", e.transcript);
-      form.append("truckId", String(driver.truck.id));
-      form.append("tripId", String(driver.trip.id));
       const where = whereNow();
-      if (where) {
-        form.append("lat", String(where.lat));
-        form.append("lng", String(where.lng));
-      }
       const clip = clipToSend(e.audio);
-      if (clip) form.append("audio", clip, clipFileName(clip.type));
-      if (s.bill) form.append("photo", s.bill.blob, "bill.jpg");
-      if (e.replaces !== null) form.append("replaces", String(e.replaces));
-
-      let status = 0;
-      let body: { balanceInr?: number | null; balanceText?: string | null; audioSaved?: boolean; error?: string } = {};
+      const item: OutboxItem = {
+        key: newSaveKey(),
+        userId: s.userId,
+        truckId: driver.truck.id,
+        tripId: driver.trip.id,
+        entries: e.entries,
+        transcript: e.transcript,
+        confirmedAt: Date.now() + s.skewMs,
+        lat: where?.lat ?? null,
+        lng: where?.lng ?? null,
+        audio: clip,
+        audioName: clip ? clipFileName(clip.type) : null,
+        photo: s.bill?.blob ?? null,
+        replaces: e.replaces,
+      };
+      const store = outbox();
+      s.sending.add(item.key);
+      let result;
       try {
-        const res = await fetch("/api/entries", { method: "POST", body: form });
-        status = res.status;
-        body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      } catch {
-        const gone = body.error === "already_changed";
+        await store.put(item).catch(() => undefined);
+        result = await sendSave(item);
+        if (result.kind !== "later") await store.remove(item.key).catch(() => undefined);
+      } finally {
+        s.sending.delete(item.key);
+      }
+
+      if (result.kind === "later") {
+        // Kept on the phone: it goes by itself when the network is back.
+        setNotice(null);
+        setOutcome({ kind: "saved", count: e.entries.length, balanceInr: null, audioSaved: false, hadAudio: false, note: "entry.queued" });
+        setQueued(await waitingCount(store, item.userId).catch(() => 1));
+        if (op === s.opSeq) dispatch({ type: "save_done", count: e.entries.length });
+        return;
+      }
+      if (result.kind === "refused") {
+        const gone = result.body.error === "already_changed";
         if (gone) void loadInfo(driver.truck.id); // the list was out of date
-        if (op === s.opSeq) dispatch({ type: "save_failed", message: gone ? "edit.gone" : saveErrorKey(status) });
+        if (op === s.opSeq) dispatch({ type: "save_failed", message: gone ? "edit.gone" : saveErrorKey(result.status) });
         return;
       }
 
+      const body = result.body;
       const note = e.replaces === null ? undefined : "entry.oldCancelled";
       setNotice(null);
       setOutcome({
@@ -657,9 +735,11 @@ export default function DriverScreen() {
         setInfo(next);
       }
       void loadInfo(driver.truck.id);
+      // The network works: send anything still waiting from before.
+      void flushNow();
       if (op === s.opSeq) dispatch({ type: "save_done", count: e.entries.length });
     },
-    [dispatch, loadInfo, whereNow],
+    [dispatch, flushNow, loadInfo, outbox, whereNow],
   );
 
   const cancelSaved = useCallback(
@@ -1127,6 +1207,25 @@ export default function DriverScreen() {
           {t("err.staleData")}
         </p>
       )}
+      {queued > 0 && (
+        <p
+          role="status"
+          data-testid="outbox-waiting"
+          className="mt-3 inline-flex items-center gap-1.5 self-start rounded-full bg-gk-yellow/15 px-3 py-1 text-caption font-medium text-gk-yellow"
+        >
+          <Icon name="refresh" size={14} />
+          {t("queue.waiting", { count: queued })}
+        </p>
+      )}
+      {unsent > 0 && (
+        <div role="alert" className="mt-3 flex items-center gap-2 text-caption text-gk-yellow">
+          <Icon name="warning" size={16} />
+          <span className="min-w-0 flex-1 break-words">{t("queue.refused", { count: unsent })}</span>
+          <button type="button" onClick={() => setUnsent(0)} className="min-h-12 shrink-0 px-2 font-semibold text-gk-text">
+            {t("common.close")}
+          </button>
+        </div>
+      )}
 
       <section aria-label={t("mic.label")} className="flex flex-col items-center justify-center gap-3 pt-4 pb-2">
         <MicButton
@@ -1246,15 +1345,29 @@ export default function DriverScreen() {
   );
 }
 
-/** POST the transcript. Rejects on network or HTTP errors (shown as a "try again" line). */
+/**
+ * POST the transcript. With no network (or the server failing) the phone uses the
+ * same built-in rule parser itself, so a spend can still be read back, confirmed
+ * and kept in the outbox. Only a cancelled request rejects.
+ */
 async function requestUnderstanding(text: string, lang: Lang, signal: AbortSignal): Promise<UnderstandResult> {
-  const res = await fetch("/api/understand", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, lang }),
-    signal,
-  });
-  if (!res.ok) throw new Error(`understand failed: HTTP ${res.status}`);
-  return (await res.json()) as UnderstandResult;
+  try {
+    const res = await fetch("/api/understand", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang }),
+      // AbortSignal.any is missing on older phone browsers: then only the driver's cancel applies.
+      signal: typeof AbortSignal.any === "function" ? AbortSignal.any([signal, AbortSignal.timeout(UNDERSTAND_TIMEOUT_MS)]) : signal,
+    });
+    if (res.ok) return (await res.json()) as UnderstandResult;
+  } catch (err) {
+    if (signal.aborted) throw err;
+  }
+  return understandOnPhone(text, lang);
+}
+
+/** The rule parser on the phone, the same one the server runs first. */
+function understandOnPhone(text: string, lang: Lang): UnderstandResult {
+  return { ...parse(text, lang), source: "parser" };
 }
 
