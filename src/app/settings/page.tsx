@@ -138,8 +138,9 @@ export default function SettingsPage() {
             value={look}
             onChange={pickLook}
             segments={[
-              { value: "classic", label: t("look.classic") },
-              { value: "bahi", label: t("look.new") },
+              // Named the way drivers would: the dark dashboard of a night run, and the red-cloth bahi khata.
+              { value: "classic", label: t("look.night") },
+              { value: "bahi", label: t("look.bahi") },
             ]}
           />
         </div>

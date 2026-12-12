@@ -26,8 +26,8 @@ export const bn: Dict = {
   "lang.sameAsApp": "অ্যাপের ভাষার মতোই",
   "lang.chooseVoice": "কণ্ঠের ভাষা বেছে নিন",
   "look.title": "চেহারা",
-  "look.classic": "পুরনো",
-  "look.new": "নতুন",
+  "look.night": "রাতের সফর",
+  "look.bahi": "বহি খাতা",
 
   "welcome.signIn": "লগ ইন করুন",
   "welcome.createFleet": "নতুন ফ্লিট বানান",

@@ -26,8 +26,8 @@ export const gu: Dict = {
   "lang.sameAsApp": "ઍપની ભાષા જેવી જ",
   "lang.chooseVoice": "અવાજની ભાષા પસંદ કરો",
   "look.title": "દેખાવ",
-  "look.classic": "જૂનો",
-  "look.new": "નવો",
+  "look.night": "રાતની સફર",
+  "look.bahi": "બહી ખાતું",
 
   "welcome.signIn": "લૉગ ઇન કરો",
   "welcome.createFleet": "નવો ફ્લીટ બનાવો",

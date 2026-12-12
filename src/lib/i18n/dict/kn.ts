@@ -26,8 +26,8 @@ export const kn: Dict = {
   "lang.sameAsApp": "ಆ್ಯಪ್ ಭಾಷೆಯಂತೆಯೇ",
   "lang.chooseVoice": "ಧ್ವನಿ ಭಾಷೆ ಆರಿಸಿ",
   "look.title": "ನೋಟ",
-  "look.classic": "ಹಳೆಯದು",
-  "look.new": "ಹೊಸದು",
+  "look.night": "ರಾತ್ರಿ ಪಯಣ",
+  "look.bahi": "ಬಹಿ ಖಾತೆ",
 
   "welcome.signIn": "ಲಾಗಿನ್ ಆಗಿ",
   "welcome.createFleet": "ಹೊಸ ಫ್ಲೀಟ್ ಮಾಡಿ",

@@ -26,8 +26,8 @@ export const te: Dict = {
   "lang.sameAsApp": "యాప్ భాష లాగే",
   "lang.chooseVoice": "వాయిస్ భాష ఎంచుకోండి",
   "look.title": "రూపం",
-  "look.classic": "పాతది",
-  "look.new": "కొత్తది",
+  "look.night": "రాత్రి ప్రయాణం",
+  "look.bahi": "బహీ ఖాతా",
 
   "welcome.signIn": "లాగిన్ అవ్వండి",
   "welcome.createFleet": "కొత్త ఫ్లీట్ పెట్టండి",

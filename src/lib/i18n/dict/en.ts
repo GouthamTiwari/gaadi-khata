@@ -38,8 +38,8 @@ export const en = {
   "lang.sameAsApp": "Same as app language",
   "lang.chooseVoice": "Choose the voice language",
   "look.title": "Look",
-  "look.classic": "Classic",
-  "look.new": "New",
+  "look.night": "Night Drive",
+  "look.bahi": "Bahi Khata",
 
   // Welcome screen
   "welcome.signIn": "Sign in",

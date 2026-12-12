@@ -26,8 +26,8 @@ export const ml: Dict = {
   "lang.sameAsApp": "ആപ്പ് ഭാഷ തന്നെ",
   "lang.chooseVoice": "ശബ്ദ ഭാഷ തിരഞ്ഞെടുക്കുക",
   "look.title": "രൂപം",
-  "look.classic": "പഴയത്",
-  "look.new": "പുതിയത്",
+  "look.night": "രാത്രി യാത്ര",
+  "look.bahi": "ബഹി ഖാത",
 
   "welcome.signIn": "ലോഗിൻ ചെയ്യുക",
   "welcome.createFleet": "പുതിയ ഫ്ലീറ്റ് തുടങ്ങുക",
