@@ -30,7 +30,7 @@ export default function TruckCard({ truck, live, nowMs, onOpen }: TruckCardProps
     <button
       type="button"
       onClick={() => onOpen(truck.truck.id)}
-      className="flex size-full min-w-0 flex-col gap-3 rounded-[20px] border border-gk-text/[0.08] bg-gk-surface p-4 text-start transition-[transform,border-color] duration-150 hover:border-gk-text/20 ease-gk-spring active:scale-[0.985] motion-reduce:transition-none"
+      className={`${truck.flagCount > 0 ? "gk-ribbon-card " : ""}flex size-full min-w-0 flex-col gap-3 rounded-[20px] border border-gk-text/[0.08] bg-gk-surface p-4 text-start transition-[transform,border-color] duration-150 hover:border-gk-text/20 ease-gk-spring active:scale-[0.985] motion-reduce:transition-none`}
     >
       <span className="flex w-full items-start gap-3">
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-gk-raised text-gk-text">
@@ -40,7 +40,7 @@ export default function TruckCard({ truck, live, nowMs, onOpen }: TruckCardProps
           <TruckTitle name={truck.truck.name} plate={truck.truck.plate} />
         </span>
         {truck.flagCount > 0 && (
-          <StatusPill tone="flag" className="shrink-0">
+          <StatusPill tone="flag" className="gk-ribbon shrink-0">
             {t("flag.count", { count: truck.flagCount })}
           </StatusPill>
         )}

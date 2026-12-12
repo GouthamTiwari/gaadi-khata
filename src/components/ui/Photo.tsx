@@ -51,7 +51,7 @@ export function PhotoThumb({ src, label, className = "size-20" }: { src: string;
         type="button"
         aria-label={label}
         onClick={() => dialog.current?.showModal()}
-        className={`shrink-0 overflow-hidden rounded-[14px] bg-gk-raised ring-1 ring-inset ring-white/10 ${className}`}
+        className={`shrink-0 overflow-hidden rounded-[14px] bg-gk-raised ring-1 ring-inset ring-white/10 gk-hairline ${className}`}
       >
         {/* Private pictures behind the sign-in: Next's image service has no session, so it cannot load them. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

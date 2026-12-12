@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `bahi:` classes apply only in the bahi look (<html data-ui="bahi">); classic ignores them. */
+@custom-variant bahi (&:where([data-ui="bahi"], [data-ui="bahi"] *));
+
 /*
  * Gaadi Khata design tokens (docs/V2_CONTRACT.md §4): Goutham's six-colour
  * palette plus Apple's dark-mode status colours. Components use them through
@@ -20,6 +23,10 @@
   --gk-in: #3987b5; /* money in: freight */
   --gk-out: #c98443; /* money out: spends */
   --gk-sky: #8cc8e8; /* links, the active tab */
+  /* Bahi-only accents; classic falls back to its own colours. */
+  --gk-brand: #2f7cab;
+  --gk-mic: var(--gk-text);
+  --gk-plate: transparent;
 
   --gk-font:
     "Anek Latin Variable", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali",
@@ -30,6 +37,35 @@
   --gk-font-urdu:
     "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic",
     "Segoe UI", -apple-system, system-ui, sans-serif;
+}
+
+/*
+ * The "bahi" look: cream bahi-khata paper, dark ink, bahi red, marigold mic.
+ * The same variables remapped, so every screen re-skins at once. Each pair is
+ * checked for WCAG contrast in tests/bahi-contrast.test.ts.
+ */
+[data-ui="bahi"] {
+  --gk-ink: #fbf5e9; /* page */
+  --gk-surface: #fffdf8; /* paper: cards, sheets */
+  --gk-raised: #f1e7d3;
+  --gk-muted: #d9ccb4; /* rules and borders */
+  --gk-subtle: #5c5247; /* secondary text */
+  --gk-text: #1c1712; /* ink */
+  --gk-green: #1b7a3a;
+  --gk-yellow: #8a5a00; /* check this */
+  --gk-red: #b3261e;
+  --gk-in: #2f6f96;
+  --gk-out: #a35a17;
+  --gk-sky: #0b5c8a;
+  --gk-brand: #a4161a; /* bahi red, paper text on it */
+  --gk-mic: #f5b700; /* marigold, ink text on it */
+  --gk-plate: #f7c600; /* number plate, #111 text */
+  --gk-font:
+    "Anek Latin Variable", "Anek Devanagari Variable", "Anek Telugu Variable", -apple-system, BlinkMacSystemFont, system-ui,
+    "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Tamil",
+    "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Nirmala UI", "Mangal", "Vrinda", "Gautami", "Latha",
+    "Shruti", "Tunga", "Kartika", sans-serif;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -45,6 +81,9 @@
   --color-gk-in: var(--gk-in);
   --color-gk-out: var(--gk-out);
   --color-gk-sky: var(--gk-sky);
+  --color-gk-brand: var(--gk-brand);
+  --color-gk-mic: var(--gk-mic);
+  --color-gk-plate: var(--gk-plate);
 
   /* Apple-style type scale: large title 34, body 17, caption 13. */
   --text-large-title: 2.125rem;
@@ -75,6 +114,29 @@
   --animate-gk-pulse: gk-pulse 1.4s ease-out infinite;
   --animate-gk-shimmer: gk-shimmer 1.6s ease-in-out infinite;
   --animate-gk-spin: gk-spin 0.9s linear infinite;
+  --animate-gk-stamp: gk-stamp 200ms var(--ease-gk-spring) both;
+}
+
+/* The saved slip is stamped: a quick press-down onto the paper. */
+@keyframes gk-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.3) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+/* Bahi mic while listening: a red ring that breathes out. */
+@keyframes gk-pulse-red {
+  0% {
+    box-shadow: 0 0 0 0 rgb(179 38 30 / 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 26px rgb(179 38 30 / 0);
+  }
 }
 
 @keyframes gk-sheet-in {
@@ -169,14 +231,17 @@ body {
 .gk-screen ::selection {
   background: rgb(204 208 206 / 0.3);
 }
+[data-ui="bahi"] .gk-screen ::selection {
+  background: rgb(245 183 0 / 0.35);
+}
 
 /* Native <dialog> backdrop for the bottom sheet. */
 dialog.gk-sheet::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
 
-/* Leaflet map: the standard OpenStreetMap tiles turned dark to match the app. */
-.gk-map .leaflet-tile-pane {
+/* Leaflet map: the standard OpenStreetMap tiles turned dark to match the app (classic only). */
+html:not([data-ui="bahi"]) .gk-map .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.92) contrast(0.88);
 }
 .gk-map.leaflet-container {
@@ -184,7 +249,7 @@ dialog.gk-sheet::backdrop {
   font: inherit;
 }
 .gk-map.leaflet-container .leaflet-control-attribution {
-  background: rgb(6 20 27 / 0.75);
+  background: color-mix(in srgb, var(--gk-ink) 80%, transparent);
   color: var(--gk-subtle);
   font-size: 11px;
 }
@@ -198,6 +263,164 @@ dialog.gk-sheet::backdrop {
   border-color: var(--gk-muted);
   background: var(--gk-surface);
   color: var(--gk-text);
+}
+
+/* ---------------------------------------------------------------------------
+ * Bahi look: the few things the variables alone cannot do. All scoped to
+ * [data-ui="bahi"], so classic is untouched. Motion is switched off for
+ * reduced motion by the global rule at the end of this file.
+ * ------------------------------------------------------------------------- */
+[data-ui="bahi"] {
+  --shadow-gk-soft: 0 6px 18px rgb(60 40 20 / 0.12), 0 1px 0 rgb(255 255 255 / 0.6) inset;
+}
+[data-ui="bahi"] dialog.gk-sheet::backdrop {
+  background: rgb(28 23 18 / 0.45);
+}
+/* Indian scripts need room above and below the line, so matras never clip. */
+[data-ui="bahi"]:is(:lang(hi), :lang(mr), :lang(te), :lang(kn), :lang(ta), :lang(ml), :lang(bn), :lang(gu)) body {
+  line-height: 1.5;
+}
+[data-ui="bahi"] .gk-screen :is(:lang(hi), :lang(mr), :lang(te), :lang(kn), :lang(ta), :lang(ml), :lang(bn), :lang(gu)) p {
+  line-height: 1.55;
+}
+/* Big money: the amount on a slip and the cash in hand. */
+[data-ui="bahi"] .gk-amount {
+  font-size: clamp(2.5rem, 11vw, 3.5rem);
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Number plate: yellow, black letters, a thin dark border, like the real one. */
+[data-ui="bahi"] .gk-plate {
+  display: inline-block;
+  background: var(--gk-plate);
+  color: #111111;
+  border: 2px solid #111111;
+  border-radius: 4px;
+  padding: 0 0.4em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Khata slip: paper with a ruled top edge, like a page of the bahi. */
+[data-ui="bahi"] .gk-slip {
+  background: var(--gk-surface);
+  border-top: 3px solid var(--gk-brand);
+  box-shadow: 0 1px 0 var(--gk-muted), 0 6px 16px rgb(60 40 20 / 0.08);
+  --tw-ring-color: var(--gk-muted);
+}
+/* An unsure field: an amber underline as well as the "Check" label. */
+[data-ui="bahi"] .gk-low > span:first-child {
+  text-decoration: underline 3px var(--gk-mic);
+  text-underline-offset: 5px;
+}
+
+/* The marigold mic. */
+[data-ui="bahi"] .gk-mic {
+  background: var(--gk-mic);
+  color: var(--gk-text);
+}
+[data-ui="bahi"] .gk-mic:hover:not(:disabled) {
+  background: #ffc61a;
+}
+[data-ui="bahi"] .gk-mic[data-state="listening"],
+[data-ui="bahi"] .gk-mic[data-state="starting"] {
+  background: var(--gk-mic);
+  color: var(--gk-text); /* the stop square stays ink: red on marigold is only 3.6:1 */
+  outline: 4px solid var(--gk-red);
+  outline-offset: 4px;
+  animation: gk-pulse-red 1.4s ease-out infinite;
+}
+[data-ui="bahi"] .gk-mic[data-state="finishing"] {
+  outline: 3px dotted var(--gk-text);
+  outline-offset: 6px;
+  animation: gk-spin 3s linear infinite;
+}
+[data-ui="bahi"] .gk-mic[data-state="finishing"] > svg {
+  animation: gk-spin 3s linear infinite reverse; /* the icon stays still while the ring turns */
+}
+[data-ui="bahi"] .gk-mic[data-unavailable="true"] {
+  background: var(--gk-raised);
+  color: var(--gk-subtle);
+}
+.gk-mic-secs {
+  display: none;
+}
+[data-ui="bahi"] .gk-mic-secs {
+  display: block;
+}
+
+/* Yes / no in the thumb zone: tall, and yes is green with its check. */
+[data-ui="bahi"] .gk-confirm button {
+  min-height: 64px;
+  font-size: 1.1875rem;
+}
+[data-ui="bahi"] .gk-confirm .gk-yes:not(:disabled) {
+  background: var(--gk-green);
+  color: #ffffff;
+}
+
+/* The saved slip's stamp. */
+.gk-stamp-word {
+  display: none;
+}
+[data-ui="bahi"] .gk-stamp-word {
+  display: inline-block;
+  border: 3px solid var(--gk-green);
+  border-radius: 6px;
+  color: var(--gk-green);
+  padding: 0.1em 0.6em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  animation: var(--animate-gk-stamp);
+}
+[data-ui="bahi"] .gk-stamp-hide {
+  display: none;
+}
+
+/* A flag on an owner's card: a red ribbon tab on the card's edge. */
+[data-ui="bahi"] .gk-ribbon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 14px;
+  border-radius: 0 0 6px 6px;
+  background: var(--gk-red);
+  color: #ffffff;
+  padding: 6px 10px 8px;
+  box-shadow: 0 2px 4px rgb(60 40 20 / 0.2);
+}
+[data-ui="bahi"] .gk-ribbon-card {
+  position: relative;
+  padding-top: 2.25rem;
+}
+
+/* Hard-coded dark-look colours, re-done for paper (the hook classes do nothing in classic). */
+[data-ui="bahi"] .gk-btn-primary:hover:not(:disabled) {
+  background: #3a3128;
+}
+[data-ui="bahi"] .gk-btn-primary:active:not(:disabled) {
+  background: #000000;
+}
+[data-ui="bahi"] .gk-btn-secondary:hover:not(:disabled) {
+  background: var(--gk-muted);
+}
+[data-ui="bahi"] .gk-sheet-shadow {
+  box-shadow: 0 -8px 30px rgb(60 40 20 / 0.16);
+  background: var(--gk-surface);
+}
+[data-ui="bahi"] .gk-hairline {
+  --tw-ring-color: var(--gk-muted);
+}
+[data-ui="bahi"] .gk-knob {
+  box-shadow: 0 0 0 1px var(--gk-muted), 0 1px 3px rgb(60 40 20 / 0.3);
+}
+[data-ui="bahi"] .gk-marker-active {
+  border-color: var(--gk-text);
+}
+[data-ui="bahi"] .gk-mic-hero {
+  box-shadow: 0 14px 34px rgb(120 80 0 / 0.28);
 }
 
 /* Trip sheet on paper: dark text on white, only the sheet itself. */

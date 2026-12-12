@@ -25,6 +25,9 @@ export const ta: Dict = {
   "lang.voiceHint": "நீங்கள் பேசும், ஆப் திரும்பப் பேசும் மொழி",
   "lang.sameAsApp": "ஆப் மொழி போலவே",
   "lang.chooseVoice": "குரல் மொழியைத் தேர்ந்தெடுங்கள்",
+  "look.title": "தோற்றம்",
+  "look.classic": "பழையது",
+  "look.new": "புதியது",
 
   "welcome.signIn": "உள்நுழைக",
   "welcome.createFleet": "புதிய ஃப்ளீட் தொடங்கு",

@@ -40,11 +40,11 @@ export default function ConfirmBar({ text, step, voiceNote, unclearReply, error,
           <FieldError>{message(t, error)}</FieldError>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 pt-1">
+      <div className="gk-confirm grid grid-cols-2 gap-3 pt-1">
         <Button variant="secondary" size="lg" icon="xmark" onClick={onNo} disabled={saving}>
           {t("confirm.no")}
         </Button>
-        <Button size="lg" icon="check" onClick={onYes} disabled={holdYes} loading={saving} loadingLabel={t("entry.saving")}>
+        <Button size="lg" icon="check" className="gk-yes" onClick={onYes} disabled={holdYes} loading={saving} loadingLabel={t("entry.saving")}>
           {t("confirm.yes")}
         </Button>
       </div>

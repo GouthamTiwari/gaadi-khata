@@ -101,7 +101,7 @@ export function TruckTitle({
   if (!name) {
     return (
       <span className={`block whitespace-nowrap font-mono tracking-tight ${title}`}>
-        <bdi>{plate}</bdi>
+        <bdi className="gk-plate">{plate}</bdi>
       </span>
     );
   }
@@ -111,7 +111,7 @@ export function TruckTitle({
         <bdi>{name}</bdi>
       </span>
       <span className={`block whitespace-nowrap font-mono text-gk-subtle ${caption}`} dir="ltr">
-        {plate}
+        <span className="gk-plate">{plate}</span>
       </span>
     </span>
   );

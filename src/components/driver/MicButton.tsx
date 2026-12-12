@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { Icon } from "@/components/ui";
 import { pressOutcome } from "@/lib/speech/stt";
 
@@ -124,16 +124,20 @@ export default function MicButton({
       onKeyDown={handleKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+      // data-state / gk-mic: the bahi look's marigold mic, red ring and dotted "finishing" ring (globals.css).
+      data-state={state}
+      data-unavailable={unavailable}
       className={[
-        "relative flex shrink-0 select-none items-center justify-center rounded-full",
+        "gk-mic relative flex shrink-0 select-none flex-col items-center justify-center rounded-full",
         "transition-[transform,background-color] duration-200 ease-gk-spring active:scale-95 disabled:opacity-40",
-        hero ? "size-40 shadow-[0_20px_60px_rgb(0_0_0/0.55)]" : "size-14 shadow-gk-soft",
+        hero ? "gk-mic-hero size-40 shadow-[0_20px_60px_rgb(0_0_0/0.55)]" : "size-14 shadow-gk-soft",
         look,
         state === "finishing" ? "cursor-wait opacity-80" : "cursor-pointer",
         active && hero ? "scale-105" : "",
       ].join(" ")}
     >
       <Icon name={active ? "stop" : "mic"} size={hero ? 64 : 26} strokeWidth={hero ? 1.6 : 2} />
+      {hero && state === "listening" && <ListenSeconds />}
     </button>
   );
 
@@ -145,9 +149,27 @@ export default function MicButton({
       <span
         ref={ringRef}
         aria-hidden
-        className="absolute inset-3.5 rounded-full bg-gk-surface ring-1 ring-white/5 transition-transform duration-100 motion-reduce:transition-none"
+        className="gk-hairline absolute inset-3.5 rounded-full bg-gk-surface ring-1 ring-white/5 transition-transform duration-100 motion-reduce:transition-none"
       />
       {button}
     </div>
+  );
+}
+
+/**
+ * Seconds since listening began ("0:07"), shown inside the hero mic in the bahi
+ * look only (hidden by CSS in classic). Mounted when listening starts, so it starts at 0.
+ */
+function ListenSeconds() {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSecs(Math.floor((Date.now() - start) / 1000)), 250);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span aria-hidden className="gk-mic-secs mt-1 text-callout font-semibold tabular-nums" dir="ltr">
+      {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+    </span>
   );
 }

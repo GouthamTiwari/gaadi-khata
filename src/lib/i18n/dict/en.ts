@@ -37,6 +37,9 @@ export const en = {
   "lang.voiceHint": "The language you speak in and the app speaks back",
   "lang.sameAsApp": "Same as app language",
   "lang.chooseVoice": "Choose the voice language",
+  "look.title": "Look",
+  "look.classic": "Classic",
+  "look.new": "New",
 
   // Welcome screen
   "welcome.signIn": "Sign in",

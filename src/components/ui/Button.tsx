@@ -11,8 +11,9 @@ export type ButtonSize = "md" | "lg" | "xl";
 
 const VARIANT: Record<ButtonVariant, string> = {
   // Light fill with ink text: the one main action on a screen.
-  primary: "bg-gk-text text-gk-ink shadow-gk-soft hover:bg-white active:bg-gk-subtle",
-  secondary: "bg-gk-raised text-gk-text hover:bg-[#2d4253] active:bg-gk-muted",
+  // gk-btn-*: hooks for the bahi look's hover colours (globals.css); no effect in classic.
+  primary: "gk-btn-primary bg-gk-text text-gk-ink shadow-gk-soft hover:bg-white active:bg-gk-subtle",
+  secondary: "gk-btn-secondary bg-gk-raised text-gk-text hover:bg-[#2d4253] active:bg-gk-muted",
   plain: "bg-transparent text-gk-text hover:bg-gk-surface active:bg-gk-raised",
   // Red text on the surface colour (4.8:1); a filled red would shout.
   destructive: "bg-gk-surface text-gk-red ring-1 ring-inset ring-gk-red/40 hover:bg-gk-raised active:bg-gk-raised",

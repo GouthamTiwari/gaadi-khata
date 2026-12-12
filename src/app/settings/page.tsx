@@ -5,13 +5,17 @@
 // the sample fleet's reset, sign out.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, Sheet, Spinner } from "@/components/ui";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, SegmentedControl, Sheet, Spinner } from "@/components/ui";
 import { homeFor } from "@/components/ui/account-checks";
 import OwnerTabs from "@/components/owner/OwnerTabs";
 import { api, type MeResponse } from "@/components/ui/api";
 import { langInfo, type AppLang } from "@/lib/langs";
 import { useLang } from "@/lib/i18n/LangProvider";
+import { parseLook, saveLook, type Look } from "@/lib/ui/look";
+
+/** The look only changes through this page, which refreshes; nothing to subscribe to. */
+const noSubscribe = () => () => {};
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -22,6 +26,17 @@ export default function SettingsPage() {
   const [leaving, setLeaving] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  // The look is on <html data-ui>, set by the server layout from the gk_ui cookie.
+  // Read after hydration (the server render has no document); a pick shows at once.
+  const shownLook = useSyncExternalStore(noSubscribe, () => document.documentElement.dataset.ui ?? null, () => null);
+  const [picked, setPicked] = useState<Look | null>(null);
+  const look = picked ?? parseLook(shownLook);
+
+  function pickLook(next: Look) {
+    setPicked(next);
+    saveLook(next);
+    router.refresh();
+  }
   // Which optional, key-based features the server has on. Never the keys themselves.
   const [config, setConfig] = useState<{ aiEnabled: boolean; ttsProvider: string } | null>(null);
 
@@ -115,6 +130,19 @@ export default function SettingsPage() {
           value={voiceChoice ? <span lang={voiceChoice}>{langInfo(voiceChoice).name}</span> : t("lang.sameAsApp")}
           onClick={() => setVoiceOpen(true)}
         />
+      </ListGroup>
+      <ListGroup header={t("look.title")}>
+        <div className="p-2">
+          <SegmentedControl<Look>
+            label={t("look.title")}
+            value={look}
+            onChange={pickLook}
+            segments={[
+              { value: "classic", label: t("look.classic") },
+              { value: "bahi", label: t("look.new") },
+            ]}
+          />
+        </div>
       </ListGroup>
       <Sheet open={langOpen} onClose={() => setLangOpen(false)} title={t("lang.choose")} closeLabel={t("common.close")}>
         <LanguageList value={lang} onPick={pick} />

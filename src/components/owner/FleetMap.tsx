@@ -27,7 +27,7 @@ function markerIcon(label: string, active: boolean): L.DivIcon {
   const pill = document.createElement("span");
   pill.className = [
     "absolute bottom-0 left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-[13px] font-semibold shadow-gk-soft",
-    active ? "border-white bg-gk-in text-white" : "border-gk-in bg-gk-ink text-gk-text",
+    active ? "gk-marker-active border-white bg-gk-in text-white" : "border-gk-in bg-gk-ink text-gk-text",
   ].join(" ");
   pill.textContent = label;
   return L.divIcon({ html: pill, className: "", iconSize: [0, 0] });
@@ -71,7 +71,10 @@ export default function FleetMap({ trucks, selected, onSelect, label }: FleetMap
     g.clearLayers();
     for (const t of trucks) {
       const active = t.id === selected;
-      L.polyline(t.trail, { color: active ? "#8cc8e8" : "#3987b5", weight: active ? 4 : 3, opacity: active ? 0.95 : 0.6 }).addTo(g);
+      // The route in the look's own colours (classic: #8cc8e8 / #3987b5).
+      const css = getComputedStyle(document.documentElement);
+      const color = css.getPropertyValue(active ? "--gk-sky" : "--gk-in").trim() || (active ? "#8cc8e8" : "#3987b5");
+      L.polyline(t.trail, { color, weight: active ? 4 : 3, opacity: active ? 0.95 : 0.6 }).addTo(g);
       L.marker([t.lat, t.lng], { icon: markerIcon(t.label, active), title: t.label, alt: t.label, zIndexOffset: active ? 1000 : 0 })
         .on("click", () => select.current(t.id))
         .addTo(g);

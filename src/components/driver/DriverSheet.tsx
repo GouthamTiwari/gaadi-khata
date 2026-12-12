@@ -4,6 +4,7 @@
 // cards, the read-back with ✓ / ✗, the app's questions with answer chips, and
 // the "Saved" moment. All state lives in DriverScreen; this only draws it.
 
+import { useEffect } from "react";
 import type { UnderstandResult } from "@/lib/ai";
 import { cashStanding, formatInr } from "@/lib/money";
 import { buildReadback, readbackLang } from "@/lib/readback";
@@ -141,14 +142,19 @@ function SavedCash({ cashInr }: { cashInr: number }) {
 
 function SavedView({ outcome }: { outcome: Extract<Outcome, { kind: "saved" }> }) {
   const { t } = useLang();
+  const savedWord = outcome.count > 1 ? t("entry.savedCount", { count: outcome.count }) : t("entry.saved");
+  // Bahi look: a short buzz with the stamp, where the phone can (the chime plays as before).
+  useEffect(() => {
+    if (document.documentElement.dataset.ui === "bahi") navigator.vibrate?.(30);
+  }, []);
   return (
     <div role="status" className="flex flex-col items-center gap-3 py-6 text-center motion-safe:animate-gk-fade-in">
       <span className="flex size-20 items-center justify-center rounded-full bg-gk-green/15 text-gk-green">
         <Icon name="check" size={44} strokeWidth={2.6} />
       </span>
-      <p className="text-title font-semibold text-gk-text">
-        {outcome.count > 1 ? t("entry.savedCount", { count: outcome.count }) : t("entry.saved")}
-      </p>
+      {/* Classic shows the line; bahi shows it as a stamp (CSS shows exactly one of the two). */}
+      <p className="gk-stamp-hide text-title font-semibold text-gk-text">{savedWord}</p>
+      <p className="gk-stamp-word text-title">{savedWord}</p>
       {outcome.balanceInr !== null && <SavedCash cashInr={outcome.balanceInr} />}
       {outcome.note && <p className="text-callout text-gk-yellow">{message(t, outcome.note)}</p>}
       {outcome.hadAudio && !outcome.audioSaved && <p className="text-caption text-gk-subtle">{t("entry.noAudio")}</p>}

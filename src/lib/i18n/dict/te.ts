@@ -25,6 +25,9 @@ export const te: Dict = {
   "lang.voiceHint": "మీరు మాట్లాడే, యాప్ తిరిగి మాట్లాడే భాష",
   "lang.sameAsApp": "యాప్ భాష లాగే",
   "lang.chooseVoice": "వాయిస్ భాష ఎంచుకోండి",
+  "look.title": "రూపం",
+  "look.classic": "పాతది",
+  "look.new": "కొత్తది",
 
   "welcome.signIn": "లాగిన్ అవ్వండి",
   "welcome.createFleet": "కొత్త ఫ్లీట్ పెట్టండి",

@@ -46,20 +46,20 @@ export default function EntryCard({ entry, confidence = {}, position }: EntryCar
   return (
     <article
       aria-label={position ? `${position.index}/${position.total}: ${category}, ${amount}` : `${category}, ${amount}`}
-      className="rounded-gk-card bg-gk-raised/60 p-4 ring-1 ring-inset ring-white/5"
+      className="gk-slip rounded-gk-card bg-gk-raised/60 p-4 ring-1 ring-inset ring-white/5"
     >
       <div className="flex items-center gap-3">
         <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-gk-text text-gk-ink">
           <Icon name={CATEGORY_ICON[entry.category] ?? "receipt"} size={26} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className={`flex flex-wrap items-center gap-2 text-callout ${low("category") ? "text-gk-yellow" : "text-gk-subtle"}`}>
+          <p className={`flex flex-wrap items-center gap-2 text-callout ${low("category") ? "gk-low text-gk-yellow" : "text-gk-subtle"}`}>
             <span>{category}</span>
             {low("category") && <CheckMark label={t("status.check")} />}
           </p>
           <p
-            className={`flex flex-wrap items-center gap-2 text-title font-semibold tabular-nums ${
-              low("amount_inr") ? "text-gk-yellow" : "text-gk-text"
+            className={`gk-amount flex flex-wrap items-center gap-2 text-title font-semibold tabular-nums ${
+              low("amount_inr") ? "gk-low text-gk-yellow" : "text-gk-text"
             }`}
           >
             <span>{amount}</span>
@@ -76,7 +76,7 @@ export default function EntryCard({ entry, confidence = {}, position }: EntryCar
         {rows.map((r) => (
           <div key={r.key} className="flex flex-wrap items-center justify-between gap-x-3 border-t border-gk-muted/30 py-2">
             <dt className="text-callout text-gk-subtle">{r.label}</dt>
-            <dd className={`flex items-center gap-2 break-words text-body font-medium ${r.low ? "text-gk-yellow" : "text-gk-text"}`}>
+            <dd className={`flex items-center gap-2 break-words text-body font-medium ${r.low ? "gk-low text-gk-yellow" : "text-gk-text"}`}>
               <span>{r.value}</span>
               {r.low && <CheckMark label={t("status.check")} />}
             </dd>

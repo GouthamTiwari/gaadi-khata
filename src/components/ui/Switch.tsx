@@ -34,7 +34,7 @@ export function SwitchRow({ icon, label, hint, checked, disabled, onChange }: Sw
         className={`flex h-8 w-[3.25rem] shrink-0 items-center rounded-full p-1 transition-colors duration-200 ${checked ? "bg-gk-in" : "bg-gk-muted"}`}
       >
         <span
-          className={`size-6 rounded-full bg-white shadow transition-transform duration-200 ease-gk-spring ${checked ? "translate-x-5 rtl:-translate-x-5" : ""}`}
+          className={`gk-knob size-6 rounded-full bg-white shadow transition-transform duration-200 ease-gk-spring ${checked ? "translate-x-5 rtl:-translate-x-5" : ""}`}
         />
       </span>
     </button>

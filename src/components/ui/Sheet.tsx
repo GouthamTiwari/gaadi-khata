@@ -51,7 +51,7 @@ export function Sheet({ open, onClose, title, closeLabel, modal = true, children
       className={[
         "gk-sheet fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-lg max-h-[90dvh] overflow-y-auto",
         "rounded-t-gk-sheet border-0 bg-gk-surface/80 p-0 text-gk-text backdrop-blur-[20px] backdrop-saturate-150",
-        "shadow-[0_-10px_40px_rgb(0_0_0/0.45)] open:animate-gk-sheet-in",
+        "gk-sheet-shadow shadow-[0_-10px_40px_rgb(0_0_0/0.45)] open:animate-gk-sheet-in",
         modal ? "" : "z-40",
         className,
       ].join(" ")}
