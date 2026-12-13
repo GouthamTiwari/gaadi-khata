@@ -4,9 +4,11 @@
 // time, status, play). Tap a row for the whole entry (EntryDetail.tsx).
 // Cancelled rows stay visible, struck through (audit trail).
 
+import { mergeBills } from "@/lib/bills";
+import { paidText, type BillEntry } from "./paid";
 import { useEffect, useRef, useState } from "react";
 import { Chip, clockTime, EmptyState, Icon, StatusPill } from "@/components/ui";
-import { CATEGORY_ICON, categoryKey, paymentKey } from "@/components/driver/labels";
+import { CATEGORY_ICON, categoryKey } from "@/components/driver/labels";
 import { istDayStart, spendTotal } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
@@ -26,7 +28,8 @@ export default function LedgerView() {
   return (
     <OwnerFrame title={t("tab.ledger")}>
       {(feed) => {
-        const shown = feed.entries.filter(
+        // A bill paid two ways is one row (lib/bills.ts).
+        const shown = mergeBills(feed.entries).filter(
           (e) =>
             (truckFilter === null || e.truck_id === truckFilter) &&
             (!onlyFlagged || (e.status === "confirmed" && e.flags.length > 0)),
@@ -62,7 +65,7 @@ export default function LedgerView() {
                 <DaySection key={day} day={day} rows={rows} audio={audio} clips={shown.some((e) => e.audio_url !== null)} onOpen={setOpenId} />
               ))
             )}
-            <EntrySheet entryId={openId} known={feed.entries.find((e) => e.id === openId) ?? null} onClose={() => setOpenId(null)} />
+            <EntrySheet entryId={openId} known={shown.find((e) => e.id === openId) ?? null} onClose={() => setOpenId(null)} />
           </>
         );
       }}
@@ -110,7 +113,7 @@ function DaySection({ day, rows, audio, clips, onOpen }: DaySectionProps) {
   );
 }
 
-function LedgerRow({ entry, audio, clips, onOpen }: { entry: OwnerEntry; audio: AudioPlayer; clips: boolean; onOpen: (id: number) => void }) {
+function LedgerRow({ entry, audio, clips, onOpen }: { entry: BillEntry; audio: AudioPlayer; clips: boolean; onOpen: (id: number) => void }) {
   const { t, lang } = useLang();
   const time = clockTime(entry.created_at, langInfo(lang).bcp47);
   const cancelled = entry.status === "cancelled";
@@ -143,7 +146,7 @@ function LedgerRow({ entry, audio, clips, onOpen }: { entry: OwnerEntry; audio: 
           </span>
           {/* Laptops have room for the facts a phone shows after a tap. */}
           <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{entry.driver_name}</span>
-          <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{t(paymentKey(entry.payment_mode))}</span>
+          <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{paidText(entry, t)}</span>
           <span className="hidden min-w-0 flex-1 truncate text-callout text-gk-subtle lg:block">{entry.place}</span>
           <span className="flex shrink-0 justify-end empty:hidden lg:w-32 lg:empty:flex">
             {cancelled ? (

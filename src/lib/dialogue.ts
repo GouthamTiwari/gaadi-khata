@@ -36,6 +36,7 @@ import {
   type Details,
 } from "@/lib/parser";
 import { buildReadback, buildReask, DISCARDED_LINE, entryPhrase, paymentWord, readbackLang, type ReadbackLang } from "@/lib/readback";
+import { keepBills, validBills } from "@/lib/bills";
 import { categoryEffect } from "@/lib/money";
 import type { Category, FieldConfidence, Lang, ParsedEntry, ParseResult, PaymentMode } from "@/lib/types";
 
@@ -57,6 +58,8 @@ export interface Draft {
   fieldChecked: boolean;
   /** "Cash or UPI?" was already asked; once is enough. */
   paymentAsked?: boolean;
+  /** Bill numbers beside `entries` (one bill paid two ways); see lib/bills.ts. Dropped if they stop lining up. */
+  bills?: (number | null)[];
 }
 
 /** The entry still missing a piece (amount, category, or which of two amounts). */
@@ -155,7 +158,7 @@ export type Effect =
   | { type: "check_duplicates"; entries: ParsedEntry[] }
   | { type: "lookup_entries" }
   /** POST /api/entries. With `replaces`, the server cancels that row in the same step. */
-  | { type: "save"; entries: ParsedEntry[]; transcript: string; audio: Blob | null; replaces: number | null }
+  | { type: "save"; entries: ParsedEntry[]; transcript: string; audio: Blob | null; replaces: number | null; bills?: (number | null)[] }
   | { type: "cancel_entry"; entryId: number }
   | { type: "offer_typing" }
   | { type: "chime" };
@@ -564,7 +567,7 @@ function toReview(draft: Draft, ctx: DialogueContext): Step {
   if (ctx.askPayment && !draft.paymentAsked && draft.entries.some(paymentMissing)) {
     return ask({ kind: "payment", draft: { ...draft, fieldChecked: true, paymentAsked: true } }, ctx);
   }
-  const prompt = bilingual(ctx, (l) => buildReadback(draft.entries, l));
+  const prompt = bilingual(ctx, (l) => buildReadback(draft.entries, l, draft.bills));
   return {
     state: { phase: "review", draft: { ...draft, fieldChecked: true }, prompt, asked: 1, error: null, unclear: null },
     effects: [{ type: "say", text: prompt.text, listen: true }],
@@ -615,7 +618,7 @@ function aboutSaved(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: D
   const fixed = withDetails(before, d);
   if (sameEntry(fixed, before)) return null;
   const orNew: Draft | undefined = whole
-    ? { entries: event.result.entries, confidence: event.result.confidence, transcript: event.text, audio: event.audio ?? null, fieldChecked: false }
+    ? { entries: event.result.entries, confidence: event.result.confidence, bills: event.result.bills, transcript: event.text, audio: event.audio ?? null, fieldChecked: false }
     : undefined;
   return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, event.text), audio: event.audio ?? null, orNew }, ctx);
 }
@@ -755,6 +758,7 @@ function fromIdle(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: Dia
   const draft: Draft = {
     entries: result.entries,
     confidence: result.confidence,
+    bills: result.bills,
     transcript: text,
     audio: event.audio ?? null,
     fieldChecked: false,
@@ -811,7 +815,7 @@ function inReview(state: Extract<DialogueState, { phase: "review" }>, event: Dia
   if (event.type === "silence") {
     // Nothing heard: ask once more out loud, then the ✓ / ✗ buttons wait.
     if (state.asked >= 2) return { state, effects: [] };
-    const prompt = bilingual(ctx, (l) => buildReask(state.draft.entries, l));
+    const prompt = bilingual(ctx, (l) => buildReask(state.draft.entries, l, state.draft.bills));
     return { state: { ...state, prompt, asked: 2, error: null }, effects: [{ type: "say", text: prompt.text, listen: true }] };
   }
   if (event.type !== "utterance") return { state, effects: [] };
@@ -821,7 +825,7 @@ function inReview(state: Extract<DialogueState, { phase: "review" }>, event: Dia
   if (revised) return toReview(revised, ctx);
   // Anything else is "not confirmed": ask once more, then wait for the buttons.
   if (state.asked < 2) {
-    const prompt = bilingual(ctx, (l) => buildReask(state.draft.entries, l));
+    const prompt = bilingual(ctx, (l) => buildReask(state.draft.entries, l, state.draft.bills));
     return {
       state: { ...state, prompt, asked: 2, unclear: event.text, error: null },
       effects: [{ type: "say", text: prompt.text, listen: true }],
@@ -878,7 +882,8 @@ function inAsking(state: Extract<DialogueState, { phase: "asking" }>, event: Dia
         // It IS the earlier one: save only the entries that are not repeats.
         const rest = a.draft.entries.filter((_, i) => !a.indexes.includes(i));
         if (!rest.length) return toIdle(ctx, line("dupSkipped", ctx));
-        const draft = { ...a.draft, entries: rest, confidence: a.draft.confidence.filter((_, i) => !a.indexes.includes(i)) };
+        const keep = (i: number) => !a.indexes.includes(i);
+        const draft = { ...a.draft, entries: rest, confidence: a.draft.confidence.filter((_, i) => keep(i)), bills: keepBills(a.draft.bills, keep) };
         return toSaving(draft, null);
       }
       if (answer === "no") return toSaving(a.draft, null); // a new spend; the read-back was already confirmed
@@ -954,7 +959,8 @@ function answerField(
     if (category) return toReview(setConf({ ...entry, category }), ctx);
   }
   if (answer === "no") {
-    const others = { ...draft, entries: draft.entries.filter((_, i) => i !== index), confidence: draft.confidence.filter((_, i) => i !== index) };
+    const keep = (i: number) => i !== index;
+    const others = { ...draft, entries: draft.entries.filter((_, i) => keep(i)), confidence: draft.confidence.filter((_, i) => keep(i)), bills: keepBills(draft.bills, keep) };
     // Amount or category wrong: ask the open question for it ("Kitne paise diye?").
     if (field === "amount_inr") return fillPending(others, { category: entry.category, amount_inr: null }, ctx);
     if (field === "category") return fillPending(others, { category: null, amount_inr: entry.amount_inr }, ctx);
@@ -969,7 +975,7 @@ function answerField(
 function toSaving(draft: Draft, replaces: number | null): Step {
   return {
     state: { phase: "saving", draft, replaces },
-    effects: [{ type: "save", entries: draft.entries, transcript: draft.transcript, audio: draft.audio, replaces }],
+    effects: [{ type: "save", entries: draft.entries, transcript: draft.transcript, audio: draft.audio, replaces, bills: validBills(draft.entries, draft.bills) }],
   };
 }
 
@@ -987,7 +993,7 @@ function inSaving(state: Extract<DialogueState, { phase: "saving" }>, event: Dia
   if (event.type === "save_failed") {
     if (state.replaces !== null) return toIdle(ctx, { text: event.message });
     // Back to the read-back with the error; a new ✓ / haan is needed to retry.
-    const prompt = bilingual(ctx, (l) => buildReadback(state.draft.entries, l));
+    const prompt = bilingual(ctx, (l) => buildReadback(state.draft.entries, l, state.draft.bills));
     return { state: { phase: "review", draft: state.draft, prompt, asked: 2, error: event.message, unclear: null }, effects: [] };
   }
   return { state, effects: [] };

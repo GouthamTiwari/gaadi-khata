@@ -3,6 +3,7 @@
 // Owner "Today": headline numbers, what needs a look, 7-day spend, one card per
 // truck, today by category and the latest entries across the fleet.
 
+import { mergeBills } from "@/lib/bills";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarList, EmptyState, Icon, Panel, SectionLabel, Stat, timeAgo, type IconName } from "@/components/ui";
@@ -212,7 +213,8 @@ function TodayByCategory({ feed }: { feed: Feed }) {
 
 function Activity({ feed, bcp47 }: { feed: Feed; bcp47: string }) {
   const { t } = useLang();
-  const recent = feed.entries.filter((e) => e.status === "confirmed").slice(0, FEED_ROWS);
+  // A bill paid two ways is one line (lib/bills.ts).
+  const recent = mergeBills(feed.entries.filter((e) => e.status === "confirmed")).slice(0, FEED_ROWS);
   return (
     <Panel aria-labelledby="owner-activity" className="flex flex-col gap-1">
       <SectionLabel

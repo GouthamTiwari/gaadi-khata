@@ -192,11 +192,11 @@ function DialogueBody(props: DriverSheetProps) {
     case "saving": {
       const { draft } = dlg;
       const prompt: Prompt =
-        dlg.phase === "review" ? dlg.prompt : { text: buildReadback(draft.entries, plan?.speakLang ?? readbackLang(lang)) };
+        dlg.phase === "review" ? dlg.prompt : { text: buildReadback(draft.entries, plan?.speakLang ?? readbackLang(lang), draft.bills) };
       const stepNow: ConfirmStep = dlg.phase !== "review" ? "saving" : dlg.error ? "error" : uiStep;
       return (
         <>
-          <Cards entries={draft.entries} confidence={draft.confidence} />
+          <Cards entries={draft.entries} confidence={draft.confidence} bills={draft.bills} />
           {dlg.phase === "review" && <BillRow bill={props.bill} />}
           <ConfirmBar
             text={shownText(prompt, lang, spoken)}
@@ -328,9 +328,9 @@ function BillRow({ bill }: { bill: BillPhoto }) {
   );
 }
 
-function Cards({ entries, confidence }: { entries: ParsedEntry[]; confidence: FieldConfidence[] }) {
+function Cards({ entries, confidence, bills }: { entries: ParsedEntry[]; confidence: FieldConfidence[]; bills?: (number | null)[] }) {
   if (!entries.length) return null;
-  return <EntryCardList entries={entries} confidence={confidence} />;
+  return <EntryCardList entries={entries} confidence={confidence} bills={bills} />;
 }
 
 /** The cards a question is about: the unsaved draft, or the saved row to cancel / change. */
@@ -357,6 +357,6 @@ function AskCards({ ask }: { ask: Ask }) {
         </>
       );
     default:
-      return <Cards entries={ask.draft.entries} confidence={ask.draft.confidence} />;
+      return <Cards entries={ask.draft.entries} confidence={ask.draft.confidence} bills={ask.draft.bills} />;
   }
 }

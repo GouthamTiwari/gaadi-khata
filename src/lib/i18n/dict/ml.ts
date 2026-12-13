@@ -353,6 +353,10 @@ export const ml: Dict = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "ബട്ടൺ അമർത്തി ചേർക്കുക",
   "tap.erase": "മായ്ക്കുക",
+  "tap.split": "രണ്ട് രീതിയിൽ കൊടുത്തു",
+  "tap.total": "ആകെ",
+  "tap.firstPart": "ആദ്യം കൊടുത്തത്",
+  "tap.rest": "ബാക്കി",
   "when.yesterday": "ഇന്നലെ",
   "when.month": "ഈ മാസം",
   "when.lastMonth": "കഴിഞ്ഞ മാസം",

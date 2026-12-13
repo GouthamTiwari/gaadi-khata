@@ -11,6 +11,7 @@
 // What is said must match the cards: category, amount, payment mode (left out
 // when the driver did not say one, as the card shows "Not said") and place.
 import { APP_LANGS, isAppLang, type AppLang } from "@/lib/langs";
+import type { Bills } from "@/lib/bills";
 import type { Lang, ParsedEntry, PaymentMode } from "@/lib/types";
 import { lexicon } from "@/lib/voice/lexicon";
 import { spokenAmount } from "@/lib/voice/numbers";
@@ -64,13 +65,13 @@ export function entryPhrase(entry: ParsedEntry, lang: Lang | AppLang): string {
  * Two or more: "दो एंट्री: खाना, साठ रुपये; खाना, दो सौ बीस रुपये। ठीक है?"
  * No entries: "" (nothing to confirm).
  */
-export function buildReadback(entries: readonly ParsedEntry[], lang: Lang | AppLang): string {
-  return readbackSpeech(entries, voiceLang(lang));
+export function buildReadback(entries: readonly ParsedEntry[], lang: Lang | AppLang, bills?: Bills): string {
+  return readbackSpeech(entries, voiceLang(lang), bills);
 }
 
 /** The second (and last) ask after an unclear reply: "हाँ या नहीं बोलिए। <read-back>". */
-export function buildReask(entries: readonly ParsedEntry[], lang: Lang | AppLang): string {
-  return reaskSpeech(entries, voiceLang(lang));
+export function buildReask(entries: readonly ParsedEntry[], lang: Lang | AppLang, bills?: Bills): string {
+  return reaskSpeech(entries, voiceLang(lang), bills);
 }
 
 export { readbackSpeech };

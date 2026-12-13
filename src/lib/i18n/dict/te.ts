@@ -353,6 +353,10 @@ export const te: Dict = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "బటన్లతో నమోదు చేయండి",
   "tap.erase": "చెరిపేయండి",
+  "tap.split": "రెండు రకాలుగా ఇచ్చాను",
+  "tap.total": "మొత్తం",
+  "tap.firstPart": "ముందు ఇచ్చింది",
+  "tap.rest": "మిగతాది",
   "when.yesterday": "నిన్న",
   "when.month": "ఈ నెల",
   "when.lastMonth": "గత నెల",

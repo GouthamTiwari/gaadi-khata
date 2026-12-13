@@ -30,6 +30,19 @@ function position(form: FormData): { lat: number; lng: number } | null {
 /** The phone's one-time key for a save: letters, digits and dashes (a UUID fits). */
 const SAVE_KEY = /^[A-Za-z0-9-]{8,64}$/;
 
+/** Bill numbers beside the entries (one bill paid two ways). Anything odd is ignored: it must never block a save. */
+function billsField(form: FormData, count: number): (number | null)[] | null {
+  const raw = form.get("bills");
+  if (typeof raw !== "string" || raw.length > 400) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length !== count) return null;
+    return parsed.every((b) => b === null || (Number.isSafeInteger(b) && b > 0 && b <= 99)) ? (parsed as (number | null)[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The confirm time the phone sent (ms), or null. Checked again in repo.entryTime. */
 function confirmedAt(form: FormData): number | null {
   const raw = form.get("confirmedAt");
@@ -182,7 +195,7 @@ export async function POST(request: Request): Promise<Response> {
         me.value.user.share_location === 1 ? position(form) : null,
         newPhoto,
         form.has("replaces") ? (idField(form, "replaces") ?? 0) : null,
-        { saveKey, confirmedAt: confirmedAt(form) },
+        { saveKey, confirmedAt: confirmedAt(form), bills: billsField(form, checked.value.entries.length) },
       );
     } catch (err) {
       if (audioPath) removeClip(audioPath);

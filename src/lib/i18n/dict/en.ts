@@ -385,6 +385,10 @@ export const en = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "Tap instead",
   "tap.erase": "Erase",
+  "tap.split": "Paid two ways",
+  "tap.total": "Total",
+  "tap.firstPart": "Paid first",
+  "tap.rest": "The rest",
   "when.yesterday": "Yesterday",
   "when.month": "This month",
   "when.lastMonth": "Last month",

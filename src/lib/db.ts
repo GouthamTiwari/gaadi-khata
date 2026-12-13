@@ -235,6 +235,8 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: "entries", column: "lat", ddl: "REAL" },
   { table: "entries", column: "lng", ddl: "REAL" },
   { table: "entries", column: "photo_path", ddl: "TEXT" },
+  // One bill paid two ways: every part carries the id of the bill's first part; NULL = on its own.
+  { table: "entries", column: "bill_id", ddl: "INTEGER" },
   { table: "fleets", column: "bhatta_per_day_inr", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bhatta_per_day_inr >= 0)" },
   { table: "fleets", column: "bachat_share_pct", ddl: "INTEGER NOT NULL DEFAULT 0 CHECK (bachat_share_pct BETWEEN 0 AND 100)" },
   { table: "fleets", column: "diesel_check", ddl: "INTEGER NOT NULL DEFAULT 1 CHECK (diesel_check IN (0, 1))" },

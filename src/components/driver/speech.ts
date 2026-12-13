@@ -30,7 +30,7 @@ export function idleReason(before: DialogueState, event: DialogueEvent): IdleRea
 export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReason = null): string | null {
   switch (state.phase) {
     case "review":
-      return (state.unclear || state.asked > 1 ? reaskSpeech(state.draft.entries, lang) : readbackSpeech(state.draft.entries, lang)) || null;
+      return (state.unclear || state.asked > 1 ? reaskSpeech(state.draft.entries, lang, state.draft.bills) : readbackSpeech(state.draft.entries, lang, state.draft.bills)) || null;
     case "asking": {
       const { ask } = state;
       switch (ask.kind) {
@@ -63,7 +63,7 @@ export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReas
     case "checking":
     case "saving":
       // Shown under the cards while saving (nothing is spoken here).
-      return readbackSpeech(state.draft.entries, lang) || null;
+      return readbackSpeech(state.draft.entries, lang, state.draft.bills) || null;
     case "saved":
       if (state.kind === "saved") return questionSpeech("saved", lang);
       return state.message.key ? fixedLineSpeech(state.message.key, lang) : null;

@@ -75,6 +75,12 @@ export interface ParseResult {
   entries: ParsedEntry[];
   /** Same length and order as `entries`. */
   confidence: FieldConfidence[];
+  /**
+   * Same length and order as `entries` when present: entries with the same number are
+   * the parts of ONE bill paid two ways ("diesel 1500, 500 cash, 1000 UPI"); null = on its own.
+   * The parts stay separate rows (each payer counts right); screens show them as one.
+   */
+  bills?: (number | null)[];
   needs_clarification: boolean;
   clarification_reason: string | null;
   question_type?: QuestionType;

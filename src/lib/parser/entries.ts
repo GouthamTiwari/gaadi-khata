@@ -20,6 +20,8 @@ export interface Pending {
 export interface Built {
   entries: ParsedEntry[];
   confidence: FieldConfidence[];
+  /** One number per bill paid two ways, null for an entry on its own (see ParseResult.bills). */
+  bills: (number | null)[];
   pending: Pending[];
 }
 
@@ -82,7 +84,7 @@ export function buildEntries(a: Analysis): Built {
     }
   }
   drafts.sort((x, y) => x.seg - y.seg || x.pos - y.pos);
-  return { entries: drafts.map((d) => d.entry), confidence: drafts.map((d) => d.conf), pending };
+  return { entries: drafts.map((d) => d.entry), confidence: drafts.map((d) => d.conf), bills: billNumbers(drafts), pending };
 }
 
 // ---------------------------------------------------------------------------
@@ -239,6 +241,7 @@ function splitByPayment(
       d.tentative = { options: amounts.slice(0, 2).map((x) => x.value), category: cat.value };
       root = d;
     } else if (root) d.splitOf = root;
+    else root = d; // "diesel 500 cash 500 UPI": the first part heads the bill
     drafts.push(d);
   });
   return true;
@@ -335,6 +338,23 @@ function mergeAmountsWithCategories(segments: Segment[], kinds: Kind[], drafts: 
     pairWithin(s, [s, segments[c]], cats, s.amounts, drafts, pending);
     kinds[idx] = "entry";
     kinds[c] = "handled";
+  });
+}
+
+/**
+ * Parts of one spend paid two ways share a number: the entry they split from (if it is
+ * still there) and every part. Two or more pieces make a bill; anything else is null.
+ */
+function billNumbers(drafts: Draft[]): (number | null)[] {
+  const rootOf = (d: Draft) => d.splitOf ?? d;
+  const size = new Map<Draft, number>();
+  for (const d of drafts) size.set(rootOf(d), (size.get(rootOf(d)) ?? 0) + 1);
+  const numbers = new Map<Draft, number>();
+  return drafts.map((d) => {
+    const root = rootOf(d);
+    if ((size.get(root) ?? 0) < 2) return null;
+    if (!numbers.has(root)) numbers.set(root, numbers.size + 1);
+    return numbers.get(root)!;
   });
 }
 

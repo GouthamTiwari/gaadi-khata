@@ -8,24 +8,25 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { clockTime, Icon, PhotoThumb, Sheet, Spinner, StatusPill } from "@/components/ui";
 import { api } from "@/components/ui/api";
-import { CATEGORY_ICON, categoryKey, flagKey, paymentKey } from "@/components/driver/labels";
+import { CATEGORY_ICON, categoryKey, flagKey } from "@/components/driver/labels";
 import { mapsUrl } from "@/lib/geo";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { formatInr } from "@/lib/money";
+import { paidText, type BillEntry } from "./paid";
 import type { OwnerEntry } from "@/lib/owner-data";
 
 interface EntrySheetProps {
   /** The entry to show; null closes the sheet. */
   entryId: number | null;
   /** Already loaded (the ledger has it); otherwise it is fetched. */
-  known?: OwnerEntry | null;
+  known?: BillEntry | null;
   onClose: () => void;
 }
 
 export function EntrySheet({ entryId, known = null, onClose }: EntrySheetProps) {
   const { t } = useLang();
-  const [loaded, setLoaded] = useState<{ id: number; entry: OwnerEntry | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: number; entry: BillEntry | null } | null>(null);
   const entry = known && known.id === entryId ? known : loaded?.id === entryId ? loaded.entry : null;
   const missing = loaded?.id === entryId && loaded.entry === null;
 
@@ -53,7 +54,7 @@ export function EntrySheet({ entryId, known = null, onClose }: EntrySheetProps) 
   );
 }
 
-function EntryBody({ entry }: { entry: OwnerEntry }) {
+function EntryBody({ entry }: { entry: BillEntry }) {
   const { t, lang } = useLang();
   const bcp47 = langInfo(lang).bcp47;
   const cancelled = entry.status === "cancelled";
@@ -65,7 +66,7 @@ function EntryBody({ entry }: { entry: OwnerEntry }) {
     [t("ledger.truck"), entry.truck_name ? `${entry.truck_name} · ${entry.truck_plate}` : entry.truck_plate],
     [t("ledger.driver"), entry.driver_name],
     [t("ledger.time"), `${day}, ${clockTime(entry.created_at, bcp47)}`],
-    [t("field.payment"), t(paymentKey(entry.payment_mode))],
+    [t("field.payment"), paidText(entry, t)],
     [t("field.quantity"), litres],
     [t("field.place"), entry.place],
     [t("field.paidTo"), entry.counterparty],

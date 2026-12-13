@@ -9,6 +9,7 @@ import type { AppLang } from "@/lib/langs";
 import type { Category, ParsedEntry } from "@/lib/types";
 import { lexicon, placeName } from "./lexicon";
 import { indianDigits, spokenAmount, spokenCount, spokenNumber } from "./numbers";
+import { billTotal, billUnits, type Bills } from "@/lib/bills";
 import { speakPlate } from "./plate";
 
 export type QuestionKind =
@@ -414,6 +415,20 @@ function capitaliseIfLatin(s: string): string {
 // ---------------------------------------------------------------------------
 
 /** One entry: "डीज़ल, ग्यारह हज़ार चार सौ रुपये, यूपीआई, नागपुर". Unknown payment is left out (the card says "Not said"). */
+/** One bill paid two ways: the category and total, then each part with how it was paid. */
+function billSpeech(parts: readonly ParsedEntry[], lang: AppLang): string {
+  const lex = lexicon(lang);
+  const total = billTotal(parts);
+  const pieces = [lex.categories[total.category], spokenAmount(total.amount_inr, lang)];
+  for (const part of parts) {
+    const how = part.payment_mode !== "unknown" ? lex.payments[part.payment_mode] : "";
+    pieces.push([spokenAmount(part.amount_inr, lang), how].filter(Boolean).join(" "));
+  }
+  const place = total.place?.trim();
+  if (place) pieces.push(placeName(place, lang));
+  return pieces.join(lex.comma);
+}
+
 export function entrySpeech(entry: ParsedEntry, lang: AppLang): string {
   const lex = lexicon(lang);
   const parts = [lex.categories[entry.category], spokenAmount(entry.amount_inr, lang)];
@@ -429,8 +444,8 @@ export function entrySpeech(entry: ParsedEntry, lang: AppLang): string {
  * Several:     "दो एंट्री: खाना, साठ रुपये; खाना, दो सौ बीस रुपये। ठीक है?"
  * No entries:  "" (nothing to confirm).
  */
-export function readbackSpeech(entries: readonly ParsedEntry[], lang: AppLang): string {
-  return entriesThen(entries, lang, lexicon(lang).confirm);
+export function readbackSpeech(entries: readonly ParsedEntry[], lang: AppLang, bills?: Bills): string {
+  return entriesThen(entries, lang, lexicon(lang).confirm, bills);
 }
 
 /** The entries, then "how did you pay?" instead of "is that right?". */
@@ -438,11 +453,12 @@ export function howPaidSpeech(entries: readonly ParsedEntry[], lang: AppLang): s
   return entriesThen(entries, lang, (PHRASES[lang] ?? PHRASES.hi).howPaid);
 }
 
-function entriesThen(entries: readonly ParsedEntry[], lang: AppLang, question: string): string {
+function entriesThen(entries: readonly ParsedEntry[], lang: AppLang, question: string, bills?: Bills): string {
   if (!entries.length) return "";
   const lex = lexicon(lang);
   const p = PHRASES[lang] ?? PHRASES.hi;
-  const phrases = entries.map((e) => entrySpeech(e, lang));
+  // A bill paid two ways is read as one: "Diesel, 1,500 rupees, 500 rupees cash, 1,000 rupees UPI".
+  const phrases = billUnits(entries, bills).map((parts) => (parts.length === 1 ? entrySpeech(parts[0], lang) : billSpeech(parts, lang)));
   const body =
     phrases.length === 1
       ? phrases[0]
@@ -451,7 +467,7 @@ function entriesThen(entries: readonly ParsedEntry[], lang: AppLang, question: s
 }
 
 /** The second (last) ask after an unclear reply: "हाँ या नहीं बोलिए। <read-back>". */
-export function reaskSpeech(entries: readonly ParsedEntry[], lang: AppLang): string {
-  const text = readbackSpeech(entries, lang);
+export function reaskSpeech(entries: readonly ParsedEntry[], lang: AppLang, bills?: Bills): string {
+  const text = readbackSpeech(entries, lang, bills);
   return text ? `${questionSpeech("yes_or_no", lang)} ${text}` : "";
 }

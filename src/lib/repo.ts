@@ -19,6 +19,7 @@ import { istDayStart, tripDay } from "@/lib/dashboard";
 import { dieselLitres } from "@/lib/flags";
 import { bachatFor, cleanRupees, DEFAULT_RULES, dieselUse, noPay, rewardPerLitreInr, type DieselFill, type MoneyRules, type PayAck, type TripPay } from "@/lib/pay";
 import { getDb, insertFleet, insertSeed, insertUser, uniqueJoinCode, type DB } from "@/lib/db";
+import { validBills } from "@/lib/bills";
 import { isAppLang, type AppLang } from "@/lib/langs";
 import {
   assertRupees,
@@ -159,6 +160,8 @@ export interface Entry extends ParsedEntry {
   lng: number | null;
   /** Photo of the bill relative to DATA_DIR ("photos/<uuid>.jpg"), or null. */
   photo_path: string | null;
+  /** Parts of one bill paid two ways share the id of its first part; null = an entry on its own. */
+  bill_id: number | null;
 }
 
 /** Entry plus the names the owner's ledger table shows. */
@@ -616,6 +619,8 @@ export interface SaveOptions {
   saveKey?: { userId: number; key: string } | null;
   /** When the driver said yes (ms), for a save the phone kept while offline. */
   confirmedAt?: number | null;
+  /** Bill numbers beside `entries` (lib/bills.ts): parts with the same number become one bill. */
+  bills?: readonly (number | null)[] | null;
 }
 
 /** A save kept on the phone is dated when the driver confirmed it, at most this far back. */
@@ -708,6 +713,18 @@ export function insertConfirmedEntries(
           photo_path: photoPath ?? old?.photo_path ?? null,
         }).lastInsertRowid as number,
     );
+    // Parts of one bill paid two ways: each gets the id of the bill's first part.
+    const bills = validBills(ids, options.bills ?? undefined);
+    if (bills) {
+      const firstOf = new Map<number, number>();
+      const setBill = db.prepare("UPDATE entries SET bill_id = ? WHERE id = ?");
+      ids.forEach((id, i) => {
+        const b = bills[i];
+        if (b === null) return;
+        if (!firstOf.has(b)) firstOf.set(b, id);
+        setBill.run(firstOf.get(b)!, id);
+      });
+    }
     if (saveKey) {
       db.prepare("INSERT INTO save_keys (user_id, key, entry_ids, created_at) VALUES (?, ?, ?, ?)").run(
         saveKey.userId,

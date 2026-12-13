@@ -698,6 +698,7 @@ export default function DriverScreen() {
         audioName: clip ? clipFileName(clip.type) : null,
         photo: s.bill?.blob ?? null,
         replaces: e.replaces,
+        bills: e.bills,
       };
       const store = outbox();
       s.sending.add(item.key);
@@ -920,10 +921,11 @@ export default function DriverScreen() {
 
   /** A spend entered by tapping: straight to the read-back, there is nothing to understand. */
   const handleTapped = useCallback(
-    (entry: ParsedEntry) => {
+    (entries: ParsedEntry[]) => {
       const s = session.current;
-      if (isBusy(s.dlg) || s.understand) return;
-      const text = `${t(categoryKey(entry.category))} ${formatInr(entry.amount_inr)}, ${t(paymentKey(entry.payment_mode))}`;
+      if (isBusy(s.dlg) || s.understand || !entries.length) return;
+      // Two entries from the tap screen are one bill paid two ways (lib/bills.ts).
+      const text = entries.map((e) => `${t(categoryKey(e.category))} ${formatInr(e.amount_inr)}, ${t(paymentKey(e.payment_mode))}`).join(" + ");
       setNotice(null);
       setOutcome(null);
       setUnderstanding(null);
@@ -941,8 +943,9 @@ export default function DriverScreen() {
           audio: null,
           result: {
             intent: "expense",
-            entries: [entry],
-            confidence: [{ category: 1, amount_inr: 1, payment_mode: 1 }],
+            entries,
+            confidence: entries.map(() => ({ category: 1, amount_inr: 1, payment_mode: 1 })),
+            ...(entries.length > 1 ? { bills: entries.map(() => 1) } : {}),
             needs_clarification: false,
             clarification_reason: null,
           },

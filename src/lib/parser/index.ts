@@ -22,7 +22,8 @@ export function parse(transcript: string, lang: Lang = "hi"): ParseResult {
   const ask = [...built.pending].sort((x, y) => PRIORITY.indexOf(x.type) - PRIORITY.indexOf(y.type))[0];
   if (ask) return clarify(ask, built.entries, built.confidence, lang);
   if (!built.entries.length) return emptyResult("unrecognised");
-  return { ...emptyResult("expense"), entries: built.entries, confidence: built.confidence };
+  const bills = built.bills.some((b) => b !== null) ? { bills: built.bills } : {};
+  return { ...emptyResult("expense"), entries: built.entries, confidence: built.confidence, ...bills };
 }
 
 /** The saved entry a correction talks about ("diesel 800 nahi 100 tha" → diesel, ₹800); empty when it does not say. */
