@@ -30,6 +30,7 @@ export const bn: Dict = {
   "look.bahi": "বহি খাতা",
 
   "welcome.signIn": "লগ ইন করুন",
+  "welcome.newHere": "নতুন?",
   "welcome.createFleet": "নতুন ফ্লিট বানান",
   "welcome.createFleetHint": "ট্রাক মালিকদের জন্য",
   "welcome.joinFleet": "ফ্লিটে যোগ দিন",
@@ -83,6 +84,10 @@ export const bn: Dict = {
   "settings.signOut": "লগ আউট",
   "settings.notSignedIn": "আপনি লগ ইন করেননি",
   "settings.langSaveFailed": "এই ফোনে বদলেছে, কিন্তু অ্যাকাউন্টে সেভ হয়নি।",
+  "settings.voiceTest": "পরীক্ষার জন্য",
+  "settings.elevenlabs": "ElevenLabs কণ্ঠ",
+  "settings.elevenlabsHint": "এই ফোনে বন্ধ: key না থাকলে যেমন, অ্যাপ ফোনের নিজের শোনা আর কণ্ঠ ব্যবহার করে। যেকোনো সময় আবার চালু করুন।",
+  "settings.elevenlabsNoKey": "এই সার্ভারে ElevenLabs key নেই, তাই ফোনের নিজের কণ্ঠই চলছে।",
 
   "tab.today": "আজ",
   "tab.ledger": "হিসাব",
@@ -120,6 +125,7 @@ export const bn: Dict = {
   "confirm.yes": "হ্যাঁ, সেভ করুন",
   "confirm.no": "না",
   "confirm.sayYesNo": "হ্যাঁ বা না বলুন, বা চাপুন",
+  "confirm.tapYesNo": "হ্যাঁ বা না চাপুন",
   "confirm.listening": "হ্যাঁ বা না শুনছি…",
   "confirm.reading": "পড়ে শোনাচ্ছি…",
 
@@ -150,7 +156,6 @@ export const bn: Dict = {
   "voice.noReadAloud": "এই ফোন পড়ে শোনাতে পারে না। স্ক্রিনে পড়ুন।",
   "voice.playFailed": "আওয়াজ চলেনি। লেখাটা পড়ুন।",
 
-  "key.notSet": "কী সেট করা নেই",
 
   "field.amount": "টাকা",
   "field.category": "কীসে খরচ",
@@ -343,10 +348,6 @@ export const bn: Dict = {
   "sample.name": "নমুনা ফ্লিট",
   "sample.reset": "নমুনা ডেটা আবার নতুন করুন",
   "sample.resetHint": "নমুনা ফ্লিটে যা লেখা হয়েছে, তার জায়গায় নতুন নমুনা ডেটা আসবে।",
-  "settings.voice": "কণ্ঠ ও AI",
-  "settings.naturalVoice": "স্বাভাবিক কণ্ঠ",
-  "settings.ai": "AI দিয়ে বোঝা",
-  "settings.on": "চালু",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "বোতাম টিপে লিখুন",
   "tap.erase": "মুছুন",

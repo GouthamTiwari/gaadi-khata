@@ -40,6 +40,7 @@ import {
 } from "@/lib/speech/stt";
 import { cancelSpeech, loadVoices, planVoice, playChime, ttsSupported, type VoicePlan } from "@/lib/speech/tts";
 import { speakNatural } from "@/lib/speech/natural";
+import { effectiveVoiceConfig } from "@/lib/speech/voice-service";
 import { questionSpeech } from "@/lib/voice";
 import type { AppLang } from "@/lib/langs";
 import { idleReason, spokenLine } from "./speech";
@@ -175,6 +176,8 @@ export default function DriverScreen() {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // Saves kept on this phone until the network is back, and kept ones the server refused.
   const [queued, setQueued] = useState(0);
+  // Mirrors session.tapOnly for the screen (the hint says "tap yes or no").
+  const [tapOnly, setTapOnly] = useState(false);
   const [unsent, setUnsent] = useState(0);
   const box = useRef<OutboxStore | null>(null);
   // The dialogue (src/lib/dialogue.ts) and what the screen is doing for it right now.
@@ -232,6 +235,8 @@ export default function DriverScreen() {
     plans: Partial<Record<AppLang, VoicePlan | null>>;
     /** The signed-in driver: the outbox sends only his saves. */
     userId: number | null;
+    /** This round began by typing or tapping: the driver is looking at the screen, so nothing is read out or listened for. */
+    tapOnly: boolean;
     /** Keys of saves being sent right now, so the outbox does not send them too. */
     sending: Set<string>;
     /** The outbox is being sent; one round at a time. */
@@ -263,6 +268,7 @@ export default function DriverScreen() {
     scribeDownUntil: 0,
     plans: {},
     userId: null,
+    tapOnly: false,
     sending: new Set(),
     flushing: false,
   });
@@ -287,7 +293,9 @@ export default function DriverScreen() {
     const controller = new AbortController();
     fetch("/api/config", { signal: controller.signal, cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { sttProvider?: unknown; ttsProvider?: unknown } | null) => {
+      .then((raw: { sttProvider?: unknown; ttsProvider?: unknown } | null) => {
+        // Settings can switch ElevenLabs off on this phone (sample accounts), to show the free fallback.
+        const data = effectiveVoiceConfig(raw);
         setNaturalVoice(data?.ttsProvider === "elevenlabs");
         scribeOn.current = data?.sttProvider === "elevenlabs";
       })
@@ -763,6 +771,8 @@ export default function DriverScreen() {
       for (const e of effects) {
         switch (e.type) {
           case "say":
+            // Typed or tapped: the line is on screen already; no voice, no listening.
+            if (session.current.tapOnly) break;
             listens ||= e.listen;
             void sayThen(line ?? message(t, e.text), e.listen);
             break;
@@ -820,6 +830,9 @@ export default function DriverScreen() {
         }
         return;
       }
+      // He answered by voice: from here on the app talks back again.
+      s.tapOnly = false;
+      setTapOnly(false);
       answer(reply);
     },
     [answer, listenForAnswer],
@@ -875,6 +888,9 @@ export default function DriverScreen() {
         return;
       }
       if (isBusy(s.dlg)) return;
+      // A new spend: typed means the driver is reading the screen, spoken means he is listening.
+      s.tapOnly = via !== "voice";
+      setTapOnly(s.tapOnly);
       if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
       s.audioUrl = audio ? URL.createObjectURL(audio) : null;
       setLastHeard({ text, via, audioUrl: s.audioUrl, audioBytes: audio?.size ?? 0 });
@@ -914,6 +930,8 @@ export default function DriverScreen() {
       if (s.audioUrl) URL.revokeObjectURL(s.audioUrl);
       s.audioUrl = null;
       setLastHeard({ text, via: "typed", audioUrl: null, audioBytes: 0 });
+      s.tapOnly = true;
+      setTapOnly(true);
       void planFor(voiceLang).then((plan) => {
         setVoicePlan(plan);
         dispatch({ type: "reset" });
@@ -1328,6 +1346,7 @@ export default function DriverScreen() {
         lang={lang}
         appLang={voiceLang}
         naturalVoice={naturalVoice}
+        tapOnly={tapOnly}
         spoken={spoken}
         lastHeard={lastHeard}
         understanding={understanding}

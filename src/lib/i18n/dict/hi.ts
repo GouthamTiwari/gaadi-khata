@@ -30,6 +30,7 @@ export const hi: Dict = {
   "look.bahi": "बही खाता",
 
   "welcome.signIn": "लॉग इन करें",
+  "welcome.newHere": "नए हैं?",
   "welcome.createFleet": "नया फ़्लीट बनाएँ",
   "welcome.createFleetHint": "ट्रक मालिकों के लिए",
   "welcome.joinFleet": "फ़्लीट से जुड़ें",
@@ -83,6 +84,10 @@ export const hi: Dict = {
   "settings.signOut": "लॉग आउट",
   "settings.notSignedIn": "आप लॉग इन नहीं हैं",
   "settings.langSaveFailed": "इस फ़ोन पर बदल गई, पर खाते में सेव नहीं हुई।",
+  "settings.voiceTest": "जाँच के लिए",
+  "settings.elevenlabs": "ElevenLabs आवाज़",
+  "settings.elevenlabsHint": "इस फ़ोन पर बंद: ऐप फ़ोन की अपनी सुनने और बोलने की सुविधा इस्तेमाल करता है, जैसे बिना key के। कभी भी वापस चालू करें।",
+  "settings.elevenlabsNoKey": "इस सर्वर पर ElevenLabs key नहीं है, इसलिए फ़ोन की अपनी आवाज़ पहले से चल रही है।",
 
   "tab.today": "आज",
   "tab.ledger": "हिसाब",
@@ -120,6 +125,7 @@ export const hi: Dict = {
   "confirm.yes": "हाँ, सेव करें",
   "confirm.no": "नहीं",
   "confirm.sayYesNo": "हाँ या नहीं बोलिए, या दबाइए",
+  "confirm.tapYesNo": "हाँ या नहीं दबाइए",
   "confirm.listening": "हाँ या नहीं सुन रहे हैं…",
   "confirm.reading": "पढ़कर सुना रहे हैं…",
 
@@ -150,7 +156,6 @@ export const hi: Dict = {
   "voice.noReadAloud": "यह फ़ोन पढ़कर नहीं सुना सकता। स्क्रीन पर पढ़िए।",
   "voice.playFailed": "आवाज़ नहीं चली। लिखा हुआ पढ़िए।",
 
-  "key.notSet": "की सेट नहीं है",
 
   "field.amount": "रकम",
   "field.category": "किस चीज़ पर",
@@ -343,10 +348,6 @@ export const hi: Dict = {
   "sample.name": "नमूना फ्लीट",
   "sample.reset": "नमूना डेटा फिर से नया कीजिए",
   "sample.resetHint": "नमूना फ्लीट में जो भी लिखा गया, उसकी जगह नया नमूना डेटा आ जाएगा।",
-  "settings.voice": "आवाज़ और AI",
-  "settings.naturalVoice": "असली जैसी आवाज़",
-  "settings.ai": "AI से समझना",
-  "settings.on": "चालू",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "बटन दबाकर भरें",
   "tap.erase": "मिटाएँ",

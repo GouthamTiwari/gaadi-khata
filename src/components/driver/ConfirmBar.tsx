@@ -22,18 +22,20 @@ interface ConfirmBarProps {
   error?: string | null;
   /** Something of this entry is not ready yet, so it cannot be saved this moment. */
   holdYes?: boolean;
+  /** Typed or tapped: nothing is read out or listened for, so the hint says "tap". */
+  tapOnly?: boolean;
   onYes: () => void;
   onNo: () => void;
 }
 
-export default function ConfirmBar({ text, step, voiceNote, unclearReply, error, holdYes, onYes, onNo }: ConfirmBarProps) {
+export default function ConfirmBar({ text, step, voiceNote, unclearReply, error, holdYes, tapOnly, onYes, onNo }: ConfirmBarProps) {
   const { t } = useLang();
   const saving = step === "saving";
   return (
     <section aria-label={t("confirm.title")} className="flex flex-col gap-3">
-      <SpokenLine text={text} testId="readback-text" />
-      <StepLine step={step} />
-      {voiceNote && <p className="text-caption text-gk-subtle">{voiceNote}</p>}
+      <SpokenLine text={text} testId="readback-text" silent={tapOnly} />
+      <StepLine step={step} waitingText={tapOnly ? t("confirm.tapYesNo") : undefined} />
+      {voiceNote && !tapOnly && <p className="text-caption text-gk-subtle">{voiceNote}</p>}
       {unclearReply && <p className="break-words text-callout text-gk-yellow">{t("ask.unclear", { text: unclearReply })}</p>}
       {error && (
         <div role="alert">
@@ -53,10 +55,10 @@ export default function ConfirmBar({ text, step, voiceNote, unclearReply, error,
 }
 
 /** What the app says, with a small speaker so it reads as "spoken". */
-export function SpokenLine({ text, testId }: { text: string; testId?: string }) {
+export function SpokenLine({ text, testId, silent }: { text: string; testId?: string; silent?: boolean }) {
   return (
     <p className="flex items-start gap-2.5 break-words text-title2 font-semibold leading-snug text-gk-text" data-testid={testId}>
-      <Icon name="speaker" size={22} className="mt-1 text-gk-subtle" />
+      {!silent && <Icon name="speaker" size={22} className="mt-1 text-gk-subtle" />}
       <span className="min-w-0">{text}</span>
     </p>
   );

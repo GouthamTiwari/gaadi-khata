@@ -30,6 +30,7 @@ export const te: Dict = {
   "look.bahi": "బహీ ఖాతా",
 
   "welcome.signIn": "లాగిన్ అవ్వండి",
+  "welcome.newHere": "కొత్తగా వచ్చారా?",
   "welcome.createFleet": "కొత్త ఫ్లీట్ పెట్టండి",
   "welcome.createFleetHint": "లారీ ఓనర్ల కోసం",
   "welcome.joinFleet": "ఫ్లీట్‌లో చేరండి",
@@ -83,6 +84,10 @@ export const te: Dict = {
   "settings.signOut": "లాగౌట్",
   "settings.notSignedIn": "మీరు లాగిన్ అవ్వలేదు",
   "settings.langSaveFailed": "ఈ ఫోన్‌లో మారింది, కానీ అకౌంట్‌లో సేవ్ కాలేదు.",
+  "settings.voiceTest": "పరీక్ష కోసం",
+  "settings.elevenlabs": "ElevenLabs వాయిస్",
+  "settings.elevenlabsHint": "ఈ ఫోన్‌లో ఆఫ్: key లేనప్పుడు లాగే యాప్ ఫోన్ సొంత వినడం, వాయిస్ వాడుతుంది. ఎప్పుడైనా మళ్ళీ ఆన్ చేయండి.",
+  "settings.elevenlabsNoKey": "ఈ సర్వర్‌లో ElevenLabs key లేదు, కాబట్టి ఫోన్ సొంత వాయిస్ ఇప్పటికే వాడుతోంది.",
 
   "tab.today": "ఈరోజు",
   "tab.ledger": "లెక్క",
@@ -120,6 +125,7 @@ export const te: Dict = {
   "confirm.yes": "అవును, సేవ్ చేయండి",
   "confirm.no": "కాదు",
   "confirm.sayYesNo": "అవును లేదా కాదు చెప్పండి, లేదా నొక్కండి",
+  "confirm.tapYesNo": "అవును లేదా కాదు నొక్కండి",
   "confirm.listening": "అవును లేదా కాదు వింటున్నాం…",
   "confirm.reading": "చదివి వినిపిస్తున్నాం…",
 
@@ -150,7 +156,6 @@ export const te: Dict = {
   "voice.noReadAloud": "ఈ ఫోన్ చదివి వినిపించలేదు. స్క్రీన్ మీద చదవండి.",
   "voice.playFailed": "వాయిస్ ప్లే కాలేదు. రాసింది చదవండి.",
 
-  "key.notSet": "కీ సెట్ చేయలేదు",
 
   "field.amount": "డబ్బు",
   "field.category": "దేనికి",
@@ -343,10 +348,6 @@ export const te: Dict = {
   "sample.name": "నమూనా ఫ్లీట్",
   "sample.reset": "నమూనా డేటాను మళ్లీ కొత్తగా చేయండి",
   "sample.resetHint": "నమూనా ఫ్లీట్‌లో నమోదైన వాటి స్థానంలో కొత్త నమూనా డేటా వస్తుంది.",
-  "settings.voice": "వాయిస్, AI",
-  "settings.naturalVoice": "సహజమైన వాయిస్",
-  "settings.ai": "AI తో అర్థం చేసుకోవడం",
-  "settings.on": "ఆన్",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "బటన్లతో నమోదు చేయండి",
   "tap.erase": "చెరిపేయండి",

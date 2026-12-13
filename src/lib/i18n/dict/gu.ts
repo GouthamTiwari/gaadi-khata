@@ -30,6 +30,7 @@ export const gu: Dict = {
   "look.bahi": "બહી ખાતું",
 
   "welcome.signIn": "લૉગ ઇન કરો",
+  "welcome.newHere": "નવા છો?",
   "welcome.createFleet": "નવો ફ્લીટ બનાવો",
   "welcome.createFleetHint": "ટ્રક માલિકો માટે",
   "welcome.joinFleet": "ફ્લીટમાં જોડાઓ",
@@ -83,6 +84,10 @@ export const gu: Dict = {
   "settings.signOut": "લૉગ આઉટ",
   "settings.notSignedIn": "તમે લૉગ ઇન નથી",
   "settings.langSaveFailed": "આ ફોનમાં બદલાઈ, પણ ખાતામાં સેવ ન થઈ.",
+  "settings.voiceTest": "તપાસ માટે",
+  "settings.elevenlabs": "ElevenLabs અવાજ",
+  "settings.elevenlabsHint": "આ ફોન પર બંધ: key ન હોય ત્યારે જેમ, ઍપ ફોનનું પોતાનું સાંભળવું અને અવાજ વાપરે છે. ગમે ત્યારે ફરી ચાલુ કરો.",
+  "settings.elevenlabsNoKey": "આ સર્વર પર ElevenLabs key નથી, તેથી ફોનનો પોતાનો અવાજ પહેલેથી વપરાય છે.",
 
   "tab.today": "આજે",
   "tab.ledger": "હિસાબ",
@@ -120,6 +125,7 @@ export const gu: Dict = {
   "confirm.yes": "હા, સેવ કરો",
   "confirm.no": "ના",
   "confirm.sayYesNo": "હા કે ના બોલો, અથવા દબાવો",
+  "confirm.tapYesNo": "હા કે ના દબાવો",
   "confirm.listening": "હા કે ના સાંભળીએ છીએ…",
   "confirm.reading": "વાંચીને સંભળાવીએ છીએ…",
 
@@ -150,7 +156,6 @@ export const gu: Dict = {
   "voice.noReadAloud": "આ ફોન વાંચીને સંભળાવી શકતો નથી. સ્ક્રીન પર વાંચો.",
   "voice.playFailed": "અવાજ ન ચાલ્યો. લખેલું વાંચો.",
 
-  "key.notSet": "કી સેટ નથી",
 
   "field.amount": "રકમ",
   "field.category": "શેના પર",
@@ -343,10 +348,6 @@ export const gu: Dict = {
   "sample.name": "નમૂના ફ્લીટ",
   "sample.reset": "નમૂના ડેટા ફરી નવો કરો",
   "sample.resetHint": "નમૂના ફ્લીટમાં જે નોંધાયું તેની જગ્યાએ નવો નમૂના ડેટા આવશે.",
-  "settings.voice": "અવાજ અને AI",
-  "settings.naturalVoice": "કુદરતી અવાજ",
-  "settings.ai": "AI થી સમજવું",
-  "settings.on": "ચાલુ",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "બટનથી ભરો",
   "tap.erase": "ભૂંસો",

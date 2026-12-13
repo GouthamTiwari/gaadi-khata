@@ -7,6 +7,7 @@ import type { AppLang } from "@/lib/langs";
 import type { Lang } from "@/lib/types";
 import { chunkSpeech } from "@/lib/voice/chunks";
 import { cancelSpeech, onCancelSpeech, speak, type SpeakOptions, type SpeakResult, type SpeakText } from "./tts";
+import { voiceServiceOff } from "./voice-service";
 
 /** The bits of HTMLAudioElement we use. */
 export interface AudioLike {
@@ -34,7 +35,7 @@ export function ttsProviderOnce(doFetch: typeof fetch = globalThis.fetch): Promi
     try {
       const res = await doFetch("/api/config", { cache: "no-store" });
       const body = (await res.json()) as { ttsProvider?: string };
-      return body.ttsProvider === "elevenlabs" ? "elevenlabs" : "browser";
+      return body.ttsProvider === "elevenlabs" && !voiceServiceOff() ? "elevenlabs" : "browser";
     } catch {
       return "browser";
     }

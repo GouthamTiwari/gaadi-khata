@@ -1,17 +1,20 @@
 "use client";
 
-// Settings: who is signed in, the app language and the voice language (each
-// saved on this phone and to the account), which optional voice features are on,
-// the sample fleet's reset, sign out.
+// Settings, laid out like a phone's own settings: who is signed in (a profile
+// card), the app and voice languages (each saved on this phone and to the
+// account), the look, and for the public sample fleet only a switch for the
+// ElevenLabs voice (to show the free fallback) and its data reset; then sign out.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, SegmentedControl, Sheet, Spinner } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, LanguageList, ListGroup, ListRow, NavBar, Screen, SegmentedControl, Sheet, Spinner, SwitchRow } from "@/components/ui";
 import { homeFor } from "@/components/ui/account-checks";
 import OwnerTabs from "@/components/owner/OwnerTabs";
 import { api, type MeResponse } from "@/components/ui/api";
 import { langInfo, type AppLang } from "@/lib/langs";
 import { useLang } from "@/lib/i18n/LangProvider";
+import { resetTtsProvider } from "@/lib/speech/natural";
+import { setVoiceServiceOff, voiceServiceOff } from "@/lib/speech/voice-service";
 import { parseLook, saveLook, type Look } from "@/lib/ui/look";
 
 /** The look only changes through this page, which refreshes; nothing to subscribe to. */
@@ -37,8 +40,19 @@ export default function SettingsPage() {
     saveLook(next);
     router.refresh();
   }
-  // Which optional, key-based features the server has on. Never the keys themselves.
-  const [config, setConfig] = useState<{ aiEnabled: boolean; ttsProvider: string } | null>(null);
+  // Whether the server has the ElevenLabs key set (never the key itself).
+  const [config, setConfig] = useState<{ ttsProvider: string; sttProvider: string } | null>(null);
+  // This phone's switch for ElevenLabs (read after hydration; the server render has no storage).
+  const storedOff = useSyncExternalStore(noSubscribe, voiceServiceOff, () => false);
+  const [serviceOff, setServiceOff] = useState<boolean | null>(null);
+  const elevenOff = serviceOff ?? storedOff;
+  const keySet = config?.ttsProvider === "elevenlabs" || config?.sttProvider === "elevenlabs";
+
+  function toggleService(on: boolean) {
+    setVoiceServiceOff(!on);
+    setServiceOff(!on);
+    resetTtsProvider(); // the next line spoken asks again which voice to use
+  }
 
   useEffect(() => {
     api<MeResponse>("/api/me").then((res) => {
@@ -49,7 +63,7 @@ export default function SettingsPage() {
       }
       setMe(data);
     });
-    void api<{ aiEnabled: boolean; ttsProvider: string }>("/api/config").then((res) => setConfig(res.data));
+    void api<{ ttsProvider: string; sttProvider: string }>("/api/config").then((res) => setConfig(res.data));
   }, [adoptLang, adoptVoiceLang]);
 
   async function pick(code: AppLang) {
@@ -105,18 +119,9 @@ export default function SettingsPage() {
         />
       )}
 
-      {me && (
-        <ListGroup header={t("settings.account")}>
-          <ListRow
-            icon={me.user.role === "owner" ? "person" : "truck"}
-            label={me.user.name}
-            detail={<span dir="ltr">@{me.user.username}</span>}
-            value={t(me.user.role === "owner" ? "role.owner" : "role.driver")}
-          />
-        </ListGroup>
-      )}
+      {me && <ProfileCard me={me} />}
 
-      <ListGroup header={t("lang.title")}>
+      <ListGroup header={t("lang.title")} footer={t("lang.voiceHint")}>
         <ListRow
           icon="globe"
           label={t("lang.app")}
@@ -126,13 +131,13 @@ export default function SettingsPage() {
         <ListRow
           icon="mic"
           label={t("lang.voice")}
-          detail={t("lang.voiceHint")}
           value={voiceChoice ? <span lang={voiceChoice}>{langInfo(voiceChoice).name}</span> : t("lang.sameAsApp")}
           onClick={() => setVoiceOpen(true)}
         />
       </ListGroup>
+
       <ListGroup header={t("look.title")}>
-        <div className="p-2">
+        <li className="p-2">
           <SegmentedControl<Look>
             label={t("look.title")}
             value={look}
@@ -143,8 +148,9 @@ export default function SettingsPage() {
               { value: "bahi", label: t("look.bahi") },
             ]}
           />
-        </div>
+        </li>
       </ListGroup>
+
       <Sheet open={langOpen} onClose={() => setLangOpen(false)} title={t("lang.choose")} closeLabel={t("common.close")}>
         <LanguageList value={lang} onPick={pick} />
       </Sheet>
@@ -162,10 +168,12 @@ export default function SettingsPage() {
         </p>
       )}
 
-      {config && (
-        <ListGroup header={t("settings.voice")}>
-          <ListRow icon="speaker" label={t("settings.naturalVoice")} value={t(config.ttsProvider === "elevenlabs" ? "settings.on" : "key.notSet")} />
-          <ListRow icon="sparkle" label={t("settings.ai")} value={t(config.aiEnabled ? "settings.on" : "key.notSet")} />
+      {/* The sample fleet only: switch ElevenLabs off on this phone to see the free fallback at work. */}
+      {me?.fleet.isSample && config && (
+        <ListGroup header={t("settings.voiceTest")} footer={t(keySet ? "settings.elevenlabsHint" : "settings.elevenlabsNoKey")}>
+          <li className="px-4 py-1">
+            <SwitchRow icon="speaker" label={t("settings.elevenlabs")} checked={keySet && !elevenOff} disabled={!keySet} onChange={toggleService} />
+          </li>
         </ListGroup>
       )}
 
@@ -176,9 +184,35 @@ export default function SettingsPage() {
           {t("settings.signOut")}
         </Button>
       )}
+      <p className="text-center text-caption text-gk-subtle">{t("app.name")} · v2.5</p>
       {owner && <OwnerTabs fleetName={me?.fleet.name} />}
     </Screen>
     </div>
+  );
+}
+
+/** Who is signed in, like the top of a phone's settings: initial, name, username, role and fleet. */
+function ProfileCard({ me }: { me: MeResponse }) {
+  const { t } = useLang();
+  const initial = (me.user.name.trim()[0] ?? "?").toUpperCase();
+  return (
+    <section aria-label={t("settings.account")} className="flex items-center gap-4 rounded-gk-card bg-gk-surface p-4">
+      <span aria-hidden className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-gk-brand text-title font-semibold text-white">
+        {initial}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-title2 font-semibold">{me.user.name}</span>
+        <span className="block truncate text-callout text-gk-subtle" dir="ltr">
+          @{me.user.username}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-callout text-gk-subtle">
+          <span className="rounded-full bg-gk-raised px-2 py-0.5 text-caption font-semibold text-gk-text">
+            {t(me.user.role === "owner" ? "role.owner" : "role.driver")}
+          </span>
+          <bdi className="truncate">{me.fleet.name}</bdi>
+        </span>
+      </span>
+    </section>
   );
 }
 

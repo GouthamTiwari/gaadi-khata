@@ -43,6 +43,7 @@ export const en = {
 
   // Welcome screen
   "welcome.signIn": "Sign in",
+  "welcome.newHere": "New here?",
   "welcome.createFleet": "Create a fleet",
   "welcome.createFleetHint": "For truck owners",
   "welcome.joinFleet": "Join a fleet",
@@ -102,6 +103,10 @@ export const en = {
   "settings.signOut": "Sign out",
   "settings.notSignedIn": "You're not signed in",
   "settings.langSaveFailed": "Changed on this phone, but not saved to your account.",
+  "settings.voiceTest": "For testing",
+  "settings.elevenlabs": "ElevenLabs voice",
+  "settings.elevenlabsHint": "Off on this phone: the app uses the phone's own listening and voice, exactly as with no key. Turn it back on any time.",
+  "settings.elevenlabsNoKey": "The ElevenLabs key is not set on this server, so the phone's own voice is already in use.",
 
   // Owner bottom tabs
   "tab.today": "Today",
@@ -139,6 +144,7 @@ export const en = {
   "confirm.yes": "Yes, save",
   "confirm.no": "No",
   "confirm.sayYesNo": "Say yes or no, or tap",
+  "confirm.tapYesNo": "Tap yes or no",
   "confirm.listening": "Listening for yes or no…",
   "confirm.reading": "Reading it out…",
 
@@ -173,7 +179,6 @@ export const en = {
   "voice.playFailed": "Couldn't play the voice. Please read the text.",
 
   // Optional keys
-  "key.notSet": "Key not set",
 
   // Entry card fields
   "field.amount": "Amount",
@@ -375,10 +380,6 @@ export const en = {
   "sample.name": "Sample fleet",
   "sample.reset": "Reset sample data",
   "sample.resetHint": "Everything recorded in the sample fleet is replaced with fresh sample data.",
-  "settings.voice": "Voice and AI",
-  "settings.naturalVoice": "Natural voice",
-  "settings.ai": "AI understanding",
-  "settings.on": "On",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "Tap instead",
   "tap.erase": "Erase",

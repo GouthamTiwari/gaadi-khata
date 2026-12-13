@@ -30,6 +30,7 @@ export const kn: Dict = {
   "look.bahi": "ಬಹಿ ಖಾತೆ",
 
   "welcome.signIn": "ಲಾಗಿನ್ ಆಗಿ",
+  "welcome.newHere": "ಹೊಸಬರೇ?",
   "welcome.createFleet": "ಹೊಸ ಫ್ಲೀಟ್ ಮಾಡಿ",
   "welcome.createFleetHint": "ಲಾರಿ ಮಾಲೀಕರಿಗೆ",
   "welcome.joinFleet": "ಫ್ಲೀಟ್‌ಗೆ ಸೇರಿ",
@@ -83,6 +84,10 @@ export const kn: Dict = {
   "settings.signOut": "ಲಾಗ್ ಔಟ್",
   "settings.notSignedIn": "ನೀವು ಲಾಗಿನ್ ಆಗಿಲ್ಲ",
   "settings.langSaveFailed": "ಈ ಫೋನ್‌ನಲ್ಲಿ ಬದಲಾಯಿತು, ಆದರೆ ಖಾತೆಯಲ್ಲಿ ಸೇವ್ ಆಗಲಿಲ್ಲ.",
+  "settings.voiceTest": "ಪರೀಕ್ಷೆಗಾಗಿ",
+  "settings.elevenlabs": "ElevenLabs ಧ್ವನಿ",
+  "settings.elevenlabsHint": "ಈ ಫೋನ್‌ನಲ್ಲಿ ಆಫ್: key ಇಲ್ಲದಾಗಿನಂತೆ ಆ್ಯಪ್ ಫೋನ್‌ನ ಸ್ವಂತ ಕೇಳುವಿಕೆ ಮತ್ತು ಧ್ವನಿ ಬಳಸುತ್ತದೆ. ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಆನ್ ಮಾಡಿ.",
+  "settings.elevenlabsNoKey": "ಈ ಸರ್ವರ್‌ನಲ್ಲಿ ElevenLabs key ಇಲ್ಲ, ಆದ್ದರಿಂದ ಫೋನ್‌ನ ಸ್ವಂತ ಧ್ವನಿ ಈಗಾಗಲೇ ಬಳಕೆಯಲ್ಲಿದೆ.",
 
   "tab.today": "ಇವತ್ತು",
   "tab.ledger": "ಲೆಕ್ಕ",
@@ -120,6 +125,7 @@ export const kn: Dict = {
   "confirm.yes": "ಹೌದು, ಸೇವ್ ಮಾಡಿ",
   "confirm.no": "ಇಲ್ಲ",
   "confirm.sayYesNo": "ಹೌದು ಅಥವಾ ಇಲ್ಲ ಹೇಳಿ, ಅಥವಾ ಒತ್ತಿ",
+  "confirm.tapYesNo": "ಹೌದು ಅಥವಾ ಇಲ್ಲ ಒತ್ತಿ",
   "confirm.listening": "ಹೌದು ಅಥವಾ ಇಲ್ಲ ಕೇಳುತ್ತಿದ್ದೇವೆ…",
   "confirm.reading": "ಓದಿ ಕೇಳಿಸುತ್ತಿದ್ದೇವೆ…",
 
@@ -150,7 +156,6 @@ export const kn: Dict = {
   "voice.noReadAloud": "ಈ ಫೋನ್ ಓದಿ ಕೇಳಿಸಲ್ಲ. ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ಓದಿ.",
   "voice.playFailed": "ಧ್ವನಿ ಪ್ಲೇ ಆಗಲಿಲ್ಲ. ಬರೆದಿದ್ದನ್ನು ಓದಿ.",
 
-  "key.notSet": "ಕೀ ಸೆಟ್ ಆಗಿಲ್ಲ",
 
   "field.amount": "ಹಣ",
   "field.category": "ಯಾವುದಕ್ಕೆ",
@@ -343,10 +348,6 @@ export const kn: Dict = {
   "sample.name": "ಮಾದರಿ ಫ್ಲೀಟ್",
   "sample.reset": "ಮಾದರಿ ಡೇಟಾ ಮತ್ತೆ ಹೊಸದಾಗಿಸಿ",
   "sample.resetHint": "ಮಾದರಿ ಫ್ಲೀಟ್‌ನಲ್ಲಿ ದಾಖಲಾದ ಎಲ್ಲದರ ಬದಲು ಹೊಸ ಮಾದರಿ ಡೇಟಾ ಬರುತ್ತದೆ.",
-  "settings.voice": "ಧ್ವನಿ ಮತ್ತು AI",
-  "settings.naturalVoice": "ಸಹಜ ಧ್ವನಿ",
-  "settings.ai": "AI ಮೂಲಕ ಅರ್ಥಮಾಡಿಕೊಳ್ಳುವುದು",
-  "settings.on": "ಆನ್",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "ಬಟನ್ ಒತ್ತಿ ದಾಖಲಿಸಿ",
   "tap.erase": "ಅಳಿಸಿ",

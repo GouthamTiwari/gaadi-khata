@@ -9,7 +9,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CATEGORY_ICON, categoryKey } from "@/components/driver/labels";
-import { Button, Card, FieldError, Icon, LanguageList, LogoMark, NavBar, PinField, Screen, Spinner, TextField } from "@/components/ui";
+import { Button, Card, FieldError, Icon, LanguageList, LogoMark, NavBar, PinField, Screen, Spinner, TextField, type IconName } from "@/components/ui";
 import { apiErrorKey, checkAccountForm, homeFor, normalizeJoinCode, normalizeUsername, type FieldErrors } from "@/components/ui/account-checks";
 import { api, type MeResponse } from "@/components/ui/api";
 import type { MsgKey } from "@/lib/i18n/core";
@@ -80,7 +80,7 @@ function Home({ onStep }: { onStep: (s: Step) => void }) {
   return (
     <div className="gk-screen grid min-h-dvh text-gk-text lg:grid-cols-[1.15fr_1fr]">
       <Showcase />
-      <main className="mx-auto flex w-full max-w-md flex-col gap-7 px-4 pb-8 pt-4 lg:max-w-lg lg:justify-center lg:px-10">
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 lg:min-h-0 lg:max-w-lg lg:justify-center lg:px-10">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-3 text-title2 font-semibold">
             <LogoMark size={40} />
@@ -94,13 +94,22 @@ function Home({ onStep }: { onStep: (s: Step) => void }) {
           <p className="text-body text-gk-subtle">{t("app.tagline")}</p>
         </header>
 
-        <div className="flex flex-col gap-3">
-          <Button fullWidth onClick={() => onStep("login")}>
+        {/* On a phone the "say it → it's in the ledger" preview sits here; on a laptop it fills the left half. */}
+        <SpeakPreview className="lg:hidden" />
+
+        {/* The actions sit at the bottom, in thumb reach: one main button, then the two ways in for new people. */}
+        <div className="mt-auto flex flex-col gap-4 lg:mt-2">
+          <Button fullWidth size="xl" icon="lock" onClick={() => onStep("login")}>
             {t("welcome.signIn")}
           </Button>
-          <div className="grid gap-3 min-[400px]:grid-cols-2">
-            <Choice title={t("welcome.createFleet")} hint={t("welcome.createFleetHint")} onClick={() => onStep("owner")} />
-            <Choice title={t("welcome.joinFleet")} hint={t("welcome.joinFleetHint")} onClick={() => onStep("driver")} />
+          <p className="flex items-center gap-3 text-caption text-gk-subtle">
+            <span aria-hidden className="h-px flex-1 bg-gk-muted" />
+            {t("welcome.newHere")}
+            <span aria-hidden className="h-px flex-1 bg-gk-muted" />
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <Choice icon="truck" title={t("welcome.createFleet")} hint={t("welcome.createFleetHint")} onClick={() => onStep("owner")} />
+            <Choice icon="key" title={t("welcome.joinFleet")} hint={t("welcome.joinFleetHint")} onClick={() => onStep("driver")} />
           </div>
         </div>
 
@@ -109,22 +118,28 @@ function Home({ onStep }: { onStep: (s: Step) => void }) {
   );
 }
 
-/** Create or join: two equal choices under the main button. */
-function Choice({ title, hint, onClick }: { title: string; hint: string; onClick: () => void }) {
+/** Create or join: two equal tiles side by side under the main button. */
+function Choice({ icon, title, hint, onClick }: { icon: IconName; title: string; hint: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-20 flex-col justify-center gap-0.5 rounded-[18px] border border-gk-muted/70 px-4 py-3 text-start transition-colors duration-150 hover:border-gk-subtle hover:bg-gk-surface"
+      className="flex min-h-28 flex-col items-start gap-2 rounded-[18px] border border-gk-muted/70 bg-gk-surface/40 p-4 text-start transition-[transform,background-color,border-color] duration-150 ease-gk-spring hover:border-gk-subtle hover:bg-gk-surface active:scale-[0.98] motion-reduce:transition-none"
     >
-      <span className="text-body font-semibold">{title}</span>
-      <span className="text-caption text-gk-subtle">{hint}</span>
+      <span className="inline-flex size-9 items-center justify-center rounded-[11px] bg-gk-raised text-gk-text">
+        <Icon name={icon} size={19} />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-body font-semibold leading-tight">{title}</span>
+        <span className="text-caption text-gk-subtle">{hint}</span>
+      </span>
     </button>
   );
 }
 
 /** Laptops only: what the app does, as one spoken spend turning into ledger rows. */
-function Showcase() {
+/** What the app does, in one picture: a spoken sentence becomes ledger lines. Decorative. */
+function SpeakPreview({ className = "" }: { className?: string }) {
   const { t } = useLang();
   const rows: { cat: "diesel" | "toll" | "food"; amount: number }[] = [
     { cat: "diesel", amount: 11400 },
@@ -132,25 +147,32 @@ function Showcase() {
     { cat: "food", amount: 320 },
   ];
   return (
+    <div aria-hidden className={`flex max-w-md flex-col gap-3 ${className}`}>
+      <p className="flex items-center gap-3 self-start rounded-[22px] rounded-es-md bg-gk-raised px-4 py-3 text-callout lg:px-5 lg:py-4 lg:text-body">
+        <Icon name="mic" size={20} className="shrink-0 text-gk-sky" />
+        {t("mic.example")}
+      </p>
+      <ul className="ms-6 rounded-[22px] border border-gk-text/[0.08] bg-gk-surface px-4 lg:ms-10 lg:bg-gk-ink lg:px-5">
+        {rows.map((r) => (
+          <li key={r.cat} className="flex min-h-12 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0 lg:min-h-16">
+            <span className="inline-flex size-8 items-center justify-center rounded-[10px] bg-gk-raised lg:size-9">
+              <Icon name={CATEGORY_ICON[r.cat]} size={18} />
+            </span>
+            <span className="flex-1 text-callout lg:text-body">{t(categoryKey(r.cat))}</span>
+            <span className="text-callout font-semibold tabular-nums lg:text-body">{formatInr(r.amount)}</span>
+            <Icon name="check" size={17} className="text-gk-green" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Showcase() {
+  const { t } = useLang();
+  return (
     <aside className="relative hidden flex-col justify-center gap-10 overflow-hidden bg-gk-surface px-14 lg:flex">
-      <div aria-hidden className="flex max-w-md flex-col gap-4">
-        <p className="flex items-center gap-3 self-start rounded-[22px] rounded-es-md bg-gk-raised px-5 py-4 text-body">
-          <Icon name="mic" size={22} className="text-gk-sky" />
-          {t("mic.example")}
-        </p>
-        <ul className="ms-10 rounded-[22px] border border-gk-text/[0.08] bg-gk-ink px-5">
-          {rows.map((r) => (
-            <li key={r.cat} className="flex min-h-16 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0">
-              <span className="inline-flex size-9 items-center justify-center rounded-[11px] bg-gk-raised">
-                <Icon name={CATEGORY_ICON[r.cat]} size={19} />
-              </span>
-              <span className="flex-1 text-body">{t(categoryKey(r.cat))}</span>
-              <span className="text-body font-semibold tabular-nums">{formatInr(r.amount)}</span>
-              <Icon name="check" size={18} className="text-gk-green" />
-            </li>
-          ))}
-        </ul>
-      </div>
+      <SpeakPreview />
       <section aria-labelledby="how-title" className="flex max-w-md flex-col gap-4">
         <h2 id="how-title" className="text-title2 font-semibold">
           {t("how.title")}

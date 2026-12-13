@@ -30,6 +30,7 @@ export const ta: Dict = {
   "look.bahi": "பஹி கணக்கு",
 
   "welcome.signIn": "உள்நுழைக",
+  "welcome.newHere": "புதியவரா?",
   "welcome.createFleet": "புதிய ஃப்ளீட் தொடங்கு",
   "welcome.createFleetHint": "லாரி உரிமையாளர்களுக்கு",
   "welcome.joinFleet": "ஃப்ளீட்டில் சேரு",
@@ -83,6 +84,10 @@ export const ta: Dict = {
   "settings.signOut": "வெளியேறு",
   "settings.notSignedIn": "நீங்கள் உள்நுழையவில்லை",
   "settings.langSaveFailed": "இந்த போனில் மாறியது, ஆனால் கணக்கில் சேமிக்கவில்லை.",
+  "settings.voiceTest": "சோதனைக்கு",
+  "settings.elevenlabs": "ElevenLabs குரல்",
+  "settings.elevenlabsHint": "இந்த போனில் அணைப்பு: key இல்லாதது போலவே ஆப் போனின் சொந்த கேட்பதையும் குரலையும் பயன்படுத்தும். எப்போது வேண்டுமானாலும் மீண்டும் இயக்கலாம்.",
+  "settings.elevenlabsNoKey": "இந்த சர்வரில் ElevenLabs key இல்லை, அதனால் போனின் சொந்த குரலே பயன்பாட்டில் உள்ளது.",
 
   "tab.today": "இன்று",
   "tab.ledger": "கணக்கு",
@@ -120,6 +125,7 @@ export const ta: Dict = {
   "confirm.yes": "ஆமாம், சேமி",
   "confirm.no": "இல்லை",
   "confirm.sayYesNo": "ஆமாம் அல்லது இல்லை சொல்லுங்கள், அல்லது தட்டுங்கள்",
+  "confirm.tapYesNo": "ஆம் அல்லது இல்லை அழுத்துங்கள்",
   "confirm.listening": "ஆமாம் அல்லது இல்லை கேட்கிறோம்…",
   "confirm.reading": "படித்துக் காட்டுகிறோம்…",
 
@@ -150,7 +156,6 @@ export const ta: Dict = {
   "voice.noReadAloud": "இந்த போன் படித்துக் காட்டாது. திரையில் படியுங்கள்.",
   "voice.playFailed": "குரல் ஒலிக்கவில்லை. எழுதியதைப் படியுங்கள்.",
 
-  "key.notSet": "கீ அமைக்கவில்லை",
 
   "field.amount": "தொகை",
   "field.category": "எதற்கு",
@@ -343,10 +348,6 @@ export const ta: Dict = {
   "sample.name": "மாதிரி ஃப்ளீட்",
   "sample.reset": "மாதிரி டேட்டாவை மீண்டும் புதிதாக்கு",
   "sample.resetHint": "மாதிரி ஃப்ளீட்டில் பதிந்தவை அனைத்தும் புதிய மாதிரி டேட்டாவாக மாறும்.",
-  "settings.voice": "குரலும் AI-யும்",
-  "settings.naturalVoice": "இயல்பான குரல்",
-  "settings.ai": "AI மூலம் புரிதல்",
-  "settings.on": "ஆன்",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "பட்டன் மூலம் பதிவு",
   "tap.erase": "அழி",

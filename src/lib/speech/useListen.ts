@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { AppLang } from "@/lib/langs";
+import { effectiveVoiceConfig } from "./voice-service";
 import {
   browserVoiceEnv,
   detectVoiceSupport,
@@ -39,7 +40,7 @@ export function useListen(lang: AppLang, { onText, onMiss }: ListenHandlers, hel
     fetch("/api/config", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<{ sttProvider?: string }>) : null))
       .then((c) => {
-        serverHears.current = c?.sttProvider === "elevenlabs";
+        serverHears.current = effectiveVoiceConfig(c)?.sttProvider === "elevenlabs";
       })
       .catch(() => {
         // The browser's recogniser is used.

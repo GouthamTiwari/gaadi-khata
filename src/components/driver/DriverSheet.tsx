@@ -55,6 +55,8 @@ export interface BillPhoto {
 interface DriverSheetProps {
   /** The server speaks with ElevenLabs: no "this phone has no voice" notes. */
   naturalVoice?: boolean;
+  /** The entry was typed or tapped: show yes / no only; nothing is read out or listened for. */
+  tapOnly?: boolean;
   open: boolean;
   /** Close is offered only when nothing waits for the driver. */
   closable: boolean;
@@ -200,6 +202,7 @@ function DialogueBody(props: DriverSheetProps) {
             text={shownText(prompt, lang, spoken)}
             step={stepNow}
             holdYes={props.bill.busy}
+            tapOnly={props.tapOnly}
             voiceNote={voiceNote}
             unclearReply={dlg.phase === "review" ? dlg.unclear : null}
             error={dlg.phase === "review" ? dlg.error : null}

@@ -30,6 +30,7 @@ export const ml: Dict = {
   "look.bahi": "ബഹി ഖാത",
 
   "welcome.signIn": "ലോഗിൻ ചെയ്യുക",
+  "welcome.newHere": "പുതിയ ആളാണോ?",
   "welcome.createFleet": "പുതിയ ഫ്ലീറ്റ് തുടങ്ങുക",
   "welcome.createFleetHint": "ലോറി ഉടമകൾക്ക്",
   "welcome.joinFleet": "ഫ്ലീറ്റിൽ ചേരുക",
@@ -83,6 +84,10 @@ export const ml: Dict = {
   "settings.signOut": "ലോഗൗട്ട്",
   "settings.notSignedIn": "നിങ്ങൾ ലോഗിൻ ചെയ്തിട്ടില്ല",
   "settings.langSaveFailed": "ഈ ഫോണിൽ മാറി, പക്ഷേ അക്കൗണ്ടിൽ സേവ് ആയില്ല.",
+  "settings.voiceTest": "പരിശോധനയ്ക്ക്",
+  "settings.elevenlabs": "ElevenLabs ശബ്ദം",
+  "settings.elevenlabsHint": "ഈ ഫോണിൽ ഓഫ്: key ഇല്ലാത്തതുപോലെ ആപ്പ് ഫോണിന്റെ സ്വന്തം കേൾവിയും ശബ്ദവും ഉപയോഗിക്കും. എപ്പോൾ വേണമെങ്കിലും വീണ്ടും ഓൺ ചെയ്യാം.",
+  "settings.elevenlabsNoKey": "ഈ സർവറിൽ ElevenLabs key ഇല്ല, അതിനാൽ ഫോണിന്റെ സ്വന്തം ശബ്ദം ഇപ്പോൾ തന്നെ ഉപയോഗത്തിലാണ്.",
 
   "tab.today": "ഇന്ന്",
   "tab.ledger": "കണക്ക്",
@@ -120,6 +125,7 @@ export const ml: Dict = {
   "confirm.yes": "അതെ, സേവ് ചെയ്യൂ",
   "confirm.no": "ഇല്ല",
   "confirm.sayYesNo": "അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ, അല്ലെങ്കിൽ അമർത്തൂ",
+  "confirm.tapYesNo": "അതെ അല്ലെങ്കിൽ ഇല്ല അമർത്തുക",
   "confirm.listening": "അതെ അല്ലെങ്കിൽ ഇല്ല കേൾക്കുന്നു…",
   "confirm.reading": "വായിച്ചു കേൾപ്പിക്കുന്നു…",
 
@@ -150,7 +156,6 @@ export const ml: Dict = {
   "voice.noReadAloud": "ഈ ഫോണിന് വായിച്ചു കേൾപ്പിക്കാൻ പറ്റില്ല. സ്ക്രീനിൽ വായിക്കൂ.",
   "voice.playFailed": "ശബ്ദം പ്ലേ ആയില്ല. എഴുതിയത് വായിക്കൂ.",
 
-  "key.notSet": "കീ സെറ്റ് ചെയ്തിട്ടില്ല",
 
   "field.amount": "തുക",
   "field.category": "എന്തിന്",
@@ -343,10 +348,6 @@ export const ml: Dict = {
   "sample.name": "സാമ്പിൾ ഫ്ലീറ്റ്",
   "sample.reset": "സാമ്പിൾ ഡാറ്റ വീണ്ടും പുതുക്കൂ",
   "sample.resetHint": "സാമ്പിൾ ഫ്ലീറ്റിൽ രേഖപ്പെടുത്തിയതിനു പകരം പുതിയ സാമ്പിൾ ഡാറ്റ വരും.",
-  "settings.voice": "ശബ്ദവും AI-യും",
-  "settings.naturalVoice": "സ്വാഭാവിക ശബ്ദം",
-  "settings.ai": "AI വഴി മനസ്സിലാക്കൽ",
-  "settings.on": "ഓൺ",
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "ബട്ടൺ അമർത്തി ചേർക്കുക",
   "tap.erase": "മായ്ക്കുക",
