@@ -27,6 +27,42 @@ describe("one spend paid two ways", () => {
     expect(r.confidence[1].category).toBeLessThan(0.8);
   });
 
+  it.each([
+    "Diesel 1000, 500 cash and 500 UPI",
+    "diesel 1000 500 cash and 500 UPI",
+    "diesel 1000 500 cash 500 UPI",
+    "diesel 1000 dala, 500 cash aur 500 UPI se",
+    "1000 ka diesel, 500 cash 500 phonepe",
+    "diesel 1000 jisme 500 cash aur 500 UPI",
+    "diesel ek hazaar, paanch sau cash aur paanch sau UPI",
+    "डीज़ल 1000, 500 कैश और 500 यूपीआई",
+  ])("the total said first is not a third spend: %s", (text) => {
+    expect(brief(text)).toEqual([
+      ["diesel", 500, null, "cash"],
+      ["diesel", 500, null, "upi"],
+    ]);
+  });
+
+  it("the total's litres go to the first part", () => {
+    expect(brief("diesel 40 litre 4000, 2000 cash aur 2000 UPI")).toEqual([
+      ["diesel", 2000, 40, "cash"],
+      ["diesel", 2000, null, "upi"],
+    ]);
+  });
+
+  it("parts that don't add up to a total said in the same breath are asked about, never guessed", () => {
+    const r = parse("diesel 1000 500 cash 300 UPI", "hi");
+    expect(r.entries).toEqual([]);
+    expect(r.question_type).toBe("two_amounts");
+  });
+
+  it("a total that already says how it was paid is its own spend", () => {
+    expect(brief("diesel 1000 cash, toll 500 UPI")).toEqual([
+      ["diesel", 1000, null, "cash"],
+      ["toll", 500, null, "upi"],
+    ]);
+  });
+
   it("a bare amount with no payment and nothing before it still asks", () => {
     expect(parse("500", "hi").question_type).toBe("missing_category");
   });

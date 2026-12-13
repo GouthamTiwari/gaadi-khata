@@ -38,6 +38,8 @@ interface Segment {
   options: number[] | null;
   categories: CategoryPick[];
   payment: { value: PaymentMode; confidence: number } | null;
+  /** Every payment word in the segment, in order ("500 cash 500 UPI" has two). */
+  payments: Array<{ value: PaymentMode; start: number }>;
   quantity: QuantityMention | null;
   place: Found | null;
   counterparty: Found | null;
@@ -52,6 +54,10 @@ interface Draft {
   pos: number;
   entry: ParsedEntry;
   conf: FieldConfidence;
+  /** A part of one spend paid two ways: the entry (or total) it belongs to. */
+  splitOf?: Draft;
+  /** A total said in the same breath as its parts ("diesel 1000 500 cash 500 UPI"); asked about if the parts don't add up. */
+  tentative?: { options: number[]; category: Category };
 }
 
 type Kind = "entry" | "amount" | "category" | "modifier" | "handled";
@@ -65,6 +71,7 @@ export function buildEntries(a: Analysis): Built {
   const pending: Pending[] = [];
   const kinds = segments.map((s) => classifyAndBuild(s, drafts, pending));
   mergeAmountsWithCategories(segments, kinds, drafts, pending);
+  resolveSplitTotals(drafts, pending);
   absorbBareCategories(segments, kinds, drafts, pending);
   attachModifiers(segments, kinds, drafts, pending);
   applySharedPayment(segments, drafts);
@@ -106,12 +113,13 @@ function describeSegment(a: Analysis, [from, to]: [number, number], index: numbe
   const counterparty = findCounterparty(a.tokens, from, to, nameProbe(a));
   const place = findPlace(a.tokens, from, to, nameProbe(a, new Set(counterparty?.used ?? [])));
   const payment = payHit ? { value: payHit.value, confidence: 0.95 } : null;
+  const payments = a.payments.filter((p) => within(p.start)).map((p) => ({ value: p.value, start: p.start }));
   let categories = pickCategories(a, within);
   if (!categories.length && payment?.value === "fastag") {
     categories = [{ value: "toll", pos: payHit!.start, confidence: 0.6 }]; // FASTag only pays tolls
   }
   return {
-    index, from, to, amounts, options: alternatives(a, amounts), categories, payment,
+    index, from, to, amounts, options: alternatives(a, amounts), categories, payment, payments,
     quantity: a.quantities.find((q) => within(q.span.start)) ?? null,
     place, counterparty,
     personal: a.personal.some((p) => within(p.start)),
@@ -179,8 +187,10 @@ function classifyAndBuild(s: Segment, drafts: Draft[], pending: Pending[]): Kind
  */
 function pairWithin(
   home: Segment, sources: Segment[], cats: CategoryPick[], amounts: AmountMention[], drafts: Draft[], pending: Pending[],
+  splitOf?: Draft,
 ): void {
   if (cats.length === 1 && amounts.length > 1) {
+    if (splitByPayment(home, sources, cats[0], amounts, drafts, splitOf)) return;
     pending.push({ type: "two_amounts", options: amounts.slice(0, 2).map((m) => m.value), category: cats[0].value });
     return;
   }
@@ -193,6 +203,45 @@ function pairWithin(
   for (let k = 0; k < n; k++) drafts.push(makeDraft(home, sources, cats[k], amounts[k]));
   for (const c of cats.slice(n)) pending.push({ type: "missing_amount", category: c.value });
   for (const m of amounts.slice(n)) pending.push({ type: "missing_category", amount: m.value });
+}
+
+/**
+ * One category, several amounts, each followed by its own payment word:
+ * "diesel 500 cash 500 UPI" is one spend paid two ways, so one entry per part.
+ * If only the FIRST amount has no payment ("diesel 1000 500 cash 500 UPI"), it
+ * is the total: kept as a tentative entry that resolveSplitTotals drops when the
+ * parts add up to it, or turns back into a question when they don't.
+ * Returns false when the amounts don't line up with payments (then we ask).
+ */
+function splitByPayment(
+  home: Segment, sources: Segment[], cat: CategoryPick, amounts: AmountMention[], drafts: Draft[], splitOf?: Draft,
+): boolean {
+  if (!home.payments.length) return false;
+  const payFor = amounts.map((m, i) => {
+    const end = amounts[i + 1]?.span.start ?? Infinity;
+    const hits = home.payments.filter((p) => p.start > m.span.start && p.start < end);
+    return hits.length === 1 ? hits[0] : hits.length === 0 ? null : undefined;
+  });
+  if (payFor.some((p) => p === undefined)) return false;
+  const withPay = payFor.filter((p) => p !== null).length;
+  const firstIsTotal = payFor[0] === null && withPay === amounts.length - 1 && amounts.length >= 2;
+  if (withPay !== amounts.length && !(firstIsTotal && amounts.length >= 3) && !(firstIsTotal && splitOf === undefined)) return false;
+  let root = splitOf;
+  amounts.forEach((m, i) => {
+    const d = makeDraft(home, sources, cat, m);
+    const pay = payFor[i];
+    if (pay) setPayment(d, pay.value, 0.95);
+    else {
+      d.entry.payment_mode = "unknown";
+      delete d.conf.payment_mode;
+    }
+    if (i === 0 && firstIsTotal) {
+      d.tentative = { options: amounts.slice(0, 2).map((x) => x.value), category: cat.value };
+      root = d;
+    } else if (root) d.splitOf = root;
+    drafts.push(d);
+  });
+  return true;
 }
 
 function distance(c: CategoryPick, m: AmountMention): number {
@@ -269,7 +318,10 @@ function mergeAmountsWithCategories(segments: Segment[], kinds: Kind[], drafts: 
     const paidSplit = c === null && !s.personal && s.payment ? nearestDraft(drafts, idx, (d) => d.seg < idx) : null;
     if (paidSplit) {
       const inherited: CategoryPick = { value: paidSplit.entry.category, pos: s.amounts[0].span.start, confidence: 0.75 };
-      pairWithin(s, [s], [inherited], s.amounts, drafts, pending);
+      const root = paidSplit.splitOf ?? paidSplit;
+      const before = drafts.length;
+      pairWithin(s, [s], [inherited], s.amounts, drafts, pending, root);
+      for (const d of drafts.slice(before)) d.splitOf ??= root;
       kinds[idx] = "entry";
       return;
     }
@@ -284,6 +336,47 @@ function mergeAmountsWithCategories(segments: Segment[], kinds: Kind[], drafts: 
     kinds[idx] = "entry";
     kinds[c] = "handled";
   });
+}
+
+/**
+ * "diesel 1000, 500 cash and 500 UPI": the 1000 is the total of the two parts,
+ * not a third spend. A total with no payment of its own, followed by two or more
+ * parts that each say how they were paid and add up to it exactly, is dropped;
+ * its litres, place and payee go to the first part. Parts that don't add up are
+ * left as they are, except for a total said in the same breath (tentative), which
+ * becomes a "which amount?" question as before.
+ */
+function resolveSplitTotals(drafts: Draft[], pending: Pending[]): void {
+  for (const total of [...drafts]) {
+    const parts = drafts.filter((d) => d.splitOf === total);
+    const addsUp =
+      total.entry.payment_mode === "unknown" &&
+      parts.length >= 2 &&
+      parts.every((p) => p.entry.category === total.entry.category && p.entry.payment_mode !== "unknown") &&
+      parts.reduce((sum, p) => sum + p.entry.amount_inr, 0) === total.entry.amount_inr;
+    if (addsUp) {
+      const first = parts.sort((x, y) => x.seg - y.seg || x.pos - y.pos)[0];
+      if (total.entry.quantity !== null && first.entry.quantity === null) {
+        first.entry.quantity = total.entry.quantity;
+        first.entry.unit = total.entry.unit;
+        first.conf.quantity = total.conf.quantity;
+        first.conf.unit = total.conf.unit;
+      }
+      for (const f of ["place", "counterparty"] as const) {
+        if (total.entry[f] !== null && first.entry[f] === null) {
+          first.entry[f] = total.entry[f];
+          first.conf[f] = total.conf[f];
+        }
+      }
+      for (const p of parts) p.conf.category = Math.min(p.conf.category ?? 0.75, 0.75); // read back for a check
+      drafts.splice(drafts.indexOf(total), 1);
+      continue;
+    }
+    if (total.tentative) {
+      for (const d of [total, ...parts]) drafts.splice(drafts.indexOf(d), 1);
+      pending.push({ type: "two_amounts", options: total.tentative.options, category: total.tentative.category });
+    }
+  }
 }
 
 /** "puncture aur tyre repair": a repeated category joins its entry; a new one lacks an amount. */
