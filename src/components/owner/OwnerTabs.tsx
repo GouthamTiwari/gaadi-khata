@@ -3,9 +3,7 @@
 // The owner's sections: a bottom tab bar on phones, a sidebar on laptops.
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Icon, LogoMark, TabBar, type TabItem } from "@/components/ui";
-import { activeTab } from "@/components/ui/nav-logic";
+import { Icon, LogoMark, TabBar, useTabs, type TabItem } from "@/components/ui";
 import { useLang } from "@/lib/i18n/LangProvider";
 
 export default function OwnerTabs({ fleetName }: { fleetName?: string }) {
@@ -27,7 +25,7 @@ export default function OwnerTabs({ fleetName }: { fleetName?: string }) {
 
 function Sidebar({ items, settings, fleetName }: { items: TabItem[]; settings: TabItem; fleetName?: string }) {
   const { t } = useLang();
-  const active = activeTab([...items, settings], usePathname() ?? "");
+  const { activeHref: active, tap } = useTabs([...items, settings]);
   return (
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-60 flex-col border-e border-gk-text/[0.08] bg-gk-surface/60 px-3 py-5 lg:flex">
       <div className="mb-6 flex items-center gap-3 px-2">
@@ -39,20 +37,22 @@ function Sidebar({ items, settings, fleetName }: { items: TabItem[]; settings: T
       </div>
       <nav aria-label={t("app.name")} className="flex flex-1 flex-col gap-1">
         {items.map((i) => (
-          <SideLink key={i.href} item={i} active={i.href === active} />
+          <SideLink key={i.href} item={i} active={i.href === active} onTap={tap} />
         ))}
         <div className="mt-auto">
-          <SideLink item={settings} active={settings.href === active} />
+          <SideLink item={settings} active={settings.href === active} onTap={tap} />
         </div>
       </nav>
     </aside>
   );
 }
 
-function SideLink({ item, active }: { item: TabItem; active: boolean }) {
+function SideLink({ item, active, onTap }: { item: TabItem; active: boolean; onTap: (href: string) => void }) {
   return (
     <Link
       href={item.href}
+      prefetch
+      onClick={() => onTap(item.href)}
       aria-current={active ? "page" : undefined}
       className={`flex min-h-12 items-center gap-3 rounded-[12px] px-3 text-callout font-medium transition-colors duration-150 ${
         active ? "bg-gk-raised text-gk-text" : "text-gk-subtle hover:bg-gk-raised/50 hover:text-gk-text"

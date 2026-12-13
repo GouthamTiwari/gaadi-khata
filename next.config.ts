@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["better-sqlite3"],
   // Stop `next dev` from writing an AGENTS.md into the repo root when an agent runs it.
   agentRules: false,
+  experimental: {
+    // Every page reads the language cookie, so it is rendered per request. Keep a page the
+    // owner already opened for 30 s, so going back to a tab is instant (its data reloads live).
+    staleTimes: { dynamic: 30 },
+  },
 };
 
 export default nextConfig;

@@ -4,7 +4,7 @@ import { CATEGORY_ICON, cancelErrorKey, chipIcon, chipLabel, coreLang, flagKey, 
 import { idleReason, spokenLine } from "@/components/driver/speech";
 import { cashLabel } from "@/components/owner/cash-label";
 import { cleanPlate, fleetErrorKey, parseMileage, parseWhole } from "@/components/owner/fleet-logic";
-import { activeTab, sessionRedirect } from "@/components/ui/nav-logic";
+import { activeTab, sessionRedirect, shownTab } from "@/components/ui/nav-logic";
 import { ICON_NAMES } from "@/components/ui/Icon";
 import { INITIAL_STATE, type DialogueState } from "@/lib/dialogue";
 import { translator } from "@/lib/i18n";
@@ -158,5 +158,19 @@ describe("cashLabel (task 22)", () => {
     expect(cashLabel(-25900, "Raju", en)).toBe("You owe Raju");
     expect(cashLabel(-25900, null, en)).toBe("You owe the driver");
     expect(cashLabel(-100, "Raju", hi)).toBe("Raju को देने हैं");
+  });
+});
+
+describe("a tapped tab lights up before its page arrives", () => {
+  it("shows the tapped tab while the old page is still on screen", () => {
+    expect(shownTab("/owner", { href: "/owner/fleet", from: "/owner" }, "/owner")).toBe("/owner/fleet");
+  });
+  it("follows the page once it has changed", () => {
+    expect(shownTab("/owner/fleet", { href: "/owner/fleet", from: "/owner" }, "/owner/fleet")).toBe("/owner/fleet");
+    expect(shownTab("/owner/map", { href: "/owner/fleet", from: "/owner" }, "/owner/map")).toBe("/owner/map");
+  });
+  it("with no tap, or a tap on the tab already shown, the page decides", () => {
+    expect(shownTab("/owner/ledger", null, "/owner/ledger")).toBe("/owner/ledger");
+    expect(shownTab("/owner", { href: "/owner", from: "/owner" }, "/owner")).toBe("/owner");
   });
 });

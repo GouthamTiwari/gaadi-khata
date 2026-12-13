@@ -2,11 +2,14 @@
 
 // Bottom tab bar for phones (the owner's sections; laptops get the sidebar instead).
 // Frosted surface, padded for the iPhone home indicator.
+// Every page reads the language cookie, so pages are rendered per request: the tabs ask
+// for the whole page ahead (prefetch), and a tapped tab lights up at once.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { Icon, type IconName } from "./Icon";
-import { activeTab } from "./nav-logic";
+import { activeTab, shownTab } from "./nav-logic";
 
 export interface TabItem {
   href: string;
@@ -14,9 +17,15 @@ export interface TabItem {
   icon: IconName;
 }
 
-export function TabBar({ items, label }: { items: readonly TabItem[]; label: string }) {
+/** The tab to light up, and the tap handler that lights a tab before its page arrives. */
+export function useTabs(items: readonly TabItem[]): { activeHref: string | null; tap: (href: string) => void } {
   const path = usePathname() ?? "";
-  const activeHref = activeTab(items, path);
+  const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
+  return { activeHref: shownTab(activeTab(items, path), tapped, path), tap: (href) => setTapped({ href, from: path }) };
+}
+
+export function TabBar({ items, label }: { items: readonly TabItem[]; label: string }) {
+  const { activeHref, tap } = useTabs(items);
   return (
     <nav
       aria-label={label}
@@ -29,6 +38,8 @@ export function TabBar({ items, label }: { items: readonly TabItem[]; label: str
             <li key={item.href}>
               <Link
                 href={item.href}
+                prefetch
+                onClick={() => tap(item.href)}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.75rem] font-medium transition-colors duration-150 ${
                   active ? "text-gk-sky" : "text-gk-subtle"

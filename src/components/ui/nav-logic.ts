@@ -16,6 +16,16 @@ export function activeTab(items: readonly { href: string }[], path: string): str
 }
 
 /**
+ * The tab to light up: the one just tapped while its page is still on the way (so a tap
+ * answers at once and is not tapped again), else the one for the page shown. A tap is
+ * forgotten once the path changes, or when it was tapped on the page already shown.
+ */
+export function shownTab(pathActive: string | null, tapped: { href: string; from: string } | null, path: string): string | null {
+  if (tapped && tapped.from === path && tapped.href !== pathActive) return tapped.href;
+  return pathActive;
+}
+
+/**
  * Where a screen for `want` should send the user after GET /api/me answered.
  * Signed out (401) or removed (403) → the welcome page; the other role → its
  * own screen; null = stay (signed in with the right role, or a network/server
