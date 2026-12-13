@@ -12,6 +12,8 @@
 //
 // See docs/WHY.md for why it works this way.
 
+import { parseNumbers } from "@/lib/parser/numbers";
+
 /** A truck covers about this much road a day, counting stops: used when the owner says no days. */
 export const KM_PER_DAY = 350;
 /** A load that keeps less than this share of the bhaada "only just pays". */
@@ -146,7 +148,7 @@ export function cleanBhaada(raw: unknown, truckIds: readonly number[]): BhaadaIn
 // ---- reading it from a sentence ----------------------------------------------------
 
 /** Words that make a sentence about a load's price. A km figure must come with them. */
-const ABOUT_LOAD = [
+const ABOUT_LOAD_RAW = [
   "bhaada", "bhada", "bhaade", "bhade", "bhadha", "bhaara", "kiraya", "kiraaya", "freight", "load", "lod", "rate",
   "faayda", "fayda", "faida", "faaida", "munafa", "profit", "worth", "nuksan", "nuksaan", "loss",
   "भाड़ा", "भाडा", "भाड़े", "भाडे", "किराया", "लोड", "फायदा", "फ़ायदा", "मुनाफ़ा", "मुनाफा", "नुकसान", "नुक़सान",
@@ -158,6 +160,8 @@ const ABOUT_LOAD = [
   "വാടക", "ലോഡ്", "ലാഭം", "നഷ്ടം",
   "کرایہ", "لوڈ", "فائدہ", "نقصان",
 ];
+/** Kept in one Unicode form, like the text they are looked for in. */
+const ABOUT_LOAD = ABOUT_LOAD_RAW.map((w) => w.normalize("NFC"));
 const KM_WORDS = ["km", "kms", "kilometer", "kilometre", "kilometers", "kilometres", "किलोमीटर", "किमी", "కిలోమీటర్లు", "కిలోమీటర్", "కిమీ", "கிலோமீட்டர்", "கிமீ", "ಕಿಲೋಮೀಟರ್", "ಕಿಮೀ", "কিলোমিটার", "কিমি", "કિલોમીટર", "કિમી", "കിലോമീറ്റർ", "കിമീ", "کلومیٹر"];
 const DAY_WORDS = ["din", "dino", "day", "days", "दिन", "రోజులు", "రోజు", "நாள்", "நாட்கள்", "ದಿನ", "ದಿನಗಳು", "দিন", "દિવસ", "ദിവസം", "دن"];
 const EMPTY_WORDS = ["khaali", "khali", "empty", "खाली", "ఖాళీ", "காலி", "ಖಾಲಿ", "খালি", "ખાલી", "ഒഴിഞ്ഞ", "കാലി", "خالی"];
@@ -215,13 +219,15 @@ const PLATE_START = /^[a-z]{2}\d{1,2}$/;
  * "need" when it names a bhaada but no km. Km with no bhaada ("kitna bhaada lu?") asks for
  * the price to quote.
  */
-export function readBhaada(text: string, trucks: readonly { id: number; name: string | null; plate: string }[]): BhaadaReading {
+export function readBhaada(raw: string, trucks: readonly { id: number; name: string | null; plate: string }[]): BhaadaReading {
+  // One form for letters with a dot ("भाड़ा" can be typed two ways).
+  const text = raw.normalize("NFC");
   const lower = text.toLowerCase();
   const words = new Set(lower.split(/[\s,.;:!?()"'“”।]+/).filter(Boolean));
   if (!ABOUT_LOAD.some((w) => words.has(w) || (w.length > 4 && lower.includes(w)))) return null;
   const nums = numbersIn(text);
   // Numbers with their own unit are never a plate or the bhaada.
-  const kmNum = nums.find((n) => KM_WORDS.includes(n.next)) ?? null;
+  const kmNum = nums.find((n) => KM_WORDS.includes(n.next)) ?? spokenKm(lower);
   const dayNum = nums.find((n) => DAY_WORDS.includes(n.next)) ?? null;
   const pct = nums.find((n) => PERCENT.includes(n.next)) ?? null;
   const bare = nums.filter((n) => n !== kmNum && n !== dayNum && n !== pct);
@@ -236,7 +242,8 @@ export function readBhaada(text: string, trucks: readonly { id: number; name: st
   );
   const truckId = named.length === 1 ? named[0].id : null;
   const plateDigits = new Set(named.flatMap(plateNums));
-  const freight = bare.filter((n) => !plateDigits.has(n) && n.value >= 1000).sort((a, b) => b.value - a.value)[0];
+  const freight =
+    bare.filter((n) => !plateDigits.has(n) && n.value >= 1000).sort((a, b) => b.value - a.value)[0] ?? (bare.length ? undefined : spokenFreight(lower, kmNum?.value ?? null)); // words only when no digits were said
 
   // No km: a bhaada with no distance asks for the km; anything else ("4521 ka bhaada kitna aaya",
   // a question about freight already received) is left to the other questions.
@@ -256,4 +263,23 @@ export function readBhaada(text: string, trucks: readonly { id: number; name: st
       truckId,
     },
   };
+}
+
+/** "do sau kilometre", "दो सौ किलोमीटर": km said in words (the words right before the km word). */
+function spokenKm(lower: string): Num | null {
+  const tokens = lower.split(/[\s,;:!?()"'“”।]+/).filter(Boolean);
+  const at = tokens.findIndex((t) => KM_WORDS.includes(t));
+  if (at <= 0) return null;
+  for (let from = Math.max(0, at - 4); from < at; from++) {
+    const values = parseNumbers(tokens.slice(from, at).join(" "));
+    if (values.length === 1 && Number.isInteger(values[0]) && values[0] >= 1) return { value: values[0], raw: String(values[0]), next: tokens[at] };
+  }
+  return null;
+}
+
+/** "dedh lakh bhaada", "डेढ़ लाख", "pachas hazaar": the bhaada said in words, ₹1,000 or more. */
+function spokenFreight(lower: string, km: number | null): Num | undefined {
+  const values = parseNumbers(lower).filter((v) => v >= 1000 && v !== km);
+  const value = values.length ? Math.max(...values) : undefined;
+  return value === undefined ? undefined : { value, raw: String(value), next: "" };
 }
