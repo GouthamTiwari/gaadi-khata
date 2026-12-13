@@ -76,3 +76,10 @@ export function apiErrorKey(status: number, code: unknown): MsgKey {
 export function homeFor(role: unknown): "/owner" | "/driver" {
   return role === "owner" ? "/owner" : "/driver";
 }
+
+/** "Try again in 15 min" / "in 2 h": the lock grows (1 min, 15 min, 1 h, 24 h), so the wait is the server's. */
+export function lockedText(t: (key: MsgKey, vars?: Record<string, string | number>) => string, seconds: number): string {
+  return seconds < 3600
+    ? t("err.lockedMinutes", { n: Math.max(1, Math.ceil(seconds / 60)) })
+    : t("err.lockedHours", { n: Math.ceil(seconds / 3600) });
+}

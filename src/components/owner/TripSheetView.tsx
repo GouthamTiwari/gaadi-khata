@@ -87,6 +87,12 @@ function SheetBody({ sheet }: { sheet: TripSheet }) {
         </dl>
       </Panel>
 
+      {/* No entries: just say so, without an empty table (its headers would be cut off on a phone). */}
+      {sheet.entries.length === 0 ? (
+        <Panel>
+          <p className="text-callout text-gk-subtle">{t("dash.noEntries")}</p>
+        </Panel>
+      ) : (
       <Panel className="overflow-x-auto">
         <table className="w-full min-w-[30rem] text-start text-callout">
           <thead className="text-caption text-gk-subtle">
@@ -116,8 +122,8 @@ function SheetBody({ sheet }: { sheet: TripSheet }) {
             ))}
           </tbody>
         </table>
-        {sheet.entries.length === 0 && <p className="pt-3 text-callout text-gk-subtle">{t("dash.noEntries")}</p>}
       </Panel>
+      )}
 
       <Photos title={t("pod.title")} photos={sheet.slips.map((p) => ({ src: p.url, label: `${t("pod.title")}, ${when.format(p.at)}` }))} />
       <Photos

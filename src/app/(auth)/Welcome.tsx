@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CATEGORY_ICON, categoryKey } from "@/components/driver/labels";
 import { Button, Card, FieldError, Icon, LanguageList, LogoMark, NavBar, PinField, Screen, Spinner, TextField, type IconName } from "@/components/ui";
-import { apiErrorKey, checkAccountForm, homeFor, normalizeJoinCode, normalizeUsername, type FieldErrors } from "@/components/ui/account-checks";
+import { apiErrorKey, checkAccountForm, homeFor, lockedText, normalizeJoinCode, normalizeUsername, type FieldErrors } from "@/components/ui/account-checks";
 import { api, type MeResponse } from "@/components/ui/api";
 import type { MsgKey } from "@/lib/i18n/core";
 import { useLang } from "@/lib/i18n/LangProvider";
@@ -214,6 +214,8 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
   const [form, setForm] = useState({ name: "", fleetName: "", username: "", pin: "", joinCode: "" });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<MsgKey | null>(null);
+  // A locked sign-in: how long to wait, as the server said ("Try again in 15 min").
+  const [waitSec, setWaitSec] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [role, setRole] = useState<string | undefined>(undefined);
@@ -240,6 +242,7 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
     const res = await api<AuthAnswer>(ROUTE[mode], "POST", body);
     if (!res.ok) {
       setServerError(apiErrorKey(res.status, res.code));
+      setWaitSec(res.retryAfterSec ?? null);
       setBusy(false);
       return;
     }
@@ -329,7 +332,7 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
           onChange={set("pin")}
           autoComplete={newAccount ? "new-password" : "current-password"}
         />
-        {serverError && <FieldError>{t(serverError)}</FieldError>}
+        {serverError && <FieldError>{serverError === "err.locked" && waitSec ? lockedText(t, waitSec) : t(serverError)}</FieldError>}
         <Button type="submit" fullWidth loading={busy} loadingLabel={t("common.loading")} className="mt-2">
           {t(mode === "login" ? "welcome.signIn" : mode === "owner" ? "auth.createButton" : "auth.joinButton")}
         </Button>

@@ -60,6 +60,7 @@
   --gk-brand: #a4161a; /* bahi red, paper text on it */
   --gk-mic: #f5b700; /* marigold, ink text on it */
   --gk-plate: #f7c600; /* number plate, #111 text */
+  --gk-logo-ink: #6e0e11; /* the logo's lines on bahi red (classic keeps its blue) */
   --gk-font:
     "Anek Latin Variable", "Anek Devanagari Variable", "Anek Telugu Variable", -apple-system, BlinkMacSystemFont, system-ui,
     "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Tamil",
@@ -256,10 +257,13 @@ html:not([data-ui="bahi"]) .gk-map .leaflet-tile-pane {
 .gk-map.leaflet-container .leaflet-control-attribution a {
   color: var(--gk-text);
 }
-.gk-map .leaflet-bar a {
-  width: 40px;
-  height: 40px;
-  line-height: 40px;
+/* Leaflet's touch styles make these 30 px; big enough for a thumb (and the 48 px rule) here. */
+.gk-map .leaflet-bar a,
+.gk-map.leaflet-touch .leaflet-bar a {
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+  font-size: 22px;
   border-color: var(--gk-muted);
   background: var(--gk-surface);
   color: var(--gk-text);

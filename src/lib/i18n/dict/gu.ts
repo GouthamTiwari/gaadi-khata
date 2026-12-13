@@ -68,7 +68,9 @@ export const gu: Dict = {
   "err.joinCodeInvalid": "કોડમાં 6 અક્ષર અને આંકડા હોય છે",
 
   "err.wrongPin": "યુઝરનેમ કે PIN ખોટો છે",
-  "err.locked": "ઘણી વાર ખોટું થયું. એક મિનિટ રાહ જુઓ.",
+  "err.locked": "ઘણી વાર ખોટું થયું. થોડી રાહ જોઈ ફરી પ્રયત્ન કરો.",
+  "err.lockedMinutes": "ઘણી વાર ખોટો PIN. {n} મિનિટ પછી ફરી પ્રયત્ન કરો.",
+  "err.lockedHours": "ઘણી વાર ખોટો PIN. {n} કલાક પછી ફરી પ્રયત્ન કરો.",
   "err.usernameTaken": "આ યુઝરનેમ પહેલેથી લેવાયેલું છે. બીજું લખો.",
   "err.joinCodeNotFound": "આ કોડનો કોઈ ફ્લીટ નથી. માલિકને પૂછો.",
   "err.accountRemoved": "માલિકે આ ખાતું કાઢી નાખ્યું છે.",

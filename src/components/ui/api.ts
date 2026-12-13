@@ -8,6 +8,8 @@ export interface ApiResult<T> {
   data: T | null;
   /** The `{ error }` code from the server's error body, if any. */
   code: unknown;
+  /** Seconds to wait, when the server said so (a locked sign-in, a rate limit). */
+  retryAfterSec?: number;
 }
 
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<ApiResult<T>> {
@@ -26,7 +28,10 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
       // empty or non-JSON body (e.g. logout, or a 404 page)
     }
     const code = data && typeof data === "object" ? (data as { error?: unknown }).error : undefined;
-    return { ok: res.ok, status: res.status, data: res.ok ? (data as T) : null, code };
+    const wait = data && typeof data === "object" ? (data as { retryAfterSec?: unknown }).retryAfterSec : undefined;
+    const header = Number(res.headers.get("retry-after"));
+    const retryAfterSec = typeof wait === "number" && wait > 0 ? wait : header > 0 ? header : undefined;
+    return { ok: res.ok, status: res.status, data: res.ok ? (data as T) : null, code, retryAfterSec };
   } catch {
     return { ok: false, status: 0, data: null, code: null };
   }

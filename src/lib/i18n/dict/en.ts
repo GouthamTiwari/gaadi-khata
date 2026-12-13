@@ -86,7 +86,9 @@ export const en = {
 
   // Server answers and other errors
   "err.wrongPin": "Wrong username or PIN",
-  "err.locked": "Too many tries. Wait a minute.",
+  "err.locked": "Too many tries. Please wait and try again.",
+  "err.lockedMinutes": "Too many wrong PINs. Try again in {n} min.",
+  "err.lockedHours": "Too many wrong PINs. Try again in {n} h.",
   "err.usernameTaken": "This username is taken. Try another.",
   "err.joinCodeNotFound": "No fleet has this code. Ask your owner.",
   "err.accountRemoved": "Your owner removed this account.",

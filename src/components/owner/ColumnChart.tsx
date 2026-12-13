@@ -42,6 +42,7 @@ export default function ColumnChart({ columns, series, caption, height = 168 }: 
   const [active, setActive] = useState<number | null>(null);
   const all = columns.flatMap((c) => c.values);
   const top = niceMax(all);
+  const empty = all.every((v) => v <= 0);
   const heights = barHeights(all, height, 3);
   const shown = active === null ? null : columns[active];
   const many = columns.length > 14;
@@ -61,8 +62,9 @@ export default function ColumnChart({ columns, series, caption, height = 168 }: 
       )}
       <div aria-hidden className="flex gap-2">
         <div className="flex w-10 shrink-0 flex-col justify-between text-end text-[0.6875rem] tabular-nums leading-none text-gk-subtle" style={{ height }}>
-          <span>{shortInr(top)}</span>
-          <span>{shortInr(top / 2)}</span>
+          {/* Nothing spent yet: only the 0 line (a ₹1 / ₹0.5 scale would be invented). Money is whole rupees, so the middle is rounded. */}
+          <span>{empty ? "" : shortInr(top)}</span>
+          <span>{empty ? "" : shortInr(Math.round(top / 2))}</span>
           <span>0</span>
         </div>
         <div className="relative min-w-0 flex-1" onPointerLeave={() => setActive(null)}>

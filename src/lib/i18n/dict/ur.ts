@@ -68,7 +68,9 @@ export const ur: Dict = {
   "err.joinCodeInvalid": "کوڈ میں 6 حروف اور ہندسے ہوتے ہیں",
 
   "err.wrongPin": "یوزر نیم یا PIN غلط ہے",
-  "err.locked": "بہت بار غلط ہوا۔ ایک منٹ رکیں۔",
+  "err.locked": "بہت بار غلط ہوا۔ تھوڑا رک کر پھر کوشش کریں۔",
+  "err.lockedMinutes": "بہت بار غلط PIN۔ {n} منٹ بعد پھر کوشش کریں۔",
+  "err.lockedHours": "بہت بار غلط PIN۔ {n} گھنٹے بعد پھر کوشش کریں۔",
   "err.usernameTaken": "یہ یوزر نیم پہلے سے لیا ہوا ہے۔ دوسرا لکھیں۔",
   "err.joinCodeNotFound": "اس کوڈ کا کوئی فلیٹ نہیں۔ مالک سے پوچھیں۔",
   "err.accountRemoved": "مالک نے یہ کھاتہ ہٹا دیا ہے۔",
