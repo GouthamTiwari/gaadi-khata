@@ -297,6 +297,7 @@ export const en = {
   "entry.queued": "No network. Kept on this phone; it will be sent by itself.",
   "queue.waiting": "Waiting to send: {count}",
   "queue.refused": "Could not send {count} kept on this phone. Please say it again.",
+  "offline.banner": "No network. Speaking needs the internet: tap or type instead. What you save stays on this phone and is sent by itself when the network is back.",
   "voice.teluguFallback": "No Telugu voice on this phone. Reading in Hindi.",
   "flag.none": "All good",
   "err.plateTaken": "This truck number is already added.",
