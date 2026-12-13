@@ -137,9 +137,26 @@ function answerSettled(heard: HeardText, lang: Lang): boolean {
   return intent !== "unrecognised" && intent !== "empty";
 }
 
+
+/** Whether the phone has a network (false in airplane mode). Unknown counts as yes. */
+export function isOnline(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine !== false;
+}
+const readOnline = () => isOnline();
+function subscribeOnline(change: () => void): () => void {
+  window.addEventListener("online", change);
+  window.addEventListener("offline", change);
+  return () => {
+    window.removeEventListener("online", change);
+    window.removeEventListener("offline", change);
+  };
+}
+
 export default function DriverScreen() {
   const support = useSyncExternalStore(subscribeNever, readVoiceSupport, serverVoiceSupport);
   const voiceBlocked = support === "unsupported" || support === "insecure";
+  // Airplane mode or no signal: only a banner; the mic and the buttons work as always.
+  const online = useSyncExternalStore(subscribeOnline, readOnline, () => true);
 
   // ---- who is driving --------------------------------------------------------
   // The signed-in driver's truck and open trip come from GET /api/me (no picker).
@@ -1228,6 +1245,12 @@ export default function DriverScreen() {
       {infoError && (
         <p role="alert" className="mt-3 text-caption text-gk-yellow">
           {t("err.staleData")}
+        </p>
+      )}
+      {!online && (
+        <p role="status" data-testid="offline-banner" className="mt-3 flex items-start gap-2 rounded-[12px] bg-gk-yellow/15 px-3 py-2 text-caption font-medium text-gk-yellow">
+          <Icon name="warning" size={16} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{t("offline.banner")}</span>
         </p>
       )}
       {queued > 0 && (
