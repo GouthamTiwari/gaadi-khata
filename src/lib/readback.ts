@@ -15,7 +15,7 @@ import type { Bills } from "@/lib/bills";
 import type { Lang, ParsedEntry, PaymentMode } from "@/lib/types";
 import { lexicon } from "@/lib/voice/lexicon";
 import { spokenAmount } from "@/lib/voice/numbers";
-import { entrySpeech, questionSpeech, reaskSpeech, readbackSpeech } from "@/lib/voice/phrases";
+import { entrySpeech, questionSpeech, reaskSpeech, readbackSpeech, unitSpeech } from "@/lib/voice/phrases";
 
 /**
  * The two languages the Task 08 dialogue still builds its own lines in. Kept
@@ -57,6 +57,11 @@ export function amountPhrase(amountInr: number, lang: Lang | AppLang): string {
 /** One entry: "डीज़ल, ग्यारह हज़ार चार सौ रुपये, यूपीआई, नागपुर". */
 export function entryPhrase(entry: ParsedEntry, lang: Lang | AppLang): string {
   return entrySpeech(entry, voiceLang(lang));
+}
+
+/** One entry, or a bill's parts said as one. */
+export function unitPhrase(parts: readonly ParsedEntry[], lang: Lang | AppLang): string {
+  return unitSpeech(parts, voiceLang(lang));
 }
 
 /**

@@ -7,12 +7,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BarList, clockTime, Icon, Meter, Panel, PhotoThumb, SectionLabel } from "@/components/ui";
+import { mergeBills } from "@/lib/bills";
 import { share } from "@/lib/dashboard";
 import { useLang } from "@/lib/i18n/LangProvider";
 import { langInfo } from "@/lib/langs";
 import { cashStanding, formatInr } from "@/lib/money";
 import type { DriverOverview, RecentEntry } from "@/lib/overview";
-import { CATEGORY_ICON, categoryKey } from "./labels";
+import { CATEGORY_ICON, categoryKey, paymentKey } from "./labels";
+
+/** A row of the list: one entry, or one bill paid more than one way (with its parts). */
+export type RecentRowEntry = RecentEntry & { parts?: RecentEntry[] };
 
 /** Loads the overview, again whenever `refreshKey` changes (a save, a cancel, a new trip). */
 export function useDriverOverview(refreshKey: unknown): DriverOverview | null {
@@ -141,8 +145,8 @@ const FIRST_ROWS = 5;
 
 interface DriverDetailsProps {
   data: DriverOverview | null;
-  /** Tap on an entry: change or cancel it. */
-  onOpen: (entry: RecentEntry) => void;
+  /** Tap on an entry (or a bill, with its parts): change or cancel it. */
+  onOpen: (entry: RecentRowEntry) => void;
   disabled: boolean;
 }
 
@@ -151,7 +155,9 @@ export function DriverDetails({ data, onOpen, disabled }: DriverDetailsProps) {
   const { t, lang } = useLang();
   const [all, setAll] = useState(false);
   if (!data || !data.trip) return null;
-  const { today, recent } = data;
+  const { today } = data;
+  // The parts of one bill are one row, as on the confirm screen.
+  const recent: RecentRowEntry[] = mergeBills(data.recent);
   const top = today.byCategory[0]?.amountInr ?? 0;
   const bcp47 = langInfo(lang).bcp47;
 
@@ -204,9 +210,10 @@ export function DriverDetails({ data, onOpen, disabled }: DriverDetailsProps) {
   );
 }
 
-function RecentRow({ entry, bcp47, onOpen, disabled }: { entry: RecentEntry; bcp47: string } & Pick<DriverDetailsProps, "onOpen" | "disabled">) {
+function RecentRow({ entry, bcp47, onOpen, disabled }: { entry: RecentRowEntry; bcp47: string } & Pick<DriverDetailsProps, "onOpen" | "disabled">) {
   const { t } = useLang();
   const qty = entry.quantity && entry.unit ? ` · ${entry.quantity} ${entry.unit === "litre" ? "L" : entry.unit}` : "";
+  const paid = entry.parts && entry.parts.length > 1 ? entry.parts.map((p) => `${formatInr(p.amount_inr)} ${t(paymentKey(p.payment_mode))}`).join(" + ") : "";
   return (
     <li className="relative flex min-h-16 items-center gap-3 border-b border-gk-text/[0.06] last:border-b-0">
       {/* The whole row opens the entry; the photo and ▶ lie on top of it. */}
@@ -226,6 +233,11 @@ function RecentRow({ entry, bcp47, onOpen, disabled }: { entry: RecentEntry; bcp
           {clockTime(entry.created_at, bcp47)}
           {qty}
         </span>
+        {paid && (
+          <span className="block truncate text-caption text-gk-subtle tabular-nums" dir="auto">
+            {paid}
+          </span>
+        )}
       </span>
       <span className="relative flex shrink-0 items-center gap-1 empty:hidden">
         {entry.audioUrl && <ClipButton url={entry.audioUrl} />}

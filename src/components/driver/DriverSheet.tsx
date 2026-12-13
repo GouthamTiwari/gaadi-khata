@@ -333,6 +333,11 @@ function Cards({ entries, confidence, bills }: { entries: ParsedEntry[]; confide
   return <EntryCardList entries={entries} confidence={confidence} bills={bills} />;
 }
 
+/** One saved entry, or the parts of one bill shown as one card. */
+function OneUnit({ entries }: { entries: ParsedEntry[] }) {
+  return <EntryCardList entries={entries} confidence={entries.map(() => ({}))} bills={entries.length > 1 ? entries.map(() => 1) : undefined} />;
+}
+
 /** The cards a question is about: the unsaved draft, or the saved row to cancel / change. */
 function AskCards({ ask }: { ask: Ask }) {
   const { t } = useLang();
@@ -341,19 +346,19 @@ function AskCards({ ask }: { ask: Ask }) {
       return (
         <>
           <h2 className="text-caption font-medium text-gk-subtle">{t("ask.savedEntry")}</h2>
-          <EntryCardList entries={[ask.entry]} confidence={[{}]} />
+          <OneUnit entries={ask.parts ?? [ask.entry]} />
         </>
       );
     case "edit_saved":
       return (
         <>
           <h2 className="text-caption font-medium text-gk-subtle">{t("ask.savedEntry")}</h2>
-          <EntryCardList entries={[ask.entry]} confidence={[{}]} />
+          <OneUnit entries={ask.bill?.old ?? [ask.entry]} />
           <h2 className="flex items-center gap-1.5 text-caption font-medium text-gk-subtle">
             <Icon name="chevron-down" size={16} />
             {t("ask.changeTo")}
           </h2>
-          <EntryCardList entries={[ask.fixed]} confidence={[{}]} />
+          <OneUnit entries={ask.bill?.fixed ?? [ask.fixed]} />
         </>
       );
     default:

@@ -353,10 +353,9 @@ export const hi: Dict = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "बटन दबाकर भरें",
   "tap.erase": "मिटाएँ",
-  "tap.split": "दो तरह से दिया",
+  "tap.split": "एक से ज़्यादा तरह से दिया",
   "tap.total": "कुल",
-  "tap.firstPart": "पहले दिया",
-  "tap.rest": "बाकी",
+  "tap.splitHint": "कार्ड चुनिए, फिर उस तरह से दी गई रकम लिखिए।",
   "when.yesterday": "कल",
   "when.month": "इस महीने",
   "when.lastMonth": "पिछले महीने",

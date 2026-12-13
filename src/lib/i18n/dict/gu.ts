@@ -353,10 +353,9 @@ export const gu: Dict = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "બટનથી ભરો",
   "tap.erase": "ભૂંસો",
-  "tap.split": "બે રીતે આપ્યા",
+  "tap.split": "એકથી વધુ રીતે આપ્યા",
   "tap.total": "કુલ",
-  "tap.firstPart": "પહેલાં આપ્યા",
-  "tap.rest": "બાકી",
+  "tap.splitHint": "કાર્ડ પસંદ કરો, પછી એ રીતે કેટલા આપ્યા તે લખો.",
   "when.yesterday": "ગઈકાલે",
   "when.month": "આ મહિને",
   "when.lastMonth": "ગયા મહિને",

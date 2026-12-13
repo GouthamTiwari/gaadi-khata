@@ -2,7 +2,7 @@
 // of the last entry, a cancel request, or "no expense today". These are
 // checked before entry building, because "nahi, 11,000 tha" also contains an
 // amount but must not become a new entry.
-import type { Category, Lang, ParsedEntry, ParseResult, PaymentMode } from "@/lib/types";
+import type { BillPart, Category, Lang, ParsedEntry, ParseResult, PaymentMode } from "@/lib/types";
 import { nameProbe, type Analysis } from "./analysis";
 import { cancelLexicon, editLexicon, insteadAfterLexicon, noneLexicon, notBeforeLexicon, SETS, sorryLexicon, unitAt, whenLexicon, type Hit } from "./keywords";
 import { askCancel } from "./questions";
@@ -71,7 +71,7 @@ export interface Valued<V> {
 type Correction = NonNullable<ParseResult["correction"]>;
 
 function correction(a: Analysis): ParseResult | null {
-  const fix = swappedValue(a) ?? negatedOrPastValue(a) ?? editedValue(a);
+  const fix = billFix(a) ?? swappedValue(a) ?? negatedOrPastValue(a) ?? editedValue(a);
   return fix ? { ...emptyResult("correction"), correction: fix } : null;
 }
 
@@ -226,6 +226,58 @@ function negatedOrPastValue(a: Analysis): Correction | null {
   if (a.quantities.length === 1) return { field: "quantity", value: a.quantities[0].value };
   if (leadNo) return placeFix(a);
   return null;
+}
+
+/**
+ * A bill said again with its shares: "nahi nahi, 2000 tha, 750 cash aur 1250 UPI", "sorry,
+ * 1000 cash 500 credit". It must point back (a leading "no", "sorry", "change it"; or, with
+ * no kind of spend named, a "tha" / "was"), and have two or more amounts each with its own
+ * payment. A total said beside them should be their sum; with a kind of spend and no pointer
+ * it is a fresh spend, which the entry builder handles.
+ */
+function billFix(a: Analysis): Correction | null {
+  const words = content(a).filter((t) => !SETS.fillers.has(t.key));
+  if (!words.length) return null;
+  const order = isNegation(words[0]) || editLexicon.findAll(a.tokens).length > 0 || sorryLexicon.findAll(a.tokens).length > 0;
+  const past = words.some((t) => SETS.past.has(t.key));
+  // Two spends named ("nahi, diesel 500 cash aur toll 200 UPI", "khana 200 cash, chai 50 UPI")
+  // are two spends, not one bill.
+  if (categoriesOf(a).length > 1) return null;
+  if (!order && !(past && !categoriesOf(a).length)) return null;
+  const paired = paidShares(a);
+  if (!paired || paired.parts.length < 2) return null;
+  if (paired.loose.length > 1) return null;
+  // A total that the shares do not add up to is kept, so the driver can be told (bills.partsMismatch).
+  const total = paired.loose[0] ?? paired.parts.reduce((sum, p) => sum + p.amount_inr, 0);
+  return { field: "amount_inr", value: total, parts: paired.parts };
+}
+
+/**
+ * Each payment word with its amount: the nearest one before it ("750 cash"), else the one
+ * right after it ("cash 750"). `loose` are the amounts with no payment of their own.
+ */
+export function paidShares(a: Analysis): { parts: BillPart[]; loose: number[] } | null {
+  const amounts = amountsOf(a);
+  const payments = [...a.payments].sort((x, y) => x.start - y.start);
+  if (amounts.length < 2 || payments.length < 2) return null;
+  const used = new Set<number>();
+  const parts: Array<BillPart & { at: number }> = [];
+  payments.forEach((p, k) => {
+    const prevPay = k > 0 ? payments[k - 1].end : -1;
+    const nextPay = k + 1 < payments.length ? payments[k + 1].start : Infinity;
+    const before = amounts.map((m, i) => ({ m, i })).filter(({ m, i }) => !used.has(i) && m.end <= p.start && m.start >= prevPay);
+    const after = amounts.map((m, i) => ({ m, i })).filter(({ m, i }) => !used.has(i) && m.start >= p.end && m.end <= nextPay);
+    const pick = before.length ? before[before.length - 1] : after[0];
+    if (!pick) return;
+    used.add(pick.i);
+    parts.push({ amount_inr: pick.m.value, payment_mode: p.value, at: pick.m.start });
+  });
+  if (parts.length !== payments.length) return null;
+  parts.sort((x, y) => x.at - y.at);
+  return {
+    parts: parts.map(({ amount_inr, payment_mode }) => ({ amount_inr, payment_mode })),
+    loose: amounts.filter((_, i) => !used.has(i)).map((m) => m.value),
+  };
 }
 
 /** "nahi, Nirmal tha": a capitalised name after "no" is a place fix. */

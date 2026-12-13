@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POST as postEntries } from "@/app/api/entries/route";
-import { tappedSplit } from "@/components/driver/TapEntry";
+import { NO_SPLIT, splitTotal, tappedEntry, tappedSplit } from "@/components/driver/TapEntry";
 import { billTotal, billUnits, keepBills, mergeBills, validBills } from "@/lib/bills";
 import { closeDb, getDb } from "@/lib/db";
 import { INITIAL_STATE, step, type DialogueContext, type DialogueState, type Effect } from "@/lib/dialogue";
@@ -121,18 +121,26 @@ describe("the dialogue keeps the bill through to the save", () => {
   });
 });
 
-describe("the tap screen's paid-two-ways", () => {
-  it("total and first part → two parts, the rest worked out", () => {
-    expect(tappedSplit("diesel", "1500", "500", "cash", "upi")?.map((e) => [e.amount_inr, e.payment_mode])).toEqual([[500, "cash"], [1000, "upi"]]);
+describe("the tap screen's cash / UPI / credit cards", () => {
+  const ways = (parts: ParsedEntry[] | null) => parts?.map((e) => [e.amount_inr, e.payment_mode]);
+  it("two cards with an amount → two parts", () => {
+    expect(ways(tappedSplit("diesel", { ...NO_SPLIT, cash: "500", upi: "1000" }))).toEqual([[500, "cash"], [1000, "upi"]]);
+  });
+  it("all three cards → three parts, always in the order cash, UPI, credit", () => {
+    const shares = { credit: "300", upi: "200", cash: "1000" };
+    expect(ways(tappedSplit("diesel", shares))).toEqual([[1000, "cash"], [200, "upi"], [300, "credit"]]);
+    expect(splitTotal(shares)).toBe(1500);
+  });
+  it("cash and credit, no UPI", () => {
+    expect(ways(tappedSplit("repair", { ...NO_SPLIT, cash: "800", credit: "1200" }))).toEqual([[800, "cash"], [1200, "credit"]]);
   });
   it.each([
-    ["1500", "", "cash", "upi"],
-    ["1500", "1500", "cash", "upi"],
-    ["1500", "2000", "cash", "upi"],
-    ["1500", "500", "cash", "cash"],
-    ["", "500", "cash", "upi"],
-  ] as const)("refuses total %s, part %s, %s then %s", (total, part, a, b) => {
-    expect(tappedSplit("diesel", total, part, a, b)).toBeNull();
+    [{ ...NO_SPLIT }],
+    [{ ...NO_SPLIT, cash: "1500" }],
+    [{ ...NO_SPLIT, upi: "0", cash: "500" }],
+    [{ cash: "", upi: "", credit: "900" }],
+  ])("refuses fewer than two amounts: %j", (shares) => {
+    expect(tappedSplit("diesel", shares)).toBeNull();
   });
 });
 
@@ -177,7 +185,7 @@ describe("saving a bill", () => {
 
   it("an owner-paid part (FASTag) doesn't come out of the driver's cash", async () => {
     const before = getDriverView(1)!.balanceInr!;
-    const parts = tappedSplit("toll", "800", "300", "cash", "fastag")!;
+    const parts = [tappedEntry("toll", "300", "cash"), tappedEntry("toll", "500", "fastag")];
     expect((await save(parts, [1, 1])).status).toBe(201);
     expect(getDriverView(1)!.balanceInr).toBe(before - 300);
   });

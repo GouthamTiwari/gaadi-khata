@@ -35,8 +35,8 @@ import {
   reply,
   type Details,
 } from "@/lib/parser";
-import { buildReadback, buildReask, DISCARDED_LINE, entryPhrase, paymentWord, readbackLang, type ReadbackLang } from "@/lib/readback";
-import { keepBills, validBills } from "@/lib/bills";
+import { buildReadback, buildReask, DISCARDED_LINE, entryPhrase, paymentWord, readbackLang, unitPhrase, type ReadbackLang } from "@/lib/readback";
+import { billTotal, billUnits, fixBill, keepBills, mergeBills, partsMismatch, tagUnits, validBills } from "@/lib/bills";
 import { categoryEffect } from "@/lib/money";
 import type { Category, FieldConfidence, Lang, ParsedEntry, ParseResult, PaymentMode } from "@/lib/types";
 
@@ -75,7 +75,12 @@ export interface SavedEntry extends ParsedEntry {
   status: "confirmed" | "cancelled";
   created_at: number;
   transcript: string;
+  /** Set on the parts of one bill paid more than one way (the id of its first part). */
+  bill_id?: number | null;
 }
+
+/** A saved entry, or a saved bill as one (its total, with its parts). */
+type SavedUnit = SavedEntry & { parts?: SavedEntry[] };
 
 /** Fields the low-confidence check may ask about, most important first. */
 export const CHECK_FIELDS = ["amount_inr", "category", "payment_mode", "place", "quantity"] as const;
@@ -89,14 +94,27 @@ export type Ask =
   | { kind: "personal"; draft: Draft; pending: Pending }
   /** `draft` was already confirmed in review; `indexes` are the entries that look saved already. */
   | { kind: "duplicate"; draft: Draft; indexes: number[] }
-  | { kind: "cancel"; entry: SavedEntry; when?: string }
+  /** `parts`: the entry is a bill and every part is cancelled with it. */
+  | { kind: "cancel"; entry: SavedEntry; when?: string; parts?: SavedEntry[] }
   /** How it was paid was not said: "repair, 1,800. Cash or UPI?" */
   | { kind: "payment"; draft: Draft }
   /**
    * `audio` is the driver saying the correction; it is kept with the corrected copy. `orNew` is
    * the same sentence as a spend of its own, for when the answer is "no, that was another one".
    */
-  | { kind: "edit_saved"; entry: SavedEntry; fixed: ParsedEntry; transcript: string; audio: Blob | null; orNew?: Draft };
+  | {
+      kind: "edit_saved";
+      entry: SavedEntry;
+      fixed: ParsedEntry;
+      transcript: string;
+      audio: Blob | null;
+      orNew?: Draft;
+      /**
+       * A bill on either side: the saved parts (`entry` is the first) and what they become.
+       * `fixed` is then the new total. All old parts are cancelled when it is saved.
+       */
+      bill?: { old: SavedEntry[]; fixed: ParsedEntry[] };
+    };
 
 /** A tappable answer under a question (ChoiceChips). `id` comes back in a `chip` event. */
 export interface Chip {
@@ -138,8 +156,10 @@ export type DialogueEvent =
   | { type: "tap_no" }
   | { type: "chip"; id: string }
   /** The driver opened a saved entry from the list and changed it, or wants it cancelled. */
-  | { type: "edit"; entry: SavedEntry; fixed: ParsedEntry; text: string }
-  | { type: "remove"; entry: SavedEntry }
+  /** From the list. `bill`: the entry is a bill (its parts) or becomes one. */
+  | { type: "edit"; entry: SavedEntry; fixed: ParsedEntry; text: string; bill?: { old: SavedEntry[]; fixed: ParsedEntry[] } }
+  /** From the list. `parts`: the entry is a bill and every part goes. */
+  | { type: "remove"; entry: SavedEntry; parts?: SavedEntry[] }
   /** Result of a `check_duplicates` effect: indexes of draft entries that match a recent save. */
   | { type: "duplicates_checked"; indexes: number[] }
   /** Result of a `lookup_entries` effect: the truck's recent rows, newest first. */
@@ -158,8 +178,18 @@ export type Effect =
   | { type: "check_duplicates"; entries: ParsedEntry[] }
   | { type: "lookup_entries" }
   /** POST /api/entries. With `replaces`, the server cancels that row in the same step. */
-  | { type: "save"; entries: ParsedEntry[]; transcript: string; audio: Blob | null; replaces: number | null; bills?: (number | null)[] }
-  | { type: "cancel_entry"; entryId: number }
+  | {
+      type: "save";
+      entries: ParsedEntry[];
+      transcript: string;
+      audio: Blob | null;
+      replaces: number | null;
+      bills?: (number | null)[];
+      /** `replaces` is one part of a bill: every part of it is cancelled. */
+      replaceBill?: boolean;
+    }
+  /** With `wholeBill`, every part of the bill the entry belongs to is cancelled. */
+  | { type: "cancel_entry"; entryId: number; wholeBill?: boolean }
   | { type: "offer_typing" }
   | { type: "chime" };
 
@@ -197,6 +227,11 @@ export const DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
  * time to say it). Later it is too easy to change the wrong one; those are opened from the list.
  */
 export const VOICE_EDIT_WINDOW_MS = 2 * 60 * 1000 + 20_000;
+/**
+ * A correction that says what changes ("nahi, 2000 tha, 750 cash 1250 UPI") may reach a little
+ * further back: the app may have been closed and opened again in between. It is read back first.
+ */
+export const CORRECTION_WINDOW_MS = 10 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // Fixed lines (romanised Hindi / Telugu, like the parser's questions)
@@ -223,6 +258,10 @@ const LINES = {
     te: "Aa entry paatadi. Marchadaniki list lo daanni tap cheyyandi.",
   },
   nothingToFix: { hi: "Badalne ke liye koi entry nahi mili.", te: "Marchadaniki entry emi ledu." },
+  billMismatch: {
+    hi: "Hisse jodkar total nahi banta. Poora bill phir se boliye.",
+    te: "Bhagalu kalipithe total raadu. Bill motham malli cheppandi.",
+  },
   lookupFailed: { hi: "Abhi entry dekh nahi paaye, phir se boliye.", te: "Ippudu entries chudalekapoyam, malli cheppandi." },
   cancelKept: { hi: "Theek hai, cancel nahi kiya.", te: "Sare, cancel cheyyaledu." },
   cancelled: { hi: "Cancel ho gaya.", te: "Cancel ayyindi." },
@@ -363,8 +402,8 @@ export function findCancelMatch(
   target: CancelTarget,
   nowMs: number,
   tripId: number | null,
-): SavedEntry | null {
-  const matches = rows.filter(
+): SavedUnit | null {
+  const matches = savedUnits(rows).filter(
     (r) =>
       r.status === "confirmed" &&
       (tripId === null || r.trip_id === tripId) &&
@@ -385,9 +424,10 @@ export function findCorrected(
   said: { category?: Category; amount_inr?: number },
   nowMs: number,
   tripId: number | null,
-): SavedEntry | "old" | null {
-  const confirmed = rows.filter((r) => r.status === "confirmed" && (tripId === null || r.trip_id === tripId));
-  const recent = confirmed.filter((r) => nowMs - r.created_at <= VOICE_EDIT_WINDOW_MS);
+  windowMs: number = VOICE_EDIT_WINDOW_MS,
+): SavedUnit | "old" | null {
+  const confirmed = savedUnits(rows).filter((r) => tripId === null || r.trip_id === tripId);
+  const recent = confirmed.filter((r) => nowMs - r.created_at <= windowMs);
   if (!recent.length) return confirmed.length ? "old" : null;
   const byAmount = (r: SavedEntry) => said.amount_inr === undefined || r.amount_inr === said.amount_inr;
   const byCategory = (r: SavedEntry) => said.category === undefined || r.category === said.category;
@@ -396,6 +436,80 @@ export function findCorrected(
     (said.amount_inr !== undefined ? newest(recent.filter(byAmount)) : null) ??
     (said.category !== undefined ? (newest(recent.filter(byCategory)) ?? "old") : newest(recent))
   );
+}
+
+/** The confirmed rows, with the parts of each bill as one row of its total (and `parts`). */
+function savedUnits(rows: readonly SavedEntry[]): SavedUnit[] {
+  return mergeBills(rows.filter((r) => r.status === "confirmed"));
+}
+
+/** A unit's own row (the bill's first part) and its parts. */
+function splitUnit(unit: SavedUnit): { entry: SavedEntry; parts: SavedEntry[] } {
+  const { parts, ...entry } = unit;
+  return { entry, parts: parts && parts.length > 1 ? parts : [entry] };
+}
+
+/** "… cancel karein?" for an entry or a whole bill. */
+function askCancelUnit(unit: SavedUnit, ctx: DialogueContext, when?: string): Step {
+  const { entry, parts } = splitUnit(unit);
+  return ask(parts.length > 1 ? { kind: "cancel", entry, when, parts } : { kind: "cancel", entry, when }, ctx);
+}
+
+/**
+ * "Change it to this?" for a saved entry or bill and a correction of it. `also` is the rest
+ * of what was said ("nahi 1800 tha, UPI se"); it goes along for a lone entry.
+ */
+function editUnit(
+  unit: SavedUnit,
+  fix: Correction,
+  text: string,
+  audio: Blob | null,
+  ctx: DialogueContext,
+  orNew?: Draft,
+): Step {
+  const { entry, parts } = splitUnit(unit);
+  const transcript = correctedTranscript(entry, text);
+  const also = detailsOf(text);
+  if (parts.length === 1 && !fix.parts?.length) {
+    const changed = applyCorrection(entryOfRow(entry), fix);
+    if (!changed) return toIdle(ctx, line("nothingToFix", ctx));
+    const fixed = withDetails(changed, fix.field === "payment_mode" ? { ...also, payment: undefined } : also);
+    if (sameEntry(fixed, entryOfRow(entry))) return toIdle(ctx, line("unchanged", ctx)); // already so
+    return ask({ kind: "edit_saved", entry, fixed, transcript, audio, orNew }, ctx);
+  }
+  const before = parts.map(entryOfRow);
+  const fixed = fixBill(before, fix, also.payment);
+  if (!fixed) return toIdle(ctx, line("nothingToFix", ctx));
+  if (fixed.length === before.length && fixed.every((e, i) => sameEntry(e, before[i]))) return toIdle(ctx, line("unchanged", ctx));
+  return ask({ kind: "edit_saved", entry, fixed: billTotal(fixed), transcript, audio, orNew, bill: { old: parts, fixed } }, ctx);
+}
+
+/** Each entry's index, grouped by bill (a lone entry is a group of one). */
+function draftUnits(draft: Draft): number[][] {
+  return billUnits(
+    draft.entries.map((_, i) => i),
+    draft.bills,
+  );
+}
+
+/** The draft with the bill (or entry) at `index` replaced by `fixed`, its bill numbers kept in step. */
+function replaceUnit(draft: Draft, index: number, fixed: ParsedEntry[]): Pick<Draft, "entries" | "confidence" | "bills"> {
+  const units = draftUnits(draft);
+  const out = units.map((u) =>
+    u.includes(index)
+      ? fixed.map((e) => ({ entry: e, conf: {} as FieldConfidence }))
+      : u.map((i) => ({ entry: draft.entries[i], conf: draft.confidence[i] ?? {} })),
+  );
+  return {
+    entries: out.flat().map((x) => x.entry),
+    confidence: out.flat().map((x) => x.conf),
+    bills: tagUnits(out),
+  };
+}
+
+/** The parts of the bill the entry at `index` is in (just that entry when it is on its own). */
+function unitAt(draft: Draft, index: number): number[] {
+  return draftUnits(draft).find((u) => u.includes(index)) ?? [index];
 }
 
 /** Which of several entries in a read-back a correction means; the last one when it does not say. */
@@ -413,6 +527,13 @@ function draftIndex(entries: readonly ParsedEntry[], said: { category?: Category
 /** The transcript kept with a corrected copy: what was said first, then the correction. */
 function correctedTranscript(entry: SavedEntry, text: string): string {
   return `${entry.transcript} | sudhar: ${text}`.slice(0, 2000);
+}
+
+function newestUnit(rows: SavedUnit[]): SavedUnit | null {
+  return rows.reduce<SavedUnit | null>(
+    (best, r) => (!best || r.created_at > best.created_at || (r.created_at === best.created_at && r.id > best.id) ? r : best),
+    null,
+  );
 }
 
 function newest(rows: SavedEntry[]): SavedEntry | null {
@@ -530,8 +651,8 @@ function questionText(ask: Ask, l: L, asked: number): string {
     case "payment":
       return `${ask.draft.entries.map((e) => entryPhrase(e, l)).join("; ")}. ${l === "te" ? "Cash aa, UPI aa?" : "Cash diya ya UPI?"}`;
     case "edit_saved": {
-      const before = entryPhrase(entryOfRow(ask.entry), l);
-      const after = entryPhrase(ask.fixed, l);
+      const before = ask.bill ? unitPhrase(ask.bill.old.map(entryOfRow), l) : entryPhrase(entryOfRow(ask.entry), l);
+      const after = ask.bill ? unitPhrase(ask.bill.fixed, l) : entryPhrase(ask.fixed, l);
       return l === "te"
         ? `Mundu entry: ${before}. Daanni ${after} ga marchala?`
         : `Pichhli entry: ${before}. Isko ${after} karein?`;
@@ -594,12 +715,14 @@ const sameEntry = (a: ParsedEntry, b: ParsedEntry) => JSON.stringify(a) === JSON
  */
 function aboutSaved(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: DialogueContext): Step | null {
   const now = ctx.now ?? 0;
-  const rows = (ctx.recent ?? []).filter(
-    (r) => r.status === "confirmed" && (ctx.tripId === null || r.trip_id === ctx.tripId) && now - r.created_at <= VOICE_EDIT_WINDOW_MS,
+  const rows = savedUnits(ctx.recent ?? []).filter(
+    (r) => (ctx.tripId === null || r.trip_id === ctx.tripId) && now - r.created_at <= VOICE_EDIT_WINDOW_MS,
   );
   if (!rows.length) return null;
-  // Right after saving, a bare "nahi" or "cancel" can only be about that entry.
-  if (event.result.intent === "confirm_no") return ask({ kind: "cancel", entry: newest([...rows])! }, ctx);
+  // Right after saving, a bare "nahi" or "cancel" can only be about that entry (or bill).
+  if (event.result.intent === "confirm_no") return askCancelUnit(newestUnit(rows)!, ctx);
+  // A bill said again ("nahi, 2000 tha: 750 cash, 1250 UPI") goes the correction way.
+  if (event.result.correction?.parts?.length) return null;
   // "1800 upi wala cancel karo" names the entry to cancel; it is not a new detail for it.
   if (event.result.intent === "cancel") return null;
 
@@ -607,8 +730,21 @@ function aboutSaved(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: D
   if (d.another || (!d.payment && !d.litres && !d.place)) return null;
   const named = d.amount !== undefined || d.category !== undefined;
   if (!named && !d.only) return null;
-  const entry = newest(rows.filter((r) => (d.amount === undefined || r.amount_inr === d.amount) && (d.category === undefined || r.category === d.category)));
-  if (!entry) return null;
+  const unit = newestUnit(rows.filter((r) => (d.amount === undefined || r.amount_inr === d.amount) && (d.category === undefined || r.category === d.category)));
+  if (!unit) return null;
+  if (unit.parts && unit.parts.length > 1) {
+    // About a bill: "UPI tha" makes it all UPI; a place goes on every part. Not a whole new spend.
+    if (event.result.intent === "expense") return null;
+    const fix: Correction | null = d.payment
+      ? { field: "payment_mode", value: d.payment }
+      : d.place
+        ? { field: "place", value: d.place }
+        : d.litres
+          ? { field: "quantity", value: d.litres }
+          : null;
+    return fix ? editUnit(unit, fix, event.text, event.audio ?? null, ctx) : null;
+  }
+  const { entry } = splitUnit(unit);
   // A whole spend again ("toll 100 cash") is about the saved one only if it points back ("woh",
   // "tha") or fills in the payment that was missing. It may still be a second one, so "no" means that.
   const whole = event.result.intent === "expense" && event.result.entries.length === 1;
@@ -631,15 +767,32 @@ function aboutSaved(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: D
 function revise(draft: Draft, event: Extract<DialogueEvent, { type: "utterance" }>): Draft | null {
   const { result, text } = event;
   const d = detailsOf(text);
-  const done = (entries: ParsedEntry[], confidence = draft.confidence): Draft | null =>
+  // `bills`: null = no bill any more; left out = the tags stay as they are.
+  const done = (entries: ParsedEntry[], confidence = draft.confidence, bills: Draft["bills"] | null = draft.bills): Draft | null =>
     entries.length === draft.entries.length && entries.every((e, i) => sameEntry(e, draft.entries[i]))
       ? null
-      : { ...draft, entries, confidence, fieldChecked: true, transcript: `${draft.transcript} | ${text}`.slice(0, 2000) };
+      : { ...draft, entries, confidence, bills: bills ?? undefined, fieldChecked: true, transcript: `${draft.transcript} | ${text}`.slice(0, 2000) };
   const change = (index: number, entry: ParsedEntry | null) => (entry ? done(draft.entries.map((e, i) => (i === index ? entry : e))) : null);
+  /** The bill (or entry) at `index` becomes `fixed`. */
+  const changeUnit = (index: number, fixed: ParsedEntry[] | null) => {
+    if (!fixed) return null;
+    const next = replaceUnit(draft, index, fixed);
+    return done(next.entries, next.confidence, next.bills ?? null);
+  };
+  /** A correction of the entry at `index`: of its whole bill when it is part of one. */
+  const fixAt = (index: number, fix: Correction, payment?: PaymentMode) => {
+    const unit = unitAt(draft, index);
+    return unit.length > 1 || fix.parts?.length ? changeUnit(index, fixBill(unit.map((i) => draft.entries[i]), fix, payment)) : undefined;
+  };
   const said = { category: d.category, amount_inr: d.amount };
 
+  if (result.intent === "correction" && result.correction?.parts?.length) {
+    return fixAt(draftIndex(draft.entries, correctionOf(text)), result.correction) ?? null;
+  }
   if (result.intent === "correction" && result.correction) {
     const index = draftIndex(draft.entries, correctionOf(text));
+    const billFixed = fixAt(index, result.correction, d.payment);
+    if (billFixed !== undefined) return billFixed;
     const fixed = applyCorrection(draft.entries[index], result.correction);
     // "nahi 1800 tha, UPI se": both at once.
     return change(index, fixed && withDetails(fixed, result.correction.field === "payment_mode" ? { ...d, payment: undefined } : d));
@@ -647,11 +800,22 @@ function revise(draft: Draft, event: Extract<DialogueEvent, { type: "utterance" 
   if (result.intent === "expense" && result.entries.length === 1) {
     const [again] = result.entries;
     const index = d.another ? -1 : draft.entries.findIndex((e) => e.category === again.category);
+    if (index >= 0 && unitAt(draft, index).length > 1) {
+      // The same spend again as one payment: it replaces the bill.
+      return changeUnit(index, [{ ...withDetails(billTotal(unitAt(draft, index).map((i) => draft.entries[i])), d), amount_inr: again.amount_inr }]);
+    }
     if (index >= 0) return change(index, { ...withDetails(draft.entries[index], d), amount_inr: again.amount_inr });
+  }
+  // The same spend again as a bill paid more than one way: it replaces that spend.
+  const newUnits = billUnits(result.entries, result.bills);
+  if (result.intent === "expense" && newUnits.length === 1 && newUnits[0].length > 1 && !d.another) {
+    const index = draft.entries.findIndex((e) => e.category === newUnits[0][0].category);
+    if (index >= 0) return changeUnit(index, newUnits[0]);
   }
   // Another spend: it joins the ones already read back.
   if (result.intent === "expense" && result.entries.length) {
-    return done([...draft.entries, ...result.entries], [...draft.confidence, ...result.confidence.map((c) => ({ ...c }))]);
+    const units = [...billUnits(draft.entries, draft.bills), ...newUnits];
+    return done([...draft.entries, ...result.entries], [...draft.confidence, ...result.confidence.map((c) => ({ ...c }))], tagUnits(units) ?? null);
   }
   if (d.payment || d.litres || d.place) {
     if (!d.only && d.amount === undefined && d.category === undefined) return null;
@@ -666,6 +830,8 @@ function revise(draft: Draft, event: Extract<DialogueEvent, { type: "utterance" 
   // "1800": only a new amount.
   if (result.intent === "clarify" && result.question_type === "missing_category" && result.target?.amount_inr && !result.entries.length) {
     const index = draft.entries.length - 1;
+    const billFixed = fixAt(index, { field: "amount_inr", value: result.target.amount_inr });
+    if (billFixed !== undefined) return billFixed;
     return change(index, { ...draft.entries[index], amount_inr: result.target.amount_inr });
   }
   return null;
@@ -745,9 +911,15 @@ export function run(state: DialogueState, events: DialogueEvent[], ctx: Dialogue
 /** A saved entry opened from the list: the same "change it?" / "cancel it?" question as by voice. */
 function fromList(event: Extract<DialogueEvent, { type: "edit" | "remove" }>, ctx: DialogueContext): Step {
   if (!ctx.tripOpen) return toIdle(ctx, line("tripClosed", ctx));
-  if (event.type === "remove") return ask({ kind: "cancel", entry: event.entry }, ctx);
-  const { entry, fixed, text } = event;
-  return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, text), audio: null }, ctx);
+  if (event.type === "remove") {
+    return askCancelUnit(event.parts && event.parts.length > 1 ? { ...event.entry, parts: event.parts } : event.entry, ctx);
+  }
+  const { entry, fixed, text, bill } = event;
+  const transcript = correctedTranscript(entry, text);
+  if (bill && (bill.old.length > 1 || bill.fixed.length > 1)) {
+    return ask({ kind: "edit_saved", entry, fixed: billTotal(bill.fixed), transcript, audio: null, bill }, ctx);
+  }
+  return ask({ kind: "edit_saved", entry, fixed: bill?.fixed[0] ?? fixed, transcript, audio: null }, ctx);
 }
 
 /** A new utterance with nothing pending. */
@@ -770,6 +942,7 @@ function fromIdle(event: Extract<DialogueEvent, { type: "utterance" }>, ctx: Dia
       return fromClarify(result, draft, ctx);
     case "correction":
       if (!result.correction) break;
+      if (partsMismatch(result.correction)) return toIdle(ctx, line("billMismatch", ctx));
       return { state: { phase: "looking", purpose: "correction", correction: result.correction, text, audio: event.audio ?? null }, effects: [{ type: "lookup_entries" }] };
     case "cancel":
       return { state: { phase: "looking", purpose: "cancel", target: result.target ?? {} }, effects: [{ type: "lookup_entries" }] };
@@ -892,7 +1065,11 @@ function inAsking(state: Extract<DialogueState, { phase: "asking" }>, event: Dia
     case "cancel": {
       if (answer === "yes") {
         if (!ctx.tripOpen) return toIdle(ctx, line("tripClosed", ctx));
-        return { state: { phase: "cancelling", entry: a.entry }, effects: [{ type: "cancel_entry", entryId: a.entry.id }] };
+        const wholeBill = (a.parts?.length ?? 0) > 1;
+        return {
+          state: { phase: "cancelling", entry: a.entry },
+          effects: [wholeBill ? { type: "cancel_entry", entryId: a.entry.id, wholeBill } : { type: "cancel_entry", entryId: a.entry.id }],
+        };
       }
       if (answer === "no") return toIdle(ctx, line("cancelKept", ctx));
       break;
@@ -910,16 +1087,34 @@ function inAsking(state: Extract<DialogueState, { phase: "asking" }>, event: Dia
     case "edit_saved": {
       if (answer === "yes") {
         if (!ctx.tripOpen) return toIdle(ctx, line("tripClosed", ctx));
-        const draft: Draft = { entries: [a.fixed], confidence: [{}], transcript: a.transcript, audio: a.audio, fieldChecked: true };
-        return toSaving(draft, a.entry.id);
+        const entries = a.bill ? a.bill.fixed : [a.fixed];
+        const draft: Draft = {
+          entries,
+          confidence: entries.map(() => ({})),
+          bills: entries.length > 1 ? entries.map(() => 1) : undefined,
+          transcript: a.transcript,
+          audio: a.audio,
+          fieldChecked: true,
+        };
+        return toSaving(draft, a.entry.id, (a.bill?.old.length ?? 0) > 1);
       }
       if (answer === "no") return a.orNew ? toReview(a.orNew, ctx) : toIdle(ctx, line("unchanged", ctx));
       // "nahi, 12000 tha" again: fix the proposal and ask again.
       const fix = result?.intent === "correction" ? result.correction : undefined;
-      const changed = fix ? applyCorrection(a.fixed, fix) : null;
       const said = heard ? detailsOf(heard) : null;
+      if (fix && partsMismatch(fix)) return ask(a, ctx);
+      // A bill on either side, or one said now: the change is to the whole bill.
+      if (fix && (a.bill || fix.parts?.length)) {
+        const fixedParts = fixBill(a.bill?.fixed ?? [a.fixed], fix, said?.payment);
+        if (fixedParts) {
+          const old = a.bill?.old ?? [a.entry];
+          const bill = fixedParts.length > 1 || old.length > 1 ? { old, fixed: fixedParts } : undefined;
+          return ask({ ...a, fixed: bill ? billTotal(fixedParts) : fixedParts[0], bill }, ctx);
+        }
+      }
+      const changed = fix && !a.bill ? applyCorrection(a.fixed, fix) : null;
       // "nahi, cash" / "aur Nagpur mein": one more detail for the same entry.
-      const fixed = changed ?? (said?.only ? withDetails(a.fixed, said) : null);
+      const fixed = changed ?? (said?.only && !a.bill ? withDetails(a.fixed, said) : null);
       if (fixed && !sameEntry(fixed, a.fixed)) return ask({ ...a, fixed }, ctx);
       break;
     }
@@ -972,11 +1167,16 @@ function answerField(
   return unclearWhileAsking(state, ctx, heard);
 }
 
-function toSaving(draft: Draft, replaces: number | null): Step {
-  return {
-    state: { phase: "saving", draft, replaces },
-    effects: [{ type: "save", entries: draft.entries, transcript: draft.transcript, audio: draft.audio, replaces, bills: validBills(draft.entries, draft.bills) }],
+function toSaving(draft: Draft, replaces: number | null, replaceBill = false): Step {
+  const save: Extract<Effect, { type: "save" }> = {
+    type: "save",
+    entries: draft.entries,
+    transcript: draft.transcript,
+    audio: draft.audio,
+    replaces,
+    bills: validBills(draft.entries, draft.bills),
   };
+  return { state: { phase: "saving", draft, replaces }, effects: [replaceBill ? { ...save, replaceBill } : save] };
 }
 
 function inChecking(state: Extract<DialogueState, { phase: "checking" }>, event: DialogueEvent, ctx: DialogueContext): Step {
@@ -1004,17 +1204,15 @@ function inLooking(state: Extract<DialogueState, { phase: "looking" }>, event: D
   if (event.type !== "lookup_done") return { state, effects: [] };
   if (state.purpose === "cancel") {
     const match = findCancelMatch(event.rows, state.target, event.now, ctx.tripId);
-    return match ? ask({ kind: "cancel", entry: match, when: state.target.when }, ctx) : toIdle(ctx, line("notFound", ctx));
+    return match ? askCancelUnit(match, ctx, state.target.when) : toIdle(ctx, line("notFound", ctx));
   }
-  const entry = findCorrected(event.rows, correctionOf(state.text), event.now, ctx.tripId);
-  if (entry === "old") return toIdle(ctx, line("tooOld", ctx));
-  const changed = entry ? applyCorrection(entryOfRow(entry), state.correction) : null;
-  if (!entry || !changed) return toIdle(ctx, line("nothingToFix", ctx));
-  // "nahi 1800 tha, UPI se": what else was said goes along.
-  const also = detailsOf(state.text);
-  const fixed = withDetails(changed, state.correction.field === "payment_mode" ? { ...also, payment: undefined } : also);
-  if (sameEntry(fixed, entryOfRow(entry))) return toIdle(ctx, line("unchanged", ctx)); // already so
-  return ask({ kind: "edit_saved", entry, fixed, transcript: correctedTranscript(entry, state.text), audio: state.audio }, ctx);
+  const fix = state.correction;
+  // Shares said again name what changes in full, so they may reach a little further back.
+  const window = fix.parts?.length ? CORRECTION_WINDOW_MS : VOICE_EDIT_WINDOW_MS;
+  const unit = findCorrected(event.rows, correctionOf(state.text), event.now, ctx.tripId, window);
+  if (unit === "old") return toIdle(ctx, line("tooOld", ctx));
+  if (!unit) return toIdle(ctx, line("nothingToFix", ctx));
+  return editUnit(unit, fix, state.text, state.audio, ctx);
 }
 
 function inCancelling(state: Extract<DialogueState, { phase: "cancelling" }>, event: DialogueEvent, ctx: DialogueContext): Step {

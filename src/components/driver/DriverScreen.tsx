@@ -51,7 +51,7 @@ import DeliverySlip from "@/components/driver/DeliverySlip";
 import { DriverDetails, DriverTopStrip, useDriverOverview } from "@/components/driver/DriverDashboard";
 import { DriverPay } from "@/components/driver/DriverPay";
 import MicButton, { type MicState } from "@/components/driver/MicButton";
-import EditEntry from "@/components/driver/EditEntry";
+import EditEntry, { type EditTarget } from "@/components/driver/EditEntry";
 import TapEntry from "@/components/driver/TapEntry";
 import TypeInstead from "@/components/driver/TypeInstead";
 
@@ -159,7 +159,7 @@ export default function DriverScreen() {
   // null = follow the default (open when voice is blocked); true/false = the driver's choice.
   const [typingChoice, setTypingChoice] = useState<boolean | null>(null);
   const [tapOpen, setTapOpen] = useState(false);
-  const [editing, setEditing] = useState<SavedEntry | null>(null);
+  const [editing, setEditing] = useState<EditTarget | null>(null);
   const [billUrl, setBillUrl] = useState<string | null>(null);
   const [billFailed, setBillFailed] = useState(false);
   const [billBusy, setBillBusy] = useState(false);
@@ -653,12 +653,12 @@ export default function DriverScreen() {
   }, [dispatch]);
 
   /** PATCH one row to cancelled. Returns the HTTP status (0 = no network). */
-  const patchCancelled = async (entryId: number): Promise<number> => {
+  const patchCancelled = async (entryId: number, wholeBill = false): Promise<number> => {
     try {
       const res = await fetch(`/api/entries/${entryId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "cancelled" }),
+        body: JSON.stringify(wholeBill ? { status: "cancelled", wholeBill } : { status: "cancelled" }),
       });
       return res.status;
     } catch {
@@ -698,6 +698,7 @@ export default function DriverScreen() {
         audioName: clip ? clipFileName(clip.type) : null,
         photo: s.bill?.blob ?? null,
         replaces: e.replaces,
+        ...(e.replaceBill ? { replaceBill: true } : {}),
         bills: e.bills,
       };
       const store = outbox();
@@ -753,10 +754,10 @@ export default function DriverScreen() {
   );
 
   const cancelSaved = useCallback(
-    async (entryId: number) => {
+    async (entryId: number, wholeBill = false) => {
       const s = session.current;
       const op = ++s.opSeq;
-      const status = await patchCancelled(entryId);
+      const status = await patchCancelled(entryId, wholeBill);
       if (op !== s.opSeq) return;
       if (status === 200) {
         if (s.info) void loadInfo(s.info.truck.id);
@@ -795,7 +796,7 @@ export default function DriverScreen() {
             void saveEntries(e);
             break;
           case "cancel_entry":
-            void cancelSaved(e.entryId);
+            void cancelSaved(e.entryId, e.wholeBill === true);
             break;
         }
       }
@@ -924,7 +925,7 @@ export default function DriverScreen() {
     (entries: ParsedEntry[]) => {
       const s = session.current;
       if (isBusy(s.dlg) || s.understand || !entries.length) return;
-      // Two entries from the tap screen are one bill paid two ways (lib/bills.ts).
+      // Two or three entries from the tap screen are one bill paid more than one way (lib/bills.ts).
       const text = entries.map((e) => `${t(categoryKey(e.category))} ${formatInr(e.amount_inr)}, ${t(paymentKey(e.payment_mode))}`).join(" + ");
       setNotice(null);
       setOutcome(null);
@@ -1302,10 +1303,16 @@ export default function DriverScreen() {
       <EditEntry
         entry={editing}
         onClose={() => setEditing(null)}
-        onChange={(entry, fixed) =>
-          handleFromList({ type: "edit", entry, fixed, text: `${t(categoryKey(fixed.category))} ${formatInr(fixed.amount_inr)}, ${t(paymentKey(fixed.payment_mode))}` })
+        onChange={(entry, fixed, bill) =>
+          handleFromList({
+            type: "edit",
+            entry,
+            fixed,
+            bill,
+            text: (bill?.fixed ?? [fixed]).map((e) => `${t(categoryKey(e.category))} ${formatInr(e.amount_inr)}, ${t(paymentKey(e.payment_mode))}`).join(" + "),
+          })
         }
-        onRemove={(entry) => handleFromList({ type: "remove", entry })}
+        onRemove={(entry, parts) => handleFromList({ type: "remove", entry, parts })}
       />
       <TapEntry open={tapOpen} onClose={() => setTapOpen(false)} onSubmit={handleTapped} />
 

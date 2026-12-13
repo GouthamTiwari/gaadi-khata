@@ -429,6 +429,11 @@ function billSpeech(parts: readonly ParsedEntry[], lang: AppLang): string {
   return pieces.join(lex.comma);
 }
 
+/** One entry, or the parts of one bill said as one: "डीज़ल, दो हज़ार रुपये, साढ़े सात सौ कैश, …". */
+export function unitSpeech(parts: readonly ParsedEntry[], lang: AppLang): string {
+  return parts.length === 1 ? entrySpeech(parts[0], lang) : billSpeech(parts, lang);
+}
+
 export function entrySpeech(entry: ParsedEntry, lang: AppLang): string {
   const lex = lexicon(lang);
   const parts = [lex.categories[entry.category], spokenAmount(entry.amount_inr, lang)];

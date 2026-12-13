@@ -84,6 +84,7 @@ function idField(form: FormData, name: string): number | null {
  *   audio       optional voice clip (audio/*, at most 2 MB)
  *   photo       optional photo of the bill (JPEG, at most 2 MB)
  *   replaces    optional id of the entry this one corrects; it is cancelled in the same step
+ *   replaces_bill  "1" when `replaces` is one part of a bill and the whole bill is replaced
  *   lat, lng    optional position; kept only if the driver shares his location
  *   saveKey     optional one-time key from the phone (8-64 letters, digits, dashes).
  *               The same key again returns the first save's rows (201, replayed: true)
@@ -195,7 +196,12 @@ export async function POST(request: Request): Promise<Response> {
         me.value.user.share_location === 1 ? position(form) : null,
         newPhoto,
         form.has("replaces") ? (idField(form, "replaces") ?? 0) : null,
-        { saveKey, confirmedAt: confirmedAt(form), bills: billsField(form, checked.value.entries.length) },
+        {
+          saveKey,
+          confirmedAt: confirmedAt(form),
+          bills: billsField(form, checked.value.entries.length),
+          replaceBill: form.get("replaces_bill") === "1",
+        },
       );
     } catch (err) {
       if (audioPath) removeClip(audioPath);

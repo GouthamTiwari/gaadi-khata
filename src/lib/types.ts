@@ -70,6 +70,12 @@ export type QuestionType =
   | "missing_category";
 
 /** What the parser (or the AI path) returns for one utterance. */
+/** One share of a bill paid more than one way. */
+export interface BillPart {
+  amount_inr: number;
+  payment_mode: PaymentMode;
+}
+
 export interface ParseResult {
   intent: Intent;
   entries: ParsedEntry[];
@@ -86,8 +92,12 @@ export interface ParseResult {
   question_type?: QuestionType;
   /** Amount choices to offer as chips, e.g. [12000, 12500]. */
   options?: number[];
-  /** For intent "correction": which field to change and to what. */
-  correction?: { field: keyof ParsedEntry; value: string | number };
+  /**
+   * For intent "correction": which field to change and to what. `parts` is a bill said
+   * again with how each share was paid ("nahi, 2000 tha: 750 cash, 1250 UPI"); then the
+   * field is amount_inr and the value is their total.
+   */
+  correction?: { field: keyof ParsedEntry; value: string | number; parts?: BillPart[] };
   /** For intent "cancel": which earlier entry the driver means. */
   target?: { category?: Category; amount_inr?: number; when?: string };
   /** Spoken question to ask back when clarification is needed. */

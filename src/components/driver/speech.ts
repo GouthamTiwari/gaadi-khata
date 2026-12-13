@@ -56,7 +56,7 @@ export function spokenLine(state: DialogueState, lang: AppLang, reason: IdleReas
           return questionSpeech("uncertain_field", lang, { field: ask.field, entry: ask.draft.entries[ask.index] });
         case "edit_saved":
           // The old and new entries are shown as cards; what it will be is said in full.
-          return readbackSpeech([ask.fixed], lang);
+          return ask.bill ? readbackSpeech(ask.bill.fixed, lang, ask.bill.fixed.map(() => 1)) : readbackSpeech([ask.fixed], lang);
       }
       return null;
     }

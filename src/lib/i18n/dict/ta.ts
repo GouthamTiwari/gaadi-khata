@@ -353,10 +353,9 @@ export const ta: Dict = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "பட்டன் மூலம் பதிவு",
   "tap.erase": "அழி",
-  "tap.split": "இரண்டு வழியில் கொடுத்தேன்",
+  "tap.split": "ஒன்றுக்கு மேற்பட்ட வழியில் கொடுத்தேன்",
   "tap.total": "மொத்தம்",
-  "tap.firstPart": "முதலில் கொடுத்தது",
-  "tap.rest": "மீதி",
+  "tap.splitHint": "ஒரு கார்டைத் தொட்டு, அந்த வழியில் எவ்வளவு கொடுத்தீர்கள் என்று டைப் செய்யுங்கள்.",
   "when.yesterday": "நேற்று",
   "when.month": "இந்த மாதம்",
   "when.lastMonth": "கடந்த மாதம்",

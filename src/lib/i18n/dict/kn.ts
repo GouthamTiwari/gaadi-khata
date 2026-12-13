@@ -353,10 +353,9 @@ export const kn: Dict = {
   // Tap entry, asking the ledger, photos, WhatsApp
   "tap.instead": "ಬಟನ್ ಒತ್ತಿ ದಾಖಲಿಸಿ",
   "tap.erase": "ಅಳಿಸಿ",
-  "tap.split": "ಎರಡು ರೀತಿಯಲ್ಲಿ ಕೊಟ್ಟೆ",
+  "tap.split": "ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ರೀತಿಯಲ್ಲಿ ಕೊಟ್ಟೆ",
   "tap.total": "ಒಟ್ಟು",
-  "tap.firstPart": "ಮೊದಲು ಕೊಟ್ಟದ್ದು",
-  "tap.rest": "ಉಳಿದದ್ದು",
+  "tap.splitHint": "ಕಾರ್ಡ್ ಆರಿಸಿ, ಆ ರೀತಿಯಲ್ಲಿ ಎಷ್ಟು ಕೊಟ್ಟಿರಿ ಎಂದು ಟೈಪ್ ಮಾಡಿ.",
   "when.yesterday": "ನಿನ್ನೆ",
   "when.month": "ಈ ತಿಂಗಳು",
   "when.lastMonth": "ಕಳೆದ ತಿಂಗಳು",

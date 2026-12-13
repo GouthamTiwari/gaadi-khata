@@ -621,6 +621,8 @@ export interface SaveOptions {
   confirmedAt?: number | null;
   /** Bill numbers beside `entries` (lib/bills.ts): parts with the same number become one bill. */
   bills?: readonly (number | null)[] | null;
+  /** With `replaces`: the old row was one part of a bill, and the whole bill is being replaced. */
+  replaceBill?: boolean;
 }
 
 /** A save kept on the phone is dated when the driver confirmed it, at most this far back. */
@@ -695,7 +697,11 @@ export function insertConfirmedEntries(
     if (replaces !== null && (old?.trip_id !== trip.id || old.status !== "confirmed")) {
       throw new RepoError("already_changed", `entry ${replaces} was already changed`);
     }
-    if (old) db.prepare("UPDATE entries SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(Date.now(), old.id);
+    if (old) {
+      const cancel = db.prepare("UPDATE entries SET status = 'cancelled', cancelled_at = ? WHERE id = ?");
+      const at = Date.now();
+      for (const id of options.replaceBill ? billPartIds(old, db) : [old.id]) cancel.run(at, id);
+    }
     const createdAt = old?.created_at ?? entryTime(options.confirmedAt, trip.opened_at);
     const at = old ?? location;
     const ids = clean.map(
@@ -741,7 +747,7 @@ export function insertConfirmedEntries(
  * Marks an entry cancelled (the row stays for the audit trail). Cancelling an
  * already-cancelled entry is a no-op. Entries on a closed trip cannot change.
  */
-export function cancelEntry(entryId: number, db: DB = getDb()): Entry {
+export function cancelEntry(entryId: number, db: DB = getDb(), options: { wholeBill?: boolean } = {}): Entry {
   requireId(entryId, "entryId");
   return db.transaction(() => {
     const entry = getEntry(entryId, db);
@@ -749,12 +755,21 @@ export function cancelEntry(entryId: number, db: DB = getDb()): Entry {
     const trip = getTrip(entry.trip_id, db);
     if (trip?.status !== "open") throw new RepoError("trip_closed", `trip ${entry.trip_id} is closed`);
     if (entry.status === "cancelled") return entry;
-    db.prepare("UPDATE entries SET status = 'cancelled', cancelled_at = ? WHERE id = ?").run(
-      Date.now(),
-      entryId,
-    );
+    const cancel = db.prepare("UPDATE entries SET status = 'cancelled', cancelled_at = ? WHERE id = ?");
+    const at = Date.now();
+    for (const id of options.wholeBill ? billPartIds(entry, db) : [entryId]) cancel.run(at, id);
     return getEntry(entryId, db) as Entry;
   })();
+}
+
+/** The confirmed rows of the bill `entry` is part of (on its trip), or just its own id. */
+function billPartIds(entry: Entry, db: DB): number[] {
+  if (entry.bill_id === null || entry.bill_id === undefined) return [entry.id];
+  const rows = db
+    .prepare("SELECT id FROM entries WHERE trip_id = ? AND bill_id = ? AND status = 'confirmed'")
+    .all(entry.trip_id, entry.bill_id) as Array<{ id: number }>;
+  const ids = rows.map((r) => r.id);
+  return ids.includes(entry.id) ? ids : [entry.id, ...ids];
 }
 
 /**

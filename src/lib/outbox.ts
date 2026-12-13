@@ -30,6 +30,8 @@ export interface OutboxItem {
   photo: Blob | null;
   /** The entry this one corrects (cancelled in the same step), or null. */
   replaces: number | null;
+  /** `replaces` is one part of a bill and the whole bill is replaced. */
+  replaceBill?: boolean;
   /** Bill numbers beside `entries`: parts of one bill paid two ways (lib/bills.ts). */
   bills?: (number | null)[];
 }
@@ -100,6 +102,7 @@ export function saveForm(item: OutboxItem): FormData {
   if (item.audio) form.append("audio", item.audio, item.audioName ?? "clip.webm");
   if (item.photo) form.append("photo", item.photo, "bill.jpg");
   if (item.replaces !== null) form.append("replaces", String(item.replaces));
+  if (item.replaces !== null && item.replaceBill) form.append("replaces_bill", "1");
   if (item.bills) form.append("bills", JSON.stringify(item.bills));
   return form;
 }

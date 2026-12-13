@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * PATCH /api/entries/<id>  body: { "status": "cancelled" }
+ * PATCH /api/entries/<id>  body: { "status": "cancelled" } (with "wholeBill": true, every
+ * part of the bill this row belongs to is cancelled with it)
  * The ONLY change allowed to a saved entry: mark it cancelled. The row stays in
  * the ledger (audit trail); nothing is ever deleted. Called only after the
  * driver said "haan" to "… cancel karein?" (src/lib/dialogue.ts).
@@ -33,8 +34,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return jsonError(400, "invalid_body", 'send JSON: { "status": "cancelled" }');
   }
   const keys = body && typeof body === "object" && !Array.isArray(body) ? Object.keys(body) : null;
-  if (!keys || keys.length !== 1 || (body as { status?: unknown }).status !== "cancelled") {
-    return jsonError(400, "invalid", 'only { "status": "cancelled" } is allowed');
+  const { status, wholeBill } = (body ?? {}) as { status?: unknown; wholeBill?: unknown };
+  const extra = keys?.filter((k) => k !== "status" && k !== "wholeBill") ?? [];
+  if (!keys || extra.length || status !== "cancelled" || (wholeBill !== undefined && typeof wholeBill !== "boolean")) {
+    return jsonError(400, "invalid", 'only { "status": "cancelled", "wholeBill"?: true } is allowed');
   }
 
   try {
@@ -42,7 +45,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!existing) return jsonError(404, "not_found", `entry ${rawId} not found`);
     const access = truckAccess(me.value, existing.truck_id);
     if (!access.ok) return access.response.status === 404 ? jsonError(404, "not_found", `entry ${rawId} not found`) : access.response;
-    const { audio_path, photo_path, ...entry } = cancelEntry(existing.id);
+    const { audio_path, photo_path, ...entry } = cancelEntry(existing.id, undefined, { wholeBill: wholeBill === true });
     return Response.json({ entry: { ...entry, has_audio: audio_path !== null, has_photo: photo_path !== null } });
   } catch (err) {
     return errorResponse(err);

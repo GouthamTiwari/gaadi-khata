@@ -155,6 +155,7 @@ export function driverOverview(userId: number, now: number = Date.now(), db: DB 
       status: e.status,
       created_at: e.created_at,
       transcript: e.transcript,
+      bill_id: e.bill_id ?? null,
       audioUrl: audioUrlFor(e),
       photoUrl: photoUrlFor(e),
     })),
