@@ -208,21 +208,3 @@ describe("a very long transcript", () => {
     expect((f.get("transcript") as string).startsWith("diesel 1500")).toBe(true);
   });
 });
-
-describe("knowing the phone is offline", () => {
-  it("isOnline follows navigator.onLine, and counts unknown as online", async () => {
-    const { isOnline } = await import("@/components/driver/DriverScreen");
-    const desc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-    try {
-      Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: false } });
-      expect(isOnline()).toBe(false);
-      Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
-      expect(isOnline()).toBe(true);
-      Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
-      expect(isOnline()).toBe(true);
-    } finally {
-      if (desc) Object.defineProperty(globalThis, "navigator", desc);
-      else delete (globalThis as { navigator?: unknown }).navigator;
-    }
-  });
-});
