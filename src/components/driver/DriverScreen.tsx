@@ -1042,19 +1042,38 @@ export default function DriverScreen() {
     handlers.current = { spend: handleSpendCapture, confirm: handleConfirmCapture, effects: runEffects };
   }, [handleConfirmCapture, handleSpendCapture, runEffects]);
 
+  /**
+   * Opens the tap screen once the finger on the mic is lifted. Opened under the finger, the
+   * lift (and its click) would land on the new sheet's backdrop and close it at once.
+   */
+  const openTapAfterPress = useCallback(() => {
+    if (!held.current) {
+      setTapOpen(true); // keyboard or screen reader: no finger to wait for
+      return;
+    }
+    const lifted = () => {
+      window.removeEventListener("pointerup", lifted, true);
+      window.removeEventListener("pointercancel", lifted, true);
+      // After the click that follows the lift has gone by.
+      window.setTimeout(() => setTapOpen(true), 150);
+    };
+    window.addEventListener("pointerup", lifted, true);
+    window.addEventListener("pointercancel", lifted, true);
+  }, []);
+
   const startListening = useCallback(() => {
     const s = session.current;
     // No new capture while the last utterance is still being understood or saved.
     if (s.capture || s.understand || s.billBusy || isBusy(s.dlg)) return;
     if (voiceBlocked) {
       setNotice({ kind: support });
-      setTapOpen(true);
+      openTapAfterPress();
       return;
     }
     // No network: listening would only fail. An answer is tapped; a new spend opens the tap screen.
     if (!isOnline()) {
       if (isWaitingForDriver(s.dlg)) setUiStep("waiting");
-      else setTapOpen(true);
+      else openTapAfterPress();
       return;
     }
     setNotice(null);
@@ -1067,7 +1086,7 @@ export default function DriverScreen() {
       return;
     }
     beginCapture("spend", voiceLang);
-  }, [voiceLang, beginCapture, support, voiceBlocked]);
+  }, [voiceLang, beginCapture, support, voiceBlocked, openTapAfterPress]);
 
   const stopListening = useCallback(() => {
     const capture = session.current.capture;
