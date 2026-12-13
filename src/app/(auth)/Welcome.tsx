@@ -1,6 +1,8 @@
 "use client";
 
-// Welcome flow on "/": language → (demo | sign in | create a fleet | join a fleet).
+// Welcome flow on "/": language → (sign in | create a fleet | join a fleet).
+// The sample fleet's accounts are not shown here (finale, 13 Dec): sign in with
+// their usernames and PINs. /api/auth/demo still exists for tests and scripts.
 // One screen with steps instead of many routes, so the chosen language and the
 // "already signed in?" check happen once.
 
@@ -16,7 +18,6 @@ import { formatInr } from "@/lib/money";
 
 type Step = "lang" | "home" | "login" | "owner" | "driver";
 type Mode = "login" | "owner" | "driver";
-type Demo = "owner" | "raju" | "suresh";
 
 interface AuthAnswer {
   user?: { role?: string };
@@ -74,21 +75,7 @@ export function Welcome() {
 }
 
 function Home({ onStep }: { onStep: (s: Step) => void }) {
-  const router = useRouter();
   const { t } = useLang();
-  const [busy, setBusy] = useState<Demo | null>(null);
-  const [error, setError] = useState<MsgKey | null>(null);
-
-  async function demo(as: Demo) {
-    setBusy(as);
-    setError(null);
-    const res = await api<AuthAnswer>("/api/auth/demo", "POST", { as });
-    if (res.ok) router.replace(homeFor(res.data?.user?.role));
-    else {
-      setError(apiErrorKey(res.status, res.code));
-      setBusy(null);
-    }
-  }
 
   return (
     <div className="gk-screen grid min-h-dvh text-gk-text lg:grid-cols-[1.15fr_1fr]">
@@ -117,30 +104,6 @@ function Home({ onStep }: { onStep: (s: Step) => void }) {
           </div>
         </div>
 
-        <section aria-labelledby="sample-title" className="flex flex-col gap-3 border-t border-gk-text/[0.08] pt-6">
-          <div>
-            <h2 id="sample-title" className="text-body font-semibold">
-              {t("demo.title")}
-            </h2>
-            <p className="text-callout text-gk-subtle">{t("demo.hint")}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(["owner", "raju", "suresh"] as const).map((as) => (
-              <Button
-                key={as}
-                variant="secondary"
-                size="md"
-                icon={as === "owner" ? "person" : "truck"}
-                loading={busy === as}
-                disabled={busy !== null}
-                onClick={() => demo(as)}
-              >
-                {t(`demo.${as}`)}
-              </Button>
-            ))}
-          </div>
-          {error && <FieldError>{t(error)}</FieldError>}
-        </section>
       </main>
     </div>
   );
@@ -216,13 +179,6 @@ const INTRO: Record<Mode, MsgKey> = {
   owner: "auth.ownerIntro",
   driver: "auth.driverIntro",
 };
-
-/** Seeded demo sign-ins, shown on the sign-in screen so nobody has to guess them. */
-const DEMO_LOGINS: { label: MsgKey; username: string; pin: string }[] = [
-  { label: "demo.owner", username: "ramesh", pin: "1234" },
-  { label: "demo.raju", username: "raju", pin: "1111" },
-  { label: "demo.suresh", username: "suresh", pin: "2222" },
-];
 
 const TITLE: Record<Mode, MsgKey> = {
   login: "welcome.signIn",
@@ -359,32 +315,6 @@ function AccountForm({ mode, onBack }: { mode: Mode; onBack: () => void }) {
       {mode === "login" && (
         <>
           <p className="mt-4 text-caption text-gk-subtle">{t("auth.forgotPin")}</p>
-          <Card className="mt-6 flex flex-col gap-3">
-            <div>
-              <h2 className="text-body font-semibold">{t("auth.demoAccounts")}</h2>
-              <p className="text-caption text-gk-subtle">{t("auth.demoTapToFill")}</p>
-            </div>
-            <ul className="flex flex-col gap-2">
-              {DEMO_LOGINS.map((d) => (
-                <li key={d.username}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForm((f) => ({ ...f, username: d.username, pin: d.pin }));
-                      setErrors({});
-                      setServerError(null);
-                    }}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-gk-raised px-4 text-start transition-colors duration-150 hover:bg-gk-muted"
-                  >
-                    <span className="text-callout text-gk-text">{t(d.label)}</span>
-                    <span dir="ltr" className="font-mono text-callout tabular-nums text-gk-subtle">
-                      {d.username} · {d.pin}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Card>
         </>
       )}
     </Screen>

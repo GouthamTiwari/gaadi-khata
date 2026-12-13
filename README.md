@@ -13,7 +13,7 @@ Truck drivers in India already report every rupee they spend as voice notes. Gaa
 - **Ten languages:** हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, മലയാളം and English. The whole screen and the voice use the language the user picks, and **Settings → Voice language** can set the voice apart: read the screen in English, speak and hear Telugu.
 
 Demo video (2:54): https://github.com/GouthamTiwari/gaadi-khata/blob/main/docs/demo/GaadiKhata_Demo.mp4
-Live link: https://gaadi-khata-production.up.railway.app (pick a language, then tap **Owner Ramesh** under "Look around a sample fleet")
+Live link: https://gaadi-khata-production.up.railway.app (pick a language, tap **Sign in**, and use a sample account below)
 
 ## Quick start
 
@@ -23,12 +23,10 @@ You need Docker (with Compose). No `.env` file and no keys.
 docker compose up --build
 ```
 
-Open http://localhost:3000, pick a language, and choose one under **Look around a sample fleet**:
+Open http://localhost:3000, pick a language, tap **Sign in**, and use a sample account:
 
-- **Owner Ramesh**: the fleet owner (Ramesh Transport, join code `DEMO42`)
-- **Driver Raju** (Telugu) or **Driver Suresh** (Hindi): a driver with a truck and an open trip
-
-Sample sign-ins without the buttons: `ramesh` / PIN `1234`, `raju` / `1111`, `suresh` / `2222`.
+- `ramesh` / PIN `1234`: the fleet owner (Ramesh Transport, join code `DEMO42`)
+- `raju` / `1111` (Telugu) or `suresh` / `2222` (Hindi): a driver with a truck and an open trip
 
 Voice input works in **Chrome** (Edge may work) on `http://localhost` or an `https://` address (browsers only give the microphone to secure pages). Firefox has no voice input and Safari's support is partial, so there use **Tap instead** (big buttons and a number pad) or **Type instead**: the whole flow works without voice.
 
